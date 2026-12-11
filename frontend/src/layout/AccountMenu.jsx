@@ -24,7 +24,7 @@ export function AccountMenu({ side = 'right', avatarClassName }) {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => nav('/app/settings')}><User />My profile</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => nav('/app/settings?tab=account')}><User />My account</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav('/app/settings')}><Settings />Settings</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => nav('/app/ui')}><Palette />UI kit</DropdownMenuItem>
         <DropdownMenuSeparator />

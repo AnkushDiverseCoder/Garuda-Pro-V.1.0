@@ -15,7 +15,7 @@ export function MobileTopBar() {
       <DeskSwitcher compact />
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
-        <Button variant="ink" size="sm" className="h-9" onClick={() => nav('/app/settings')}><Wallet />Top-Up</Button>
+        <Button variant="ink" size="sm" className="h-9" onClick={() => nav('/app/settings?tab=ai')}><Wallet />Top-Up</Button>
         <AccountMenu side="bottom" />
       </div>
     </div>
@@ -36,7 +36,7 @@ export function GreetingHeader({ subtitle = "Let's take a look at the market tod
       <div className="ml-auto hidden items-center gap-3 lg:flex">
         <DeskSwitcher />
         <SearchInput wrapperClassName="w-64 2xl:w-96" placeholder="Search stocks, scans…" aria-label="Search" />
-        <Button variant="ink" size="lg" className="h-12 px-7" onClick={() => nav('/app/settings')}><Wallet />Top-Up</Button>
+        <Button variant="ink" size="lg" className="h-12 px-7" onClick={() => nav('/app/settings?tab=ai')}><Wallet />Top-Up</Button>
       </div>
       <SearchInput wrapperClassName="w-full lg:hidden" placeholder="Search stocks, scans…" aria-label="Search" />
     </header>

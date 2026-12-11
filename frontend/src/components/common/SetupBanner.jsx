@@ -32,7 +32,7 @@ export function SetupBanner({ settingsPath = '/app/settings', className }) {
       {items.map((it) => (
         <div key={it.k} role="status" className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary-soft px-4 py-3 sm:flex-nowrap">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-hero text-primary [&_svg]:size-4">{it.icon}</span>
-          <p className="min-w-0 flex-1 text-sm"><b>{it.label}</b><span className="text-muted-foreground"> — {it.reason}</span></p>
+          <p className="min-w-0 flex-1 basis-56 text-sm"><b>{it.label}</b><span className="text-muted-foreground"> — {it.reason}</span></p>
           <Button size="sm" variant="ink" onClick={() => nav(settingsPath)}>Open Settings</Button>
           <Button size="icon-sm" variant="ghost" aria-label={`Dismiss: ${it.label}`} onClick={() => dismiss(it.k)}><X /></Button>
         </div>

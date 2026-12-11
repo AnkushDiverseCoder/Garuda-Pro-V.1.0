@@ -29,16 +29,29 @@ Endpoints:
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
     GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
     GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
+
+  Settings (Garuda Pro):
+    GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
+                                           connects that user and returns to Settings
+    GET  /api/admin/team                -> logins + online + last active (admin)
+    GET|POST /api/admin/kite-sharing    -> who may use the shared Zerodha key (admin)
+    GET|POST /api/ai/settings  POST /api/ai/test-key  GET /api/ai/wallet
+    POST /api/admin/ai-wallet/recharge | /api/admin/ai-wallet/low-alert (admin)
 """
 
+import base64
 import hmac
+import json
 import mimetypes
 import time
+import urllib.parse
 from pathlib import Path
+
+import requests
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -244,9 +257,37 @@ def kite_status():
     return kite.is_connected()
 
 
+# ---- one-click Zerodha login (Garuda Pro) ----
+# Kite sends `redirect_params` back to the redirect URL untouched, so the login
+# link carries a short-lived signed note of WHO is logging in. The callback
+# checks it, connects that user, and sends the browser straight back to
+# Settings — no copying the request_token by hand.
+_KITE_STATE_TTL = 15 * 60
+
+
+def _kite_state(uid: str) -> str:
+    raw = base64.urlsafe_b64encode(json.dumps(
+        {"u": uid, "p": "kite", "exp": int(time.time()) + _KITE_STATE_TTL}).encode()).decode().rstrip("=")
+    return f"{raw}.{auth._sign(raw)}"
+
+
+def _kite_state_user(state: str):
+    try:
+        raw, sig = state.rsplit(".", 1)
+        if not hmac.compare_digest(sig, auth._sign(raw)):
+            return None
+        d = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+        if d.get("p") != "kite" or d.get("exp", 0) < time.time():
+            return None
+        return d.get("u")
+    except Exception:
+        return None
+
+
 @app.get("/api/kite/login-url")
-def kite_login_url():
-    return {"url": kite.login_url()}
+def kite_login_url(request: Request):
+    params = urllib.parse.urlencode({"state": _kite_state(_uid(request))})
+    return {"url": kite.login_url() + "&redirect_params=" + urllib.parse.quote(params)}
 
 
 @app.get("/api/kite/settings")
@@ -281,18 +322,28 @@ def kite_connect(body: ConnectBody):
         return {"connected": False, "user": None, "error": str(e)}
 
 
-@app.get("/kite/callback", response_class=HTMLResponse)
+@app.get("/kite/callback")
 def kite_callback(request: Request):
-    """If the Kite app's redirect URL is pointed here, this saves the token."""
+    """The Kite app's redirect URL points here: save the token, go back to Settings."""
     request_token = request.query_params.get("request_token", "")
+    state = request.query_params.get("state", "")
+    uid = _kite_state_user(state) if state else None
     ok = False
+    # a state that fails its signature or has expired connects nobody
+    if state and not uid:
+        request_token = ""
     if request_token:
         try:
-            ok = kite.connect_with_request_token(request_token).get("connected", False)
+            # a signed state names the user; without one (old-style link) it is
+            # the admin's login, exactly as in the old app
+            kite.set_current_user(uid or "admin")
+            ok = kite.connect_with_request_token(request_token, uid=uid or "admin").get("connected", False)
         except Exception:
             ok = False
+    if state:
+        return RedirectResponse(f"/app/settings?tab=zerodha&kite={'connected' if ok else 'failed'}", status_code=302)
     msg = "Connected to Zerodha Kite." if ok else "Could not connect. Please try again."
-    return f"""
+    return HTMLResponse(f"""
     <html><body style="background:#E3DFD8;color:#212121;font-family:Manrope,Arial,sans-serif;
       display:grid;place-items:center;height:100vh;text-align:center;margin:0">
       <div style="background:#212121;color:#fff;border-radius:36px;padding:40px 56px">
@@ -300,7 +351,7 @@ def kite_callback(request: Request):
       <p style="color:#FFD43B;font-weight:600">{msg}</p>
       <p style="color:#ffffff99">You can close this tab and return to the app.</p>
       </div></body></html>
-    """
+    """)
 
 
 # ---------------- "Is my access set up?" — drives the setup banner ----------------
@@ -315,11 +366,11 @@ def setup_status(request: Request):
     if kite_ok:
         kite_reason = ""
     elif not ks["shared_allowed"]:
-        kite_reason = "Shared Kite access is off for you — add your own Kite API key in Settings → Data connection."
+        kite_reason = "Shared Kite access is off for you — add your own Kite API key in Settings → Zerodha."
     elif not kite_shared_av:
         kite_reason = "Kite shared key isn't configured on the server — ask the Admin, or add your own key in Settings."
     else:
-        kite_reason = "Add your own Kite API key and secret in Settings → Data connection."
+        kite_reason = "Add your own Kite API key and secret in Settings → Zerodha."
 
     ai = usage.get_ai_settings(uid)
     ai_shared_av = bool(config.ANTHROPIC_API_KEY)
@@ -329,14 +380,117 @@ def setup_status(request: Request):
     if claude_ok:
         claude_reason = ""
     elif ai["mode"] == "own":
-        claude_reason = "Add your own Claude (Anthropic) API key in Settings → AI usage."
+        claude_reason = "Add your own Claude (Anthropic) API key in Settings → AI."
     else:
-        claude_reason = "Claude shared key isn't configured — ask the Admin, or add your own key in Settings → AI usage."
+        claude_reason = "Claude shared key isn't configured — ask the Admin, or add your own key in Settings → AI."
 
     return {
         "kite": {"ok": kite_ok, "reason": kite_reason},
         "claude": {"ok": claude_ok, "reason": claude_reason},
     }
+
+
+# ---------------- Admin: team list with online status ----------------
+@app.get("/api/admin/team")
+def admin_team():
+    """Every login + whether they are online and when they were last active.
+    (The old app also showed journal P&L; that returns when the Journal moves.)"""
+    out = []
+    for u in auth.list_users():
+        uid = u["id"]
+        pr = presence.get(uid)
+        out.append({**u, "online": presence.is_online(uid), "last": pr.get("action") or "",
+                    "seen": pr.get("seen") or "", "shared_allowed": kite.shared_allowed(uid)})
+    return {"users": out}
+
+
+@app.get("/api/admin/kite-sharing")
+def admin_kite_sharing():
+    out = [{"id": u["id"], "name": u.get("name", ""), "role": u.get("role", "user"),
+            "shared_allowed": kite.shared_allowed(u["id"])} for u in auth.list_users()]
+    return {"users": out, "shared_available": bool(config.KITE_API_KEY and config.KITE_API_SECRET)}
+
+
+class KiteSharingBody(BaseModel):
+    user_id: str
+    allowed: bool
+
+
+@app.post("/api/admin/kite-sharing")
+def admin_set_kite_sharing(body: KiteSharingBody):
+    return kite.set_shared_allowed(body.user_id, body.allowed)
+
+
+# ---------------- Claude AI: key mode, key test, shared team balance ----------------
+@app.get("/api/ai/settings")
+def ai_settings(request: Request):
+    s = usage.get_ai_settings(_uid(request))
+    s["shared_available"] = bool(config.ANTHROPIC_API_KEY)
+    return s
+
+
+class AiSettingsBody(BaseModel):
+    mode: str = "prepaid"          # prepaid = company key + team balance | own = user's key
+    api_key: str = ""
+
+
+@app.post("/api/ai/settings")
+def ai_set_settings(request: Request, body: AiSettingsBody):
+    uid = _uid(request)
+    if body.mode == "own" and not (body.api_key or usage.get_ai_settings(uid).get("has_key")):
+        return {"error": "Enter your Anthropic API key to use your own key."}
+    return usage.set_ai_settings(uid, body.mode, body.api_key)
+
+
+class AiTestBody(BaseModel):
+    api_key: str = ""              # empty = test the key this user's scans would use
+
+
+@app.post("/api/ai/test-key")
+def ai_test_key(request: Request, body: AiTestBody):
+    """Checks a Claude key with Anthropic's free model-list call (costs nothing)."""
+    key = body.api_key.strip() or usage.api_key_for(_uid(request))
+    if not key:
+        return {"ok": False, "message": "No key to test yet."}
+    try:
+        r = requests.get("https://api.anthropic.com/v1/models", timeout=12,
+                         headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+    except Exception:
+        return {"ok": False, "message": "Could not reach Anthropic — check the internet connection."}
+    if r.status_code == 200:
+        return {"ok": True, "message": "The key works."}
+    if r.status_code in (401, 403):
+        return {"ok": False, "message": "Anthropic did not accept this key — please check it."}
+    return {"ok": False, "message": f"Anthropic answered {r.status_code} — please try again in a minute."}
+
+
+@app.get("/api/ai/wallet")
+def ai_wallet(request: Request):
+    w = usage.team_wallet()
+    if (getattr(request.state, "user", None) or {}).get("role") != "admin":
+        w.pop("history", None)     # the team sees the balance; only the Admin sees recharges
+    return w
+
+
+class RechargeBody(BaseModel):
+    amount_inr: float
+    note: str = ""
+
+
+@app.post("/api/admin/ai-wallet/recharge")
+def admin_ai_recharge(body: RechargeBody):
+    if body.amount_inr <= 0 or body.amount_inr > 1_000_000:
+        return {"error": "Enter the amount you recharged, in rupees."}
+    return usage.team_recharge(body.amount_inr, body.note)
+
+
+class LowAlertBody(BaseModel):
+    amount_inr: float
+
+
+@app.post("/api/admin/ai-wallet/low-alert")
+def admin_ai_low_alert(body: LowAlertBody):
+    return usage.set_low_alert(body.amount_inr)
 
 
 # ---------------- symbols + today's last scan ----------------

@@ -78,8 +78,22 @@ export const api = {
   recoveryAvailable: () => req('/api/auth/recovery-available'),
   adminRecover: (recovery_key, new_password) => post('/api/auth/admin-recover', { recovery_key, new_password }),
   changePassword: (old_password, new_password) => post('/api/auth/change-password', { old_password, new_password }),
-  // admin — team logins (screens move over in Cycle 1)
+  // admin — team logins
   adminUsers: () => req('/api/admin/users'),
+  adminTeam: () => req('/api/admin/team'),
+  adminCreateUser: (b) => post('/api/admin/create-user', b),
+  adminResetPassword: (user_id, new_password) => post('/api/admin/reset-password', { user_id, new_password }),
+  adminSetActive: (user_id, active) => post('/api/admin/set-active', { user_id, active }),
+  adminDeleteUser: (user_id) => post('/api/admin/delete-user', { user_id }),
+  adminSetKiteSharing: (user_id, allowed) => post('/api/admin/kite-sharing', { user_id, allowed }),
+
+  // Claude AI
+  aiSettings: () => req('/api/ai/settings'),
+  aiSetSettings: (b) => post('/api/ai/settings', b),
+  aiTestKey: (api_key = '') => post('/api/ai/test-key', { api_key }),
+  aiWallet: () => req('/api/ai/wallet'),
+  aiRecharge: (amount_inr, note = '') => post('/api/admin/ai-wallet/recharge', { amount_inr, note }),
+  aiSetLowAlert: (amount_inr) => post('/api/admin/ai-wallet/low-alert', { amount_inr }),
 
   // ---- Cycle 0: foundation ----
   kiteStatus: () => req('/api/kite/status'),

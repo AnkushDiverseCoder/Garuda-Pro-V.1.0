@@ -109,13 +109,13 @@ def can_spend(uid: str):
     if r.get("mode") == "own":
         # own-key users bill Anthropic directly — never blocked by the in-app estimate
         if not r.get("api_key"):
-            return False, "Add your own Anthropic API key in Settings → AI usage."
+            return False, "Add your own Anthropic API key in Settings → AI."
         return True, ""
     if not config.ANTHROPIC_API_KEY:
-        return False, "AI key not set. Add ANTHROPIC_API_KEY to the backend .env and restart."
-    if float(r.get("balance_inr", 0.0)) <= 0:
-        return False, ("Your AI balance is over. Please ask the Admin to top up "
-                       "your credit, or switch to your own API key in Settings.")
+        return False, "The company Claude key is not set on the server — ask the Admin."
+    # Garuda Pro: the whole team shares ONE prepaid balance (owner, 11 Dec 2026)
+    if team_wallet()["balance_inr"] <= 0:
+        return False, "AI balance finished — please ask the Admin to recharge."
     return True, ""
 
 
@@ -155,6 +155,8 @@ def log_scan(model: str, usage: dict, label: str = "", user: str | None = None) 
     row = {
         "ts": mh.now_ist().isoformat(timespec="seconds"),
         "user": uid, "model": model, "label": label, "usage": usage, "cost_usd": cost,
+        # who pays: the team's shared prepaid balance, or the user's own key
+        "billed": "own" if _ai_row(uid).get("mode") == "own" else "team",
     }
     with _LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
@@ -252,3 +254,65 @@ def summary(uid: str | None = None) -> dict:
         "user": uid,
         "ai_mode": "own" if own_key else "prepaid",
     }
+
+
+# ======================================================================
+#  Garuda Pro — ONE shared team balance (owner's decision, 11 Dec 2026)
+# ----------------------------------------------------------------------
+#  Anthropic does not let other websites read the account balance, so the
+#  team keeps a prepaid wallet like the old app's single wallet: the Admin
+#  types each recharge once, every AI scan's cost is counted from the log,
+#  and a warning shows when the balance falls below `low_alert_inr`.
+#  Stored in api_wallet.json (the old single-wallet file, same keys kept).
+# ======================================================================
+LOW_ALERT_DEFAULT = 300.0
+
+
+def _wallet_save(w: dict) -> None:
+    try:
+        _WALLET.write_text(json.dumps(w, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _team_spent_usd() -> float:
+    """Every scan billed to the team balance (old rows have no 'billed' → team)."""
+    return sum(r.get("cost_usd", 0.0) for r in _read_log() if r.get("billed", "team") == "team")
+
+
+def team_wallet() -> dict:
+    w = _wallet()
+    credit_inr = round(float(w.get("credit_inr", 0.0)), 2)
+    spent_inr = round(_team_spent_usd() * USD_INR, 2)
+    balance = round(credit_inr - spent_inr, 2)
+    low = round(float(w.get("low_alert_inr", LOW_ALERT_DEFAULT)), 2)
+    today = mh.today_ist()
+    rows = [r for r in _read_log() if r.get("billed", "team") == "team"]
+    month = [r for r in rows if str(r.get("ts", ""))[:7] == today.isoformat()[:7]]
+    return {
+        "credit_inr": credit_inr, "spent_inr": spent_inr, "balance_inr": balance,
+        "low_alert_inr": low, "is_low": balance < low,
+        "month_spent_inr": round(sum(r.get("cost_usd", 0.0) for r in month) * USD_INR, 2),
+        "month_scans": len(month), "month_label": today.strftime("%B %Y"),
+        "history": list(w.get("history", []))[-10:][::-1],
+        "has_company_key": bool(config.ANTHROPIC_API_KEY),
+    }
+
+
+def team_recharge(amount_inr: float, note: str = "") -> dict:
+    """Admin records a recharge done on Anthropic (adds to the team balance)."""
+    w = _wallet()
+    amt = round(float(amount_inr), 2)
+    w["credit_inr"] = round(float(w.get("credit_inr", 0.0)) + amt, 2)
+    w.setdefault("history", []).append({
+        "ts": mh.now_ist().isoformat(timespec="seconds"), "amount_inr": amt,
+        "by": ctx.current_user(), "note": (note or "").strip()[:120]})
+    _wallet_save(w)
+    return team_wallet()
+
+
+def set_low_alert(amount_inr: float) -> dict:
+    w = _wallet()
+    w["low_alert_inr"] = max(0.0, round(float(amount_inr), 2))
+    _wallet_save(w)
+    return team_wallet()

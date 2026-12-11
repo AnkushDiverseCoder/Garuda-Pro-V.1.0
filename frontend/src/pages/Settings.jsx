@@ -1,0 +1,54 @@
+import { useSearchParams } from 'react-router-dom'
+import { Bot, Plug, UserRound, Users } from 'lucide-react'
+import * as T from '@radix-ui/react-tabs'
+import { cn } from '@/lib/utils'
+import { useAuth } from '@/auth/AuthContext.jsx'
+import { AccountCard, AiBalanceCard, AiKeyCard, PasswordCard, TeamTable, ZerodhaConnect } from '@/widgets'
+
+/* Settings — layout only: four tabs, each one an independent widget.
+   ?tab=zerodha|ai|account|team opens a tab directly (Zerodha returns here). */
+const TABS = [
+  { id: 'zerodha', label: 'Zerodha', hint: 'Live data connection', icon: Plug },
+  { id: 'ai', label: 'AI', hint: 'Claude key & balance', icon: Bot },
+  { id: 'account', label: 'My account', hint: 'Password', icon: UserRound },
+  { id: 'team', label: 'Team', hint: 'Logins & online', icon: Users, admin: true },
+]
+
+export default function Settings() {
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const tabs = TABS.filter((t) => !t.admin || user?.role === 'admin')
+  const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'zerodha'
+  const kiteNotice = params.get('kite')
+
+  return (
+    <T.Root value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })} orientation="vertical"
+      className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-5 2xl:grid-cols-[17rem_minmax(0,1fr)] 2xl:gap-6">
+      <T.List aria-label="Settings sections"
+        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-none sm:mx-0 sm:px-0 lg:sticky lg:top-6 lg:flex-col lg:self-start lg:rounded-3xl lg:bg-card lg:p-2 lg:shadow-soft">
+        {tabs.map(({ id, label, hint, icon: Icon }) => (
+          <T.Trigger key={id} value={id} aria-label={label}
+            className={cn('group flex shrink-0 items-center gap-3 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-left transition-colors lg:rounded-2xl lg:border-0 lg:p-2.5',
+              'hover:bg-muted data-[state=active]:border-hero data-[state=active]:bg-hero data-[state=active]:text-white')}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground group-data-[state=active]:bg-primary group-data-[state=active]:text-primary-foreground [&_svg]:size-4"><Icon /></span>
+            <span className="min-w-0">
+              <span className="block whitespace-nowrap text-sm font-semibold">{label}</span>
+              <span className="hidden text-xs text-muted-foreground group-data-[state=active]:text-white/60 lg:block">{hint}</span>
+            </span>
+          </T.Trigger>
+        ))}
+      </T.List>
+
+      <div className="min-w-0">
+        <T.Content value="zerodha" className="animate-fade-in focus-visible:outline-none"><ZerodhaConnect notice={kiteNotice} /></T.Content>
+        <T.Content value="ai" className="animate-fade-in focus-visible:outline-none">
+          <div className="grid gap-4 xl:grid-cols-2 xl:gap-5 2xl:gap-6"><AiKeyCard /><AiBalanceCard /></div>
+        </T.Content>
+        <T.Content value="account" className="animate-fade-in focus-visible:outline-none">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:gap-5 2xl:gap-6"><AccountCard /><PasswordCard /></div>
+        </T.Content>
+        {user?.role === 'admin' && <T.Content value="team" className="animate-fade-in focus-visible:outline-none"><TeamTable /></T.Content>}
+      </div>
+    </T.Root>
+  )
+}

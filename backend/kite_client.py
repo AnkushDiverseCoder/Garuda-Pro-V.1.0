@@ -64,7 +64,8 @@ def get_settings(uid: str) -> dict:
     return {"mode": d.get("mode", "shared"), "api_key": d.get("api_key", ""),
             "has_secret": bool(d.get("api_secret")),
             "shared_allowed": shared_allowed(uid),
-            "connected_on": d.get("date", ""), "kite_user": d.get("kite_user", "")}
+            "connected_on": d.get("date", ""), "kite_user": d.get("kite_user", ""),
+            "connected_at": d.get("connected_at", "") if d.get("date") == datetime.date.today().isoformat() else ""}
 
 
 def set_settings(uid: str, mode: str, api_key: str = "", api_secret: str = "") -> dict:
@@ -154,7 +155,9 @@ def save_token(tok: str, uid=None) -> None:
     uid = uid or current_user()
     d = _load_users()
     row = d.get(uid, {})
-    row.update(access_token=tok, date=datetime.date.today().isoformat())
+    row.update(access_token=tok, date=datetime.date.today().isoformat(),
+               # Garuda Pro: the time of the login, for "Connected since 9:02 AM"
+               connected_at=datetime.datetime.now().isoformat(timespec="minutes"))
     d[uid] = row
     _save_users(d)
     _sessions.pop(uid, None)

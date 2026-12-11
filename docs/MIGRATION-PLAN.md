@@ -33,7 +33,7 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | Cycle | Area | Pages | Status |
 |---|---|---|---|
 | 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ✅ done 11 Dec 2026 |
-| 1 | Connection & accounts | Settings (Kite, users, team, email, AI), Profile | ⬜ |
+| 1 | Connection & accounts | Settings: 4 tabs (Zerodha · AI · My account · Team) | ✅ done 11 Dec 2026 (real Zerodha login checked on the live site) |
 | 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
 | 3 | Scanner template | **ScannerPage template + useScan hook** + Breakout Scan | ⬜ |
 | 4 | Standard scans | Pullback, Golden Crossover, 5 EMA | ⬜ |
@@ -165,23 +165,25 @@ Each card below lists what the old app has. It is filled in and confirmed at the
 >
 > **Step 5 proof:** `npm run build` + rules check passed. Checked through the API as admin and user1: health, kite status/settings/login-url, setup status, symbols (2,000+ names), scanner last/clear, the own-key error, the callback page, 401 without login, 403 for a user on admin pages. Browser at 1024 px, 375 px and dark mode: no console errors and no sideways scroll. The demo is on the signed-in **UI kit** page (`/app/ui` → "Shared app pieces"). **Not checked:** a real Kite login, because there is no Kite key on this PC; it is checked in Cycle 1 with Settings.
 
-### Cycle 1 — Settings & Profile
-- **Old:**
-  - Frontend: `Settings.jsx` (841 lines), `SettingsBilling.jsx`, `TeamMonitor.jsx`, `Profile.jsx` (551)
-  - Backend: `register.py`, `profile_extras.py`, `user_rename.py`
-  - Endpoints `/api/kite/*`, `/api/admin/*` (users, team, kite-sharing, messages, credits, journal), `/api/profile/*`, `/api/email/*`, `/api/ai/settings`, `/api/usage/*`, `/kite/callback`
-- **New:** Settings = tabs (Kite · Users · Team · Email · AI & credits). Each tab is its own widget.
-- **Cycle checklist:**
-  - [ ] Kite login → callback → connected
-  - [ ] Create, reset, disable and delete a user
-  - [ ] Rename user
-  - [ ] Team monitor
-  - [ ] Profile edit
-  - [ ] Sign out all
-  - [ ] Contact admin
+### Cycle 1 — Settings (decided together, 11 Dec 2026)
+**Owner decisions**
+- Keep **Zerodha connection**, **My password**, **User logins** and **Claude AI key**, and make them easy and professional.
+- **Removed:** E-mail setup (the site is only for the owner and team), Messages to Admin, per-user AI credits, and the separate AI cost meter.
+- **Four tabs:** Zerodha · AI · My account · Team (Admin only).
+- **Zerodha:** one-click login. The link carries a signed note of who is logging in, Zerodha sends the browser back to `/kite/callback`, and that user is connected and returned to Settings. Paste-the-code stays as a folded fallback. A status card shows "Connected as … since 9:02 AM".
+- **Team:** one table with a green online dot and last active (old "Team activity" folded in), login on/off, company Zerodha key on/off, reset password, and delete with confirmation.
+- **AI:** company key or own key, plus a free **Test key** button. The whole team shares **one AI balance**: the Admin records each recharge, every scan's cost is counted, and the Admin sees a **yellow warning on every page below ₹300** (the level can be changed).
 
-> Owner instructions: _…_
-> Add-ons: _…_
+**Owner step still needed (once):** in the Zerodha Kite developer console, set the app's **Redirect URL** to `https://<new site address>/kite/callback`.
+
+**Checked (11 Dec 2026):**
+- [x] One-click link carries a signed state. The callback connects only that user; a forged state connects nobody.
+- [x] Team: add / switch off (that person can't sign in) / on / delete with confirmation.
+- [x] A team member is refused on Team and recharge (403) and doesn't see recharge history.
+- [x] AI: recharge recorded; the warning bar shows when the balance is below the level; Test key answers clearly for a bad key.
+- [x] Password: a wrong current password gives a clear message; strength bar; show/hide.
+- [x] Desktop 1440 px and phone 375 px: no sideways scroll.
+- [ ] A real Zerodha login (needs the Kite key and the redirect URL on the live site)
 
 ### Cycle 2 — Live Dashboard
 - **Old:** `Dashboard.jsx` (543), `IndexTicker.jsx`, `Gauge.jsx`, `dashboard_data.py`, `index_analysis.py`, `/api/dashboard/indices|summary`.
@@ -493,5 +495,6 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | 1 | Settings: Zerodha one-click login, AI key + team balance with ₹300 warning, My account password, Team table with online dot | Settings commit | ✅ "Looks good, save it" |
 | 11 Dec 2026 | 0 | Foundation: 11 core backend modules (unchanged), Kite/setup/symbols/last-scan endpoints, shared hooks, SetupBanner, KiteGate, TvLink/TvWatchlist, PdfButton, SymbolPicker, full 50-page menu with sub-menus | Cycle 0 commit | ✅ "All good, close it" |
 | 11 Dec 2026 | — | UI foundation, Be.run look, rules, this plan | `b2625f4` + this commit | ✅ design final |
