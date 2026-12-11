@@ -1,0 +1,20 @@
+# keep the Railway upload small and secrets out of it
+**/node_modules
+frontend/dist
+**/__pycache__
+**/*.pyc
+**/.env
+*.env
+backend/.access_token
+backend/api_usage.jsonl
+backend/api_wallet.json
+backend/oi_baseline.json
+backend/scan_history.jsonl
+backend/journal.db
+.git
+*.log
+backend/users.json
+backend/positions.json
+backend/user_kite.json
+backend/ai_users.json
+backend/email.json

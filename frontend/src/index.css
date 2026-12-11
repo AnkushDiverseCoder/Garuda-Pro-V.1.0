@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Garuda Pro palette (HSL channels). Light = Inference-Box style:
+   light grey page, white rounded cards, orange CTA, black pills,
+   purple / peach / green category tags, one dark hero with a green glow. */
+@layer base {
+  :root {
+    --background: 0 0% 95.3%;          /* #F3F3F3 page */
+    --foreground: 0 0% 7%;             /* #121212 text */
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 7%;
+    --muted: 0 0% 96.5%;               /* inner wells, table header */
+    --muted-foreground: 0 0% 42%;
+    --border: 0 0% 90%;
+    --input: 0 0% 88%;
+    --ring: 18 100% 56%;
+
+    --primary: 18 100% 56%;            /* #FF5A1F orange */
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 22 100% 94%;       /* #FFEDE3 orange tint */
+    --ink: 0 0% 7%;                    /* black pill buttons */
+    --ink-foreground: 0 0% 100%;
+
+    --success: 151 74% 41%;            /* #1BB46D green */
+    --success-soft: 145 70% 92%;
+    --warning: 24 95% 53%;             /* #F97316 pending orange */
+    --warning-soft: 30 100% 93%;
+    --danger: 0 78% 56%;
+    --danger-soft: 0 90% 95%;
+
+    --violet: 248 75% 66%;             /* #7B6CF0 purple tag / links */
+    --violet-soft: 248 100% 94%;       /* #E4E0FF */
+    --peach: 26 90% 45%;
+    --peach-soft: 28 100% 86%;         /* #FFD5B3 */
+    --lime: 100 60% 30%;
+    --lime-soft: 96 78% 78%;           /* #B9F18F */
+
+    --hero: 0 0% 9%;                   /* #171717 dark hero card */
+    --hero-foreground: 0 0% 98%;
+    --hero-glow: 151 90% 55%;          /* green glow */
+  }
+
+  .dark {
+    --background: 240 6% 7%;
+    --foreground: 0 0% 96%;
+    --card: 240 5% 11%;
+    --card-foreground: 0 0% 96%;
+    --popover: 240 5% 12%;
+    --popover-foreground: 0 0% 96%;
+    --muted: 240 5% 15%;
+    --muted-foreground: 0 0% 64%;
+    --border: 240 5% 19%;
+    --input: 240 5% 23%;
+    --ring: 18 100% 58%;
+
+    --primary: 18 100% 58%;
+    --primary-foreground: 0 0% 100%;
+    --primary-soft: 18 60% 16%;
+    --ink: 0 0% 96%;
+    --ink-foreground: 0 0% 7%;
+
+    --success: 151 65% 48%;
+    --success-soft: 151 45% 14%;
+    --warning: 24 95% 58%;
+    --warning-soft: 24 60% 15%;
+    --danger: 0 80% 62%;
+    --danger-soft: 0 50% 16%;
+
+    --violet: 248 85% 74%;
+    --violet-soft: 248 35% 22%;
+    --peach: 28 95% 70%;
+    --peach-soft: 26 45% 20%;
+    --lime: 96 70% 62%;
+    --lime-soft: 100 35% 17%;
+
+    --hero: 240 6% 4%;
+    --hero-foreground: 0 0% 98%;
+    --hero-glow: 151 90% 55%;
+  }
+
+  * { @apply border-border; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: 'tnum' 1;   /* aligned numbers in tables + stats */
+  }
+  /* faint grid paper behind everything, like the inspiration boards */
+  body::before {
+    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image:
+      linear-gradient(hsl(var(--border) / .45) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / .45) 1px, transparent 1px);
+    background-size: 64px 64px;
+    mask-image: radial-gradient(ellipse at top, #000 20%, transparent 75%);
+  }
+}
+
+@layer utilities {
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  /* dotted particle wave used on the dark hero */
+  .hero-dots {
+    background-image: radial-gradient(hsl(0 0% 100% / .22) 1px, transparent 1.2px);
+    background-size: 7px 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

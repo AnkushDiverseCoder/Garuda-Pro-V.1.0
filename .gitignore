@@ -1,0 +1,76 @@
+# dependencies
+node_modules/
+frontend/node_modules/
+
+# build output
+dist/
+frontend/dist/
+
+# the daily Kite access token, written by the app's own login.
+# It is a live credential - it must never reach the repository.
+.access_token
+**/.access_token
+backend/user_kite.json
+# per-user ETF slice positions - user data, never committed
+backend/etf_positions.json
+# saved Smart Invest plans - user data, never committed
+backend/calc_plans.json
+
+# env / secrets (Kite keys go here later — never commit)
+.env
+*.env
+frontend/.env
+
+# api cost meter data (local)
+backend/api_usage.jsonl
+backend/api_wallet.json
+
+# logs / os
+*.log
+.DS_Store
+Thumbs.db
+backend/users.json
+backend/positions.json
+backend/user_kite.json
+# per-user ETF slice positions - user data, never committed
+backend/etf_positions.json
+# saved Smart Invest plans - user data, never committed
+backend/calc_plans.json
+backend/ai_users.json
+
+# python cache
+**/__pycache__/
+*.pyc
+backend/email.json
+
+# runtime data (created at runtime; production uses the /data volume)
+backend/presence.json
+backend/journal.db
+# Client Money Ledger — client trust records. Never commit this.
+backend/ledger.db
+backend/scan_history.jsonl
+backend/admin_messages.json
+backend/scan_cache.json
+backend/oi_history/
+backend/iv_history.json
+backend/fundamentals_master.json
+backend/fundamental_settings.json
+backend/fundamentals_free.json
+backend/sector_history.json
+backend/sector_stock_history.json
+backend/stock_universe.json
+backend/custom_stocks.json
+backend/stock_history.json
+# per-user paper option positions - user data, never committed
+backend/paper_desk.json
+backend/paper_desk_job.json
+# daily highs screener output - regenerated, never committed
+backend/highs_scan.json
+backend/highs_breadth.json
+backend/highs_members.json
+backend/highs_study.json
+backend/register.json
+register.json
+
+# Garuda Pro — runtime login store (production keeps it on the /data volume)
+backend/users.json

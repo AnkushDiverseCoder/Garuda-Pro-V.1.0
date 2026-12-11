@@ -1,0 +1,23 @@
+# keep the build clean and secrets OUT of the image
+**/node_modules
+frontend/dist
+**/__pycache__
+**/*.pyc
+**/.env
+*.env
+backend/.access_token
+backend/api_usage.jsonl
+backend/api_wallet.json
+backend/oi_baseline.json
+backend/scan_history.jsonl
+backend/journal.db
+.git
+.gitignore
+*.log
+PROJECT.md
+Start Garuda Investment.bat
+backend/users.json
+backend/positions.json
+backend/user_kite.json
+backend/ai_users.json
+backend/email.json
