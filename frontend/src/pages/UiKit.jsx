@@ -5,6 +5,7 @@ import {
   Rocket, Settings2, SlidersHorizontal, Sparkles, Square, Trash2, Upload, Wand2,
 } from 'lucide-react'
 import { DESKS } from '@/data/dummy'
+import { KiteGate, PdfButton, SymbolPicker, TvLink, TvWatchlist } from '@/components/common'
 import {
   Alert, Avatar, Badge, BubbleLegend, Button, Calendar, CalendarLegend, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
   DataTable, DatePicker, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -260,6 +261,10 @@ export default function UiKit({ embedded = false }) {
           </Section>
         </div>
 
+        {/* Shared app pieces call the API, so they show only on the signed-in /app/ui
+            (the public /ui would be sent to the login page by a 401). */}
+        {embedded && <FoundationDemo />}
+
         <Section title="Plain card">
           <Card className="max-w-md">
             <CardHeader><div><CardTitle dot="coral">Product Documentation</CardTitle><CardDescription className="mt-1">Explore our tutorials and use cases to get started.</CardDescription></div></CardHeader>
@@ -268,6 +273,35 @@ export default function UiKit({ embedded = false }) {
         </Section>
       </div>
     </div>
+  )
+}
+
+/* Cycle 0 shared pieces, each used exactly as a page will use it */
+function FoundationDemo() {
+  const [picked, setPicked] = useState('')
+  return (
+    <Section title="Shared app pieces (Cycle 0)">
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-5 2xl:gap-6">
+        <Card className="space-y-4 p-6">
+          <CardTitle dot="yellow">TradingView + PDF</CardTitle>
+          <p className="text-sm">
+            RELIANCE<TvLink name="RELIANCE" /> · NIFTY 50<TvLink name="NIFTY 50" tf="daily" /> · NIFTY IT<TvLink name="NIFTY IT" label /> · Unknown index<TvLink name="SOME NEW INDEX" />
+          </p>
+          <TvWatchlist names={['TCS', 'INFY', 'TCS', 'NIFTY BANK', 'SOME NEW INDEX']} file="Demo watchlist" />
+          <PdfButton title="Demo report" markdown={'# Demo report\n\n| Stock | Signal |\n|---|---|\n| TCS | Breakout |\n| INFY | Pullback |\n\nPrinted with the same engine as the old app.'} label="Print demo PDF" />
+        </Card>
+        <Card className="space-y-4 p-6">
+          <CardTitle dot="coral">Symbol picker</CardTitle>
+          <SymbolPicker onPick={setPicked} chips={['NIFTY 50', 'NIFTY BANK', 'RELIANCE', 'HDFCBANK']} />
+          <p className="text-sm text-muted-foreground">Picked: <b className="text-foreground">{picked || '—'}</b></p>
+        </Card>
+        <div className="lg:col-span-2">
+          <KiteGate what="this demo">
+            <Alert tone="success" title="Kite is connected — a page wrapped in KiteGate shows its content here." />
+          </KiteGate>
+        </div>
+      </div>
+    </Section>
   )
 }
 

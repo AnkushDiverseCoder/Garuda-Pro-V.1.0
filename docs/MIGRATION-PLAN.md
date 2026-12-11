@@ -32,7 +32,7 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 
 | Cycle | Area | Pages | Status |
 |---|---|---|---|
-| 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ⬜ |
+| 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ✅ done 11 Dec 2026 |
 | 1 | Connection & accounts | Settings (Kite, users, team, email, AI), Profile | ⬜ |
 | 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
 | 3 | Scanner template | **ScannerPage template + useScan hook** + Breakout Scan | ⬜ |
@@ -103,19 +103,67 @@ Each card below lists what the old app has. It is filled in and confirmed at the
 
 ### Cycle 0 — Foundation (no new page)
 **Why first:** almost every later page needs Kite data, saved scans, PDFs and TradingView links.
-- **Backend moves:**
-  - `kite_client.py`, `kite_history.py`, `nse_client.py`, `ctx.py`, `scan_cache.py`, `history.py`, `usage.py`, `presence.py`, `emailer.py`, `symbols`
-  - `stock_universe.py` + `stock_universe.json`, `sectors.py`
-- **Frontend moves:** `lib/pdf.js`, `lib/tradingview.js`; the full `lib/api.js` request layer, in its new home; `TvLink`, `TvWatchlist` (→ `components/common`), `SetupBanner`.
-- **New shared pieces:** `useKiteStatus` hook, `KiteGate` (shows "connect Kite" when needed), `PdfButton`, `TvButton`.
-- **Cycle checklist:**
-  - [ ] Every module imports cleanly
-  - [ ] `/api/kite/status` answers
-  - [ ] PDF window opens
-  - [ ] TradingView link opens the right symbol
 
-> Owner instructions: _…_
+**Transfer card (step 2, written 11 Dec 2026 from the old code)**
+
+*Backend: copied **unchanged** (same logic, same data file names under `/data`)*
+
+| Old file | Lines | What it does | Needs |
+|---|---|---|---|
+| `ctx.py` | 19 | Remembers *who* is making the request (per-user Kite + billing) | — |
+| `kite_client.py` | 485 | Per-user Kite connection (shared key or own key), token reuse, login URL, connect, status, symbol/token map. Also has index quotes, heat map, trend and S/R helpers, which are switched on in their own cycles | `kiteconnect`, `user_kite.json` |
+| `kite_history.py` | 84 | Daily/intraday candles from Kite | kite_client |
+| `nse_client.py` | 125 | NSE website data (FII/DII, results) | `requests` |
+| `sectors.py`, `stock_universe.py` | 79 + 258 | Sector map + stock universe lists | `stock_universe.json` |
+| `scan_cache.py` | 75 | Keeps today's last scan per user (reopens after refresh) | — |
+| `history.py` | 198 | Saves finished scan reports to Scan History | `scan_history.jsonl` |
+| `usage.py` | 254 | Claude AI wallet / cost meter, own-key or prepaid mode | `api_usage.jsonl`, `api_wallet.json`, `ai_users.json` |
+| `presence.py` | 110 | Who is online and what they last did (team monitor) | `presence.json` |
+| `emailer.py` | 128 | Sends a report by e-mail (SMTP settings) | — |
+
+*Backend endpoints switched on in this cycle (same paths and answers as the old app)*
+- `/api/health` (adds `has_key`)
+- `/api/kite/status`, `/api/kite/login-url`, `/api/kite/settings` (GET/POST), `/api/kite/connect`, `/kite/callback`
+- `/api/setup/status`: is Kite / Claude set up for this user?
+- `/api/symbols`
+- `/api/scanner/last` and `/api/scanner/last/clear`
+- Request middleware now also records *who* is calling (for per-user Kite and billing) and updates presence, exactly as the old app did.
+- `requirements.txt`: adds `kiteconnect==5.0.1` and `requests==2.32.3`, the same versions as the old app. Others are added in the cycle that needs them.
+
+*Frontend: new shared pieces (each independent, each reusable)*
+
+| New | From old | Kind |
+|---|---|---|
+| `lib/api.js`: kite, setup, symbols, scan-last calls | `lib/api.js` (only these calls; each cycle adds its own) | lib |
+| `lib/pdf.js`: report → printable PDF | `lib/pdf.js` (same output) | lib |
+| `lib/tradingview.js`: verified NSE → TradingView names | `lib/tradingview.js` (copied unchanged) | lib |
+| `hooks/useKiteStatus`, `hooks/useSetupStatus`, `hooks/useSymbols`, `hooks/useLastScan` | the same logic, spread inside old pages | hooks |
+| `common/SetupBanner`: "Kite / Claude not set up → Open Settings", dismissable | `SetupBanner.jsx` | common |
+| `common/KiteGate`: wraps any page that needs Kite and shows a clear "connect Kite" card instead | new; replaces repeated checks in old pages | common |
+| `common/TvLink`, `common/TvWatchlist`: open a chart / copy a watchlist | `TvLink.jsx`, `TvWatchlist.jsx` | common |
+| `common/PdfButton`, `common/SymbolPicker`: one button / one stock search box for every page | repeated in old pages | common |
+| **Full menu**: `nav.js` gets the old 3-level menu (Markets, Scanner ▸ groups, Analysis…). The rail shows sections; a section opens a sub-menu panel in the Be.run look. Unbuilt pages show the coming-soon template with the old note | `nav.js`, `Sidebar.jsx` | layout |
+
+*Not in this cycle:* Settings screens (Cycle 1), live dashboard numbers (Cycle 2), any scan (Cycle 3+).
+
+**Owner decisions for this cycle (step 3)**
+1. **Markdown → PDF engine:** the old app loads `marked` from a CDN at runtime. **Proposed:** install the same `marked` library as an npm package (same output; no outside script, works offline).
+2. **Sub-menu panel:** proposed as a slide-out panel beside the rail (Be.run style) on desktop, and a full-screen menu sheet on phones.
+3. **Usage / AI wallet:** moved now (the setup check needs it); its Settings screen comes in Cycle 1.
+
+**Cycle 0 checklist** (plus the standard checklist)
+- [x] Every moved backend module imports and runs (11 files byte-identical to the old app); endpoint answers match the old app's code
+- [x] `/api/kite/status` answers (connected or not); `/api/setup/status` gives the right reason per user
+- [x] Middleware: a user's call runs with *their* Kite settings; presence updates (admin + user1 seen)
+- [x] PDF window opens and prints the same as the old app (headings + tables; `marked` bundled)
+- [x] TradingView link opens the right symbol (stock + index; NIFTY IT → CNXIT; unknown index → no link)
+- [x] Full menu: all 50 old pages reachable; sub-menu works on desktop and phone; unbuilt pages show their note
+- [x] SetupBanner shows for a user without Kite and hides after dismiss (stays hidden on reload)
+
+> Owner instructions: _Start Cycle 0 (11 Dec 2026). Transfer card approved as proposed (11 Dec 2026)._
 > Add-ons: _…_
+>
+> **Step 5 proof:** `npm run build` + rules check passed. Checked through the API as admin and user1: health, kite status/settings/login-url, setup status, symbols (2,000+ names), scanner last/clear, the own-key error, the callback page, 401 without login, 403 for a user on admin pages. Browser at 1024 px, 375 px and dark mode: no console errors and no sideways scroll. The demo is on the signed-in **UI kit** page (`/app/ui` → "Shared app pieces"). **Not checked:** a real Kite login, because there is no Kite key on this PC; it is checked in Cycle 1 with Settings.
 
 ### Cycle 1 — Settings & Profile
 - **Old:**
@@ -445,4 +493,5 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | 0 | Foundation: 11 core backend modules (unchanged), Kite/setup/symbols/last-scan endpoints, shared hooks, SetupBanner, KiteGate, TvLink/TvWatchlist, PdfButton, SymbolPicker, full 50-page menu with sub-menus | Cycle 0 commit | ✅ "All good, close it" |
 | 11 Dec 2026 | — | UI foundation, Be.run look, rules, this plan | `b2625f4` + this commit | ✅ design final |

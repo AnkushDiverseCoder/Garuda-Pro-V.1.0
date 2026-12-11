@@ -1,0 +1,254 @@
+"""
+usage.py — API cost meter for the Claude (Anthropic) key.
+Logs every AI scan's token usage + cost, and reports Today / This Month / Balance
+in rupees (like the Vega Terminal meter). Balance = recharge you set − total spend.
+Stored in plain files next to the backend so it survives restarts.
+"""
+
+import json
+import datetime
+from pathlib import Path
+
+import config
+import ctx
+import market_hours as mh
+
+_LOG = Path(config.data_path("api_usage.jsonl"))
+_WALLET = Path(config.data_path("api_wallet.json"))
+_AI = Path(config.data_path("ai_users.json"))
+
+USD_INR = 88.0  # approximate FX for the ₹ display (Anthropic bills in USD)
+
+# Anthropic per-1M-token pricing (USD).
+PRICING = {
+    "claude-opus-4-8": {"in": 5.0, "out": 25.0, "cache_read": 0.5, "cache_write": 6.25},
+    "claude-sonnet-5": {"in": 3.0, "out": 15.0, "cache_read": 0.3, "cache_write": 3.75},
+    "claude-haiku-4-5": {"in": 1.0, "out": 5.0, "cache_read": 0.1, "cache_write": 1.25},
+}
+
+
+def _cost_usd(model: str, u: dict) -> float:
+    p = PRICING.get(model, PRICING["claude-opus-4-8"])
+    c = (
+        u.get("input_tokens", 0) * p["in"]
+        + u.get("output_tokens", 0) * p["out"]
+        + u.get("cache_read_input_tokens", 0) * p["cache_read"]
+        + u.get("cache_creation_input_tokens", 0) * p["cache_write"]
+    ) / 1_000_000.0
+    return round(c, 6)
+
+
+# ---------- per-user AI settings + prepaid wallet ----------
+def _ai_all() -> dict:
+    if _AI.exists():
+        try:
+            return json.loads(_AI.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def _ai_save(d: dict) -> None:
+    try:
+        _AI.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _ai_row(uid: str) -> dict:
+    """This user's AI record, seeding the admin from the old single wallet once."""
+    d = _ai_all()
+    row = d.get(uid)
+    if row is None:
+        row = {"mode": "prepaid", "api_key": "", "balance_inr": 0.0,
+               "spent_inr": 0.0, "credits": []}
+        if uid == "admin":   # migrate the original wallet so nothing is lost
+            try:
+                old_credit = float(_wallet().get("credit_inr", 0.0))
+                old_spent = sum(r.get("cost_usd", 0.0) for r in _read_log()) * USD_INR
+                row["balance_inr"] = round(old_credit - old_spent, 2)
+                row["spent_inr"] = round(old_spent, 2)
+            except Exception:
+                pass
+        d[uid] = row
+        _ai_save(d)
+    return row
+
+
+def get_ai_settings(uid: str) -> dict:
+    r = _ai_row(uid)
+    return {"mode": r.get("mode", "prepaid"), "has_key": bool(r.get("api_key")),
+            "balance_inr": round(float(r.get("balance_inr", 0.0)), 2),
+            "spent_inr": round(float(r.get("spent_inr", 0.0)), 2)}
+
+
+def set_ai_settings(uid: str, mode: str, api_key: str = "") -> dict:
+    d = _ai_all()
+    r = d.get(uid) or _ai_row(uid)
+    d = _ai_all()
+    r = d.get(uid, r)
+    r["mode"] = "own" if mode == "own" else "prepaid"
+    if r["mode"] == "own" and api_key:
+        r["api_key"] = api_key.strip()
+    d[uid] = r
+    _ai_save(d)
+    return get_ai_settings(uid)
+
+
+def api_key_for(uid: str) -> str:
+    """The Anthropic key this user's scans should bill to."""
+    r = _ai_row(uid)
+    if r.get("mode") == "own" and r.get("api_key"):
+        return r["api_key"]
+    return config.ANTHROPIC_API_KEY
+
+
+def can_spend(uid: str):
+    """(ok, message) — checked before every AI call."""
+    r = _ai_row(uid)
+    if r.get("mode") == "own":
+        # own-key users bill Anthropic directly — never blocked by the in-app estimate
+        if not r.get("api_key"):
+            return False, "Add your own Anthropic API key in Settings → AI usage."
+        return True, ""
+    if not config.ANTHROPIC_API_KEY:
+        return False, "AI key not set. Add ANTHROPIC_API_KEY to the backend .env and restart."
+    if float(r.get("balance_inr", 0.0)) <= 0:
+        return False, ("Your AI balance is over. Please ask the Admin to top up "
+                       "your credit, or switch to your own API key in Settings.")
+    return True, ""
+
+
+def credit(uid: str, amount_inr: float, mode: str = "add", note: str = "") -> dict:
+    """Admin adds (or sets) a user's prepaid balance."""
+    d = _ai_all()
+    r = d.get(uid) or _ai_row(uid)
+    d = _ai_all()
+    r = d.get(uid, r)
+    cur = float(r.get("balance_inr", 0.0))
+    r["balance_inr"] = round(float(amount_inr) if mode == "set" else cur + float(amount_inr), 2)
+    r.setdefault("credits", []).append({
+        "ts": mh.now_ist().isoformat(timespec="seconds"),
+        "amount_inr": round(float(amount_inr), 2), "mode": mode, "note": note})
+    d[uid] = r
+    _ai_save(d)
+    return get_ai_settings(uid)
+
+
+def admin_overview(user_ids: list[str]) -> list[dict]:
+    out = []
+    for uid in user_ids:
+        s = get_ai_settings(uid)
+        rows = [r for r in _read_log() if (r.get("user") or "admin") == uid]
+        today = mh.today_ist()
+        spent_today = sum(r.get("cost_usd", 0.0) for r in rows
+                          if str(r.get("ts", ""))[:10] == today.isoformat()) * USD_INR
+        out.append({"id": uid, **s, "scans": len(rows),
+                    "spent_today_inr": round(spent_today, 2)})
+    return out
+
+
+def log_scan(model: str, usage: dict, label: str = "", user: str | None = None) -> float:
+    """Record one scan (attributed to the user) and bill it. Returns USD cost."""
+    uid = user or ctx.current_user()
+    cost = _cost_usd(model, usage)
+    row = {
+        "ts": mh.now_ist().isoformat(timespec="seconds"),
+        "user": uid, "model": model, "label": label, "usage": usage, "cost_usd": cost,
+    }
+    with _LOG.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+    # Deduct from the tracked balance in EVERY mode so the ₹ figure counts down
+    # as a real running estimate. (own-key never BLOCKS — that's handled in can_spend.)
+    try:
+        _ai_row(uid)                      # ensure the row exists
+        d = _ai_all()
+        r = d.get(uid, {"mode": "prepaid", "balance_inr": 0.0, "spent_inr": 0.0})
+        inr = cost * USD_INR
+        r["balance_inr"] = round(float(r.get("balance_inr", 0.0)) - inr, 2)
+        r["spent_inr"] = round(float(r.get("spent_inr", 0.0)) + inr, 2)
+        d[uid] = r
+        _ai_save(d)
+    except Exception:
+        pass
+    return cost
+
+
+def _read_log() -> list[dict]:
+    if not _LOG.exists():
+        return []
+    out = []
+    for line in _LOG.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except Exception:
+                pass
+    return out
+
+
+def _wallet() -> dict:
+    if _WALLET.exists():
+        try:
+            return json.loads(_WALLET.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"credit_inr": 0.0, "history": []}
+
+
+def recharge(amount_inr: float, mode: str = "add") -> dict:
+    """Top up MY own prepaid balance (₹). Returns the summary."""
+    uid = ctx.current_user()
+    credit(uid, amount_inr, mode, note="self recharge")
+    return summary(uid)
+
+
+def summary(uid: str | None = None) -> dict:
+    """This user's own spend + prepaid balance (drives the sidebar meter)."""
+    uid = uid or ctx.current_user()
+    ai = _ai_row(uid)
+    rows = [r for r in _read_log() if (r.get("user") or "admin") == uid]
+    today = mh.today_ist()
+    ym = (today.year, today.month)
+
+    today_usd = month_usd = all_usd = 0.0
+    today_n = month_n = 0
+    for r in rows:
+        c = r.get("cost_usd", 0.0)
+        all_usd += c
+        try:
+            d = datetime.datetime.fromisoformat(r["ts"]).date()
+        except Exception:
+            continue
+        if (d.year, d.month) == ym:
+            month_usd += c
+            month_n += 1
+        if d == today:
+            today_usd += c
+            today_n += 1
+
+    def money(usd):
+        return {"usd": round(usd, 4), "inr": round(usd * USD_INR, 2)}
+
+    own_key = ai.get("mode") == "own"
+    balance_inr = round(float(ai.get("balance_inr", 0.0)), 2)
+    spent_inr = round(float(ai.get("spent_inr", 0.0)), 2)
+    credit_inr = round(balance_inr + spent_inr, 2)   # total ever credited
+    # fraction of credit remaining (0..1) — drives the gauge needle
+    frac = max(0.0, min(1.0, (balance_inr / credit_inr))) if credit_inr > 0 else 0.0
+
+    return {
+        "today": money(today_usd),
+        "month": money(month_usd),
+        "all_time": money(all_usd),
+        "recharge": {"inr": credit_inr, "usd": round(credit_inr / USD_INR, 4)},
+        "balance": {"inr": balance_inr, "usd": round(balance_inr / USD_INR, 4)},
+        "balance_frac": round(frac, 4),
+        "scans_today": today_n,
+        "scans_month": month_n,
+        "usd_inr": USD_INR,
+        "month_label": today.strftime("%B %Y"),
+        "user": uid,
+        "ai_mode": "own" if own_key else "prepaid",
+    }

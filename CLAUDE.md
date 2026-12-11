@@ -13,8 +13,8 @@ These are the owner's rules. **Every change must follow them; no exceptions.**
 | Folder | What goes in it | May import |
 |---|---|---|
 | `components/ui/` | Design-system primitives: buttons, cards, table, calendar… No data, no API, no app logic. | other `ui` files, `lib/utils` |
-| `components/common/` | Small app-level building blocks shared by many pages (page section, empty state…) | `ui`, `lib` |
-| `hooks/` | Shared **logic and data** hooks (`useIndices`, `useBreadth`, later `useScan`…). This is the ONE place a piece of logic lives. | `lib`, `data` (dummy for now; `lib/api` later) |
+| `components/common/` | Small app-level building blocks shared by many pages (setup banner, Kite gate, PDF / TradingView buttons, symbol picker…) | `ui`, `lib`, `hooks` |
+| `hooks/` | Shared **logic and data** hooks (`useRequest`, `useKiteStatus`, `useIndices`, later `useScan`…). This is the ONE place a piece of logic lives. | `lib` (incl. `lib/api`), `data` (dummy until a cycle goes live) |
 | `widgets/<name>/` | One self-contained dashboard/page block per folder. It gets its data from a hook, never from another widget. Exported from `widgets/index.js`. | `ui`, `common`, `hooks`, `lib` |
 | `templates/` | Shared page templates (for example the future `ScannerPage`), driven by a config. | `ui`, `common`, `widgets`, `hooks` |
 | `pages/` | **Thin.** Pages only arrange widgets/templates and pass config. | everything above, **never another page** |

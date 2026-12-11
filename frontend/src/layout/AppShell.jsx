@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom'
+import { SetupBanner } from '@/components/common'
 import { Rail } from './Rail'
 import { GreetingHeader, MobileTopBar } from './TopBar'
 import { BottomTabBar } from './BottomTabBar'
@@ -13,6 +14,7 @@ export default function AppShell() {
         <div className="flex min-w-0 flex-1 flex-col px-4 pb-28 pt-4 sm:px-6 lg:py-7 lg:pl-2 lg:pr-8 2xl:pr-10">
           <MobileTopBar />
           <GreetingHeader />
+          <SetupBanner />
           <main className="animate-fade-in">
             <Outlet />
           </main>

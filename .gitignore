@@ -74,3 +74,13 @@ register.json
 
 # Garuda Pro — runtime login store (production keeps it on the /data volume)
 backend/users.json
+
+# runtime data written by the backend (lives in GARUDA_DATA_DIR) - never committed
+backend/scan_cache.json
+backend/scan_history.jsonl
+backend/presence.json
+backend/email.json
+backend/stock_universe.json
+backend/custom_stocks.json
+__pycache__/
+*.pyc

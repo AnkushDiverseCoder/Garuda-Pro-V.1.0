@@ -1,8 +1,8 @@
 """
 main.py — Garuda Pro backend (FastAPI)
 --------------------------------------
-Phase 1 = the login / request skeleton only. No business logic yet: market data,
-scanners, journal etc. move over later, one at a time, as the owner says.
+Business logic moves over from the old Garuda Investment app one cycle at a
+time (docs/MIGRATION-PLAN.md). Each endpoint keeps the old path and answer.
 
 Deployment is the SAME as the old Garuda Investment app (see ../Dockerfile):
 one container, this app serves the built frontend AND /api on $PORT (8000).
@@ -13,7 +13,7 @@ Run locally:
     python -m uvicorn main:app --port 8000 --reload
 
 Endpoints:
-    GET  /api/health                    -> {ok: true}            (public)
+    GET  /api/health                    -> {ok, has_key}         (public)
     POST /api/auth/login                -> {token, user}         (public)
     GET  /api/auth/recovery-available   -> {available}           (public)
     POST /api/auth/admin-recover        -> admin password reset  (public, throttled)
@@ -21,6 +21,14 @@ Endpoints:
     POST /api/auth/change-password
     GET  /api/admin/users               (admin only)
     POST /api/admin/reset-password|set-active|create-user|delete-user (admin only)
+
+  Cycle 0 — foundation (copied from the old app):
+    GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
+    POST /api/kite/settings | /api/kite/connect
+    GET  /kite/callback                 -> Kite redirect lands here (public page)
+    GET  /api/setup/status              -> is Kite / Claude set up for this user?
+    GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
+    GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
 """
 
 import hmac
@@ -30,12 +38,16 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import auth
 import config
+import kite_client as kite
+import presence
+import scan_cache
+import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
 mimetypes.add_type("image/webp", ".webp")
@@ -77,6 +89,11 @@ async def auth_gate(request: Request, call_next):
             return JSONResponse({"error": "This section is available to the Admin only."},
                                 status_code=403)
         request.state.user = payload  # available to endpoints for per-user data
+        kite.set_current_user(payload.get("id"))  # every scanner now uses THEIR connection
+        try:
+            presence.touch(payload.get("id"), path, request.method)  # live team monitor
+        except Exception:
+            pass
     return await call_next(request)
 
 
@@ -216,7 +233,128 @@ def admin_delete_user(request: Request, body: DelUserBody):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "app": "garuda-pro", "phase": "ui-foundation"}
+    return {"ok": True, "has_key": bool(config.KITE_API_KEY), "app": "garuda-pro"}
+
+
+# ================= Cycle 0 — foundation (same as the old app) =================
+
+# ---------------- Zerodha Kite connection (per user) ----------------
+@app.get("/api/kite/status")
+def kite_status():
+    return kite.is_connected()
+
+
+@app.get("/api/kite/login-url")
+def kite_login_url():
+    return {"url": kite.login_url()}
+
+
+@app.get("/api/kite/settings")
+def kite_settings(request: Request):
+    s = kite.get_settings(_uid(request))
+    s["shared_available"] = bool(config.KITE_API_KEY and config.KITE_API_SECRET)
+    return s
+
+
+class KiteSettingsBody(BaseModel):
+    mode: str = "shared"          # shared = Garuda's app | own = user's own API key
+    api_key: str = ""
+    api_secret: str = ""
+
+
+@app.post("/api/kite/settings")
+def kite_set_settings(request: Request, body: KiteSettingsBody):
+    if body.mode == "own" and not (body.api_key or kite.get_settings(_uid(request)).get("api_key")):
+        return {"error": "Enter your API key and secret to use your own app."}
+    return kite.set_settings(_uid(request), body.mode, body.api_key, body.api_secret)
+
+
+class ConnectBody(BaseModel):
+    request_token: str
+
+
+@app.post("/api/kite/connect")
+def kite_connect(body: ConnectBody):
+    try:
+        return kite.connect_with_request_token(body.request_token.strip())
+    except Exception as e:
+        return {"connected": False, "user": None, "error": str(e)}
+
+
+@app.get("/kite/callback", response_class=HTMLResponse)
+def kite_callback(request: Request):
+    """If the Kite app's redirect URL is pointed here, this saves the token."""
+    request_token = request.query_params.get("request_token", "")
+    ok = False
+    if request_token:
+        try:
+            ok = kite.connect_with_request_token(request_token).get("connected", False)
+        except Exception:
+            ok = False
+    msg = "Connected to Zerodha Kite." if ok else "Could not connect. Please try again."
+    return f"""
+    <html><body style="background:#E3DFD8;color:#212121;font-family:Manrope,Arial,sans-serif;
+      display:grid;place-items:center;height:100vh;text-align:center;margin:0">
+      <div style="background:#212121;color:#fff;border-radius:36px;padding:40px 56px">
+      <h2 style="margin:0 0 8px">Garuda<span style="color:#FF6B5B">.pro</span></h2>
+      <p style="color:#FFD43B;font-weight:600">{msg}</p>
+      <p style="color:#ffffff99">You can close this tab and return to the app.</p>
+      </div></body></html>
+    """
+
+
+# ---------------- "Is my access set up?" — drives the setup banner ----------------
+@app.get("/api/setup/status")
+def setup_status(request: Request):
+    uid = _uid(request)
+    ks = kite.get_settings(uid)
+    kite_shared_av = bool(config.KITE_API_KEY and config.KITE_API_SECRET)
+    kite_own_ready = ks["mode"] == "own" and ks["api_key"] and ks["has_secret"]
+    kite_shared_ready = ks["shared_allowed"] and kite_shared_av
+    kite_ok = bool(kite_own_ready or kite_shared_ready)
+    if kite_ok:
+        kite_reason = ""
+    elif not ks["shared_allowed"]:
+        kite_reason = "Shared Kite access is off for you — add your own Kite API key in Settings → Data connection."
+    elif not kite_shared_av:
+        kite_reason = "Kite shared key isn't configured on the server — ask the Admin, or add your own key in Settings."
+    else:
+        kite_reason = "Add your own Kite API key and secret in Settings → Data connection."
+
+    ai = usage.get_ai_settings(uid)
+    ai_shared_av = bool(config.ANTHROPIC_API_KEY)
+    ai_own_ready = ai["mode"] == "own" and ai["has_key"]
+    ai_prepaid_ready = ai["mode"] != "own" and ai_shared_av
+    claude_ok = bool(ai_own_ready or ai_prepaid_ready)
+    if claude_ok:
+        claude_reason = ""
+    elif ai["mode"] == "own":
+        claude_reason = "Add your own Claude (Anthropic) API key in Settings → AI usage."
+    else:
+        claude_reason = "Claude shared key isn't configured — ask the Admin, or add your own key in Settings → AI usage."
+
+    return {
+        "kite": {"ok": kite_ok, "reason": kite_reason},
+        "claude": {"ok": claude_ok, "reason": claude_reason},
+    }
+
+
+# ---------------- symbols + today's last scan ----------------
+@app.get("/api/symbols")
+def symbols():
+    return {"symbols": kite.equity_symbols()}
+
+
+@app.get("/api/scanner/last")
+def scanner_last(request: Request, key: str):
+    """The user's most recent `key` scan, if it was run today."""
+    row = scan_cache.get(_uid(request), key)
+    return {"found": bool(row), **(row or {})}
+
+
+@app.post("/api/scanner/last/clear")
+def scanner_last_clear(request: Request, key: str):
+    return {"ok": scan_cache.clear(_uid(request), key)}
 
 
 # ---------------- serve the built frontend (production) ----------------

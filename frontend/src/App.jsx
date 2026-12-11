@@ -5,7 +5,10 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import UiKit from './pages/UiKit.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
-import { NAV } from './nav.js'
+import { HIDDEN, leaves } from './nav.js'
+
+/* Pages already moved over (each cycle adds its own) */
+const BUILT = ['/app/dashboard']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -23,8 +26,10 @@ export default function App() {
         <Route index element={<Navigate to="/app/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ui" element={<UiKit embedded />} />
-        {NAV.filter((n) => n.to !== '/app/dashboard').map((n) => (
-          <Route key={n.to} path={n.to.replace('/app/', '') + '/*'} element={<ComingSoonPage title={n.label} />} />
+        {/* every page not moved over yet: the shared coming-soon template with
+            the old menu's note. A cycle replaces its entries with real pages. */}
+        {[...leaves(), ...HIDDEN].filter((p) => !BUILT.includes(p.to)).map((p) => (
+          <Route key={p.to} path={p.to.replace('/app/', '')} element={<ComingSoonPage title={p.label} section={p.section} text={p.note || undefined} />} />
         ))}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

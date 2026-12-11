@@ -4,9 +4,8 @@ config.py — Garuda Pro backend
 Same environment variable names as the old Garuda Investment app, so the
 Dokploy container can be replicated as-is: only the GitHub URL changes.
 
-Phase 1 is design + login skeleton only. The Kite / Anthropic values are read
-here (so an existing Dokploy env keeps working) but nothing uses them yet —
-that business logic moves over later, step by step, as the owner says.
+Business logic moves over cycle by cycle (docs/MIGRATION-PLAN.md). From
+Cycle 0 the Kite / Anthropic values are used by the shared core modules.
 """
 
 import os
@@ -15,7 +14,7 @@ from dotenv import load_dotenv
 
 load_dotenv()  # read the .env file sitting next to this file (local dev only)
 
-# ---- Kept for later phases (read, not used yet) ----
+# ---- Zerodha Kite + Anthropic (same names as the old app) ----
 KITE_API_KEY = os.getenv("KITE_API_KEY", "")
 KITE_API_SECRET = os.getenv("KITE_API_SECRET", "")
 KITE_ACCESS_TOKEN = os.getenv("KITE_ACCESS_TOKEN", "")
@@ -57,3 +56,14 @@ def data_path(filename: str) -> str:
 # Garuda's own daily Kite token file (same env name + default as the old app;
 # Kite connection itself moves over in a later phase).
 OWN_TOKEN_FILE = os.getenv("OWN_TOKEN_FILE", data_path(".access_token"))
+# Admin-only local convenience (same as the old app): reuse today's Kite token
+# from the breakout-scanner / Vega Terminal apps when they sit next to this repo.
+_DATA_ROOT = Path(__file__).resolve().parents[2]  # ...\Downloads\data
+BREAKOUT_TOKEN_FILE = os.getenv(
+    "BREAKOUT_TOKEN_FILE",
+    str(_DATA_ROOT / "breakout-scanner" / "backend" / ".access_token"),
+)
+VEGA_TOKEN_FILE = os.getenv(
+    "VEGA_TOKEN_FILE",
+    str(_DATA_ROOT / "vega-terminal" / ".access_token"),
+)
