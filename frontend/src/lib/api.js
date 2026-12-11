@@ -102,6 +102,8 @@ export const api = {
   kiteSetSettings: (b) => post('/api/kite/settings', b),
   kiteConnect: (request_token) => post('/api/kite/connect', { request_token }),
   setupStatus: () => req('/api/setup/status'),
+  dashIndices: () => req('/api/dashboard/indices'),
+  dashSummary: () => req('/api/dashboard/summary'),
   symbols: () => req('/api/symbols'),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),
   clearLastScan: (key) => req('/api/scanner/last/clear?key=' + encodeURIComponent(key), { method: 'POST' }),

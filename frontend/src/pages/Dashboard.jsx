@@ -1,12 +1,17 @@
-import { DummyBadge } from '@/components/common'
+import { KiteLock, LiveBadge } from '@/components/common'
+import { useLiveState } from '@/hooks/useMarket'
 import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PcrCard, TopMovers } from '@/widgets'
 
 /* Overview — layout only. Every block is an independent widget (src/widgets).
+   Live Zerodha data; until this user connects Zerodha the live area is
+   switched off (KiteLock) and the banner at the top says why.
    Full width: 12-column grid that re-flows into more columns on very wide screens. */
 export default function Dashboard() {
+  const live = useLiveState()
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
-      <DummyBadge />
+      <LiveBadge connected={live.connected} phase={live.phase} />
+      <KiteLock className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <IndexStrip />
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5 2xl:gap-6">
         <MarketPulse className="lg:col-span-7 min-[1800px]:col-span-5" />
@@ -18,6 +23,7 @@ export default function Dashboard() {
         <TopMovers className="lg:col-span-7 min-[1800px]:col-span-8" />
         <Motivation className="lg:col-span-12 min-[1800px]:col-span-4" stackedClassName="min-[1800px]:flex-col" />
       </div>
+      </KiteLock>
     </div>
   )
 }

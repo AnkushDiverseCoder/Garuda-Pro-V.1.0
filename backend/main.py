@@ -26,6 +26,8 @@ Endpoints:
     GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
     POST /api/kite/settings | /api/kite/connect
     GET  /kite/callback                 -> Kite redirect lands here (public page)
+    GET  /api/dashboard/indices         -> live index tiles + market phase
+    GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
     GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
     GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
@@ -58,6 +60,8 @@ from pydantic import BaseModel
 import auth
 import config
 import kite_client as kite
+import dashboard_data
+import market_hours
 import presence
 import scan_cache
 import usage
@@ -341,7 +345,20 @@ def kite_callback(request: Request):
         except Exception:
             ok = False
     if state:
-        return RedirectResponse(f"/app/settings?tab=zerodha&kite={'connected' if ok else 'failed'}", status_code=302)
+        # Zerodha was opened in a NEW tab: tell the Garuda tab (same site), then
+        # close this one. If the browser will not close it, go to Settings.
+        back = f"/app/settings?tab=zerodha&kite={'connected' if ok else 'failed'}"
+        text = "Zerodha is connected — taking you back to Garuda…" if ok else "Zerodha did not connect — please try again."
+        return HTMLResponse(f"""<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Garuda Pro · Zerodha</title></head>
+    <body style="background:#E3DFD8;color:#212121;font-family:Manrope,Arial,sans-serif;display:grid;place-items:center;height:100vh;text-align:center;margin:0">
+      <div style="background:#212121;color:#fff;border-radius:36px;padding:40px 56px;max-width:80vw">
+      <h2 style="margin:0 0 8px">Garuda<span style="color:#FF6B5B">.pro</span></h2>
+      <p style="color:#FFD43B;font-weight:600">{text}</p></div>
+    <script>
+      try {{ new BroadcastChannel('garuda-kite').postMessage({{ ok: {'true' if ok else 'false'} }}) }} catch (e) {{}}
+      setTimeout(function () {{ window.close(); setTimeout(function () {{ location.replace({json.dumps(back)}) }}, 400) }}, 900)
+    </script></body></html>""")
     msg = "Connected to Zerodha Kite." if ok else "Could not connect. Please try again."
     return HTMLResponse(f"""
     <html><body style="background:#E3DFD8;color:#212121;font-family:Manrope,Arial,sans-serif;
@@ -352,6 +369,26 @@ def kite_callback(request: Request):
       <p style="color:#ffffff99">You can close this tab and return to the app.</p>
       </div></body></html>
     """)
+
+
+# ---------------- Dashboard: live numbers (old Garuda logic, unchanged) ----------------
+@app.get("/api/dashboard/indices")
+def dashboard_indices():
+    """Live index quotes + the market phase (so old prices never look live)."""
+    return {"indices": kite.index_quotes(),
+            "phase": market_hours.phase(),
+            "connected": bool(kite.is_connected().get("connected"))}
+
+
+@app.get("/api/dashboard/summary")
+def dashboard_summary():
+    """Breadth (Nifty 500), top gainers/losers (Nifty 100) and NIFTY PCR — cached a minute."""
+    if not kite.is_connected().get("connected"):
+        return {"connected": False, "market": None}
+    try:
+        return {"connected": True, "market": dashboard_data.market()}
+    except Exception as e:
+        return {"connected": True, "market": None, "error": f"Could not read the market: {e}"}
 
 
 # ---------------- "Is my access set up?" — drives the setup banner ----------------

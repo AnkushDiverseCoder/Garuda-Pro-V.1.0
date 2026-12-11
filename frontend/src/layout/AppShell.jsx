@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom'
-import { AiBalanceBanner, SetupBanner } from '@/components/common'
+import { AiBalanceBanner, ConnectZerodhaBanner, SetupBanner } from '@/components/common'
 import { Rail } from './Rail'
 import { GreetingHeader, MobileTopBar } from './TopBar'
 import { BottomTabBar } from './BottomTabBar'
@@ -15,6 +15,7 @@ export default function AppShell() {
           <MobileTopBar />
           <GreetingHeader />
           <SetupBanner />
+          <ConnectZerodhaBanner />
           <AiBalanceBanner />
           <main className="animate-fade-in">
             <Outlet />

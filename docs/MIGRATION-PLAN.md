@@ -495,6 +495,7 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | 1+ | Zerodha login opens in a new tab and the Garuda tab turns connected by itself; paste box takes the whole Zerodha address; Redirect URL shown with Copy. Dashboard on LIVE Zerodha data (old logic: indices + NIFTY IT, Nifty 500 breadth, Nifty 100 movers, PCR); live area locked and a Connect Zerodha banner on every page until connected | Live dashboard commit | ✅ "Yes, save and push" |
 | 11 Dec 2026 | 1 | Settings: Zerodha one-click login, AI key + team balance with ₹300 warning, My account password, Team table with online dot | Settings commit | ✅ "Looks good, save it" |
 | 11 Dec 2026 | 0 | Foundation: 11 core backend modules (unchanged), Kite/setup/symbols/last-scan endpoints, shared hooks, SetupBanner, KiteGate, TvLink/TvWatchlist, PdfButton, SymbolPicker, full 50-page menu with sub-menus | Cycle 0 commit | ✅ "All good, close it" |
 | 11 Dec 2026 | — | UI foundation, Be.run look, rules, this plan | `b2625f4` + this commit | ✅ design final |
