@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui'
 const MOOD = {
   Bullish: { variant: 'success', icon: '▲' },
   Bearish: { variant: 'danger', icon: '▼' },
-  Hedged: { variant: 'warning', icon: '◆' },
+  Hedged: { variant: 'butter', icon: '◆' },
   Neutral: { variant: 'muted', icon: '●' },
 }
 

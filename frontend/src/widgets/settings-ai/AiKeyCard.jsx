@@ -1,8 +1,13 @@
 import { useState } from 'react'
-import { Bot, CheckCircle2, FlaskConical } from 'lucide-react'
+import { Bot, CheckCircle2, FlaskConical, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Button, Card, Input, Label, Skeleton } from '@/components/ui'
 import { useAiSettings } from '@/hooks/useAi'
+
+const savedOn = (iso) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
 
 function Choice({ value, mode, setMode, title, text }) {
   return (
@@ -54,11 +59,23 @@ export function AiKeyCard({ className }) {
       <Choice value="prepaid" mode={m} setMode={setMode} title="Company key (recommended)"
         text={s.shared_available ? 'Paid from the team’s shared AI balance.' : 'Not set on the server yet — ask the Admin.'} />
       <Choice value="own" mode={m} setMode={setMode} title="My own key" text="Billed straight to your own Anthropic account." />
+      {s.has_key && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-muted/70 px-4 py-3 text-sm">
+          <ShieldCheck className="size-4 shrink-0" />
+          <span>Your own key <b className="font-mono">{s.key_hint || 'saved'}</b> is stored encrypted on the server{s.key_saved_at ? ` · saved ${savedOn(s.key_saved_at)}` : ''}.</span>
+          <span className="text-xs text-muted-foreground">It stays after sign-out and updates.</span>
+        </div>
+      )}
+      {s.key_locked && (
+        <Alert tone="warning" title="A saved key can’t be opened with this server’s current secret.">
+          It is kept safely, not deleted. Ask the Admin to check AUTH_SECRET in the server settings — or type your key again to replace it.
+        </Alert>
+      )}
       {m === 'own' && (
         <div className="space-y-2">
           <Label htmlFor="ak">Anthropic API key</Label>
           <Input id="ak" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)}
-            placeholder={s.has_key ? 'Saved — type to replace' : 'sk-ant-…'} />
+            placeholder={s.has_key ? `Saved (${s.key_hint || 'hidden'}) — type only to replace it` : 'sk-ant-…'} />
         </div>
       )}
       {msg && <Alert tone={msg.tone} icon={msg.tone === 'success' ? <CheckCircle2 /> : undefined} title={msg.text} />}

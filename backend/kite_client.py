@@ -26,20 +26,24 @@ _SECRET_FIELDS = ("api_secret", "access_token")
 _IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
+# Garuda Pro: one safe store (lock + never "empty" on a bad read + .bak)
+_STORE = ss.SecureRows(_UFILE, _SECRET_FIELDS)
+
+
 def _load_users() -> dict:
-    if _UFILE.exists():
-        try:
-            return ss.unseal_rows(json.loads(_UFILE.read_text(encoding="utf-8")), _SECRET_FIELDS)
-        except Exception:
-            pass
-    return {}
+    return _STORE.read()
 
 
 def _save_users(d: dict) -> None:
-    try:
-        ss.write_text_atomic(_UFILE, json.dumps(ss.seal_rows(d, _SECRET_FIELDS), indent=1))
-    except Exception:
-        pass
+    _STORE.write(d)
+
+
+def _locked(fn):
+    def wrap(*a, **k):
+        with _STORE.lock:
+            return fn(*a, **k)
+    wrap.__name__, wrap.__doc__ = fn.__name__, fn.__doc__
+    return wrap
 
 
 ss.migrate_json(_UFILE, _SECRET_FIELDS)
@@ -54,6 +58,7 @@ def shared_allowed(uid: str) -> bool:
     return d.get("shared_allowed", True)
 
 
+@_locked
 def set_shared_allowed(uid: str, allowed: bool) -> dict:
     """Admin toggles whether this user may use the shared Kite key."""
     d = _load_users()
@@ -75,6 +80,7 @@ def get_settings(uid: str) -> dict:
             "connected_at": d.get("connected_at", "") if d.get("date") == datetime.date.today().isoformat() else ""}
 
 
+@_locked
 def set_settings(uid: str, mode: str, api_key: str = "", api_secret: str = "") -> dict:
     d = _load_users()
     row = d.get(uid, {})
@@ -158,6 +164,7 @@ def get_kite(uid=None) -> KiteConnect:
     return _session(uid)["kite"]
 
 
+@_locked
 def save_token(tok: str, uid=None) -> None:
     uid = uid or current_user()
     d = _load_users()
@@ -192,8 +199,9 @@ def connect_with_request_token(request_token: str, uid=None) -> dict:
     save_token(data["access_token"], uid)
     st = is_connected(force=True, uid=uid)
     if st.get("user"):
-        d = _load_users(); row = d.get(uid, {}); row["kite_user"] = st["user"]
-        d[uid] = row; _save_users(d)
+        with _STORE.lock:
+            d = _load_users(); row = d.get(uid, {}); row["kite_user"] = st["user"]
+            d[uid] = row; _save_users(d)
     return st
 
 

@@ -27,3 +27,4 @@ backend/sessions.json
 backend/users.json.bak
 backend/participant_oi.json
 backend/fii_dii_history.json
+backend/*.bak

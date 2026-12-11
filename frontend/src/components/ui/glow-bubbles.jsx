@@ -18,6 +18,7 @@ export function GlowBubbles({ items, className }) {
           style={{ width: b.size, height: b.size, left: `${b.x}%`, top: `${b.y}%` }}
           title={b.title}
         >
+          {b.icon && <span className="mb-1.5 flex size-7 items-center justify-center rounded-full bg-card shadow-soft [&_svg]:size-4">{b.icon}</span>}
           <span className="text-base font-bold leading-none">{b.value}</span>
           <span className="mt-1 text-[11px] font-medium opacity-75">{b.label}</span>
         </div>
@@ -26,13 +27,17 @@ export function GlowBubbles({ items, className }) {
   )
 }
 
-/* Legend with little pill swatches */
+/* Legend with little pill swatches (+ an optional icon per item) */
 export function BubbleLegend({ items, className }) {
   const sw = { yellow: 'bg-primary', coral: 'bg-coral', ink: 'bg-hero ring-1 ring-white/20' }
   return (
     <ul className={cn('space-y-3 text-xs font-medium', className)}>
       {items.map((i) => (
-        <li key={i.label} className="flex items-center gap-3"><span className={cn('h-2.5 w-7 rounded-full shadow-soft', sw[i.tone])} />{i.label}</li>
+        <li key={i.label} className="flex items-center gap-3">
+          <span className={cn('h-2.5 w-7 rounded-full shadow-soft', sw[i.tone])} />
+          {i.icon && <span className="flex size-6 items-center justify-center rounded-full bg-card shadow-soft [&_svg]:size-3.5">{i.icon}</span>}
+          {i.label}
+        </li>
       ))}
     </ul>
   )

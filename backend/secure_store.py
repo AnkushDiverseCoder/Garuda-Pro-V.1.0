@@ -21,6 +21,8 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
@@ -82,19 +84,103 @@ def write_text_atomic(path, text: str) -> None:
 
 
 def seal_rows(d: dict, fields) -> dict:
-    """Copy of {uid: row} with the given fields encrypted."""
-    return {k: ({**r, **{f: seal(r[f]) for f in fields if r.get(f)}} if isinstance(r, dict) else r)
-            for k, r in d.items()}
+    """Copy of {uid: row} with the given fields encrypted. A secret that could
+    not be opened on reading (kept aside in "_locked_<field>") is written back
+    unchanged, so a read under the wrong key never wipes it."""
+    out = {}
+    for k, r in d.items():
+        if not isinstance(r, dict):
+            out[k] = r
+            continue
+        row = {x: y for x, y in r.items() if not str(x).startswith("_locked_")}
+        for f in fields:
+            if row.get(f):
+                row[f] = seal(row[f])
+            elif r.get(f"_locked_{f}"):
+                row[f] = r[f"_locked_{f}"]
+        out[k] = row
+    return out
 
 
 def unseal_rows(d: dict, fields) -> dict:
-    """{uid: row} with the given fields decrypted (in place)."""
+    """{uid: row} with the given fields decrypted (in place). A value that does
+    not open is kept aside (never lost) and shown as not set."""
     for r in d.values():
         if isinstance(r, dict):
             for f in fields:
                 if r.get(f):
-                    r[f] = unseal(r[f])
+                    raw = r[f]
+                    r[f] = unseal(raw)
+                    if not r[f] and str(raw).startswith(PREFIX):
+                        r[f"_locked_{f}"] = raw
     return d
+
+
+class SecureRows:
+    """A {uid: row} JSON file with secret fields encrypted — safe to use from
+    many requests at once:
+      * one lock around every read-change-save (no lost updates),
+      * reads come from memory and are re-read only when the file changes,
+      * a file that exists but cannot be read is NEVER treated as empty — we
+        keep the last good copy or the .bak written before each save, so a
+        bad moment can't wipe everyone's saved keys.
+    """
+
+    def __init__(self, path, fields=()):
+        self.path = Path(path)
+        self.bak = Path(str(self.path) + ".bak")
+        self.fields = tuple(fields)
+        self.lock = threading.RLock()
+        self._mtime = None
+        self._rows = None
+
+    def _parse(self, p: Path) -> dict:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(d, dict):
+            raise ValueError("not a {uid: row} file")
+        return d
+
+    def read(self) -> dict:
+        """A private, decrypted copy."""
+        with self.lock:
+            if not self.path.exists() and not self.bak.exists():
+                return json.loads(json.dumps(self._rows)) if self._rows is not None else {}
+            try:
+                mtime = self.path.stat().st_mtime_ns
+            except OSError:
+                mtime = None
+            if self._rows is None or mtime is None or mtime != self._mtime:
+                raw = None
+                for _ in range(3):
+                    try:
+                        raw = self._parse(self.path)
+                        break
+                    except Exception:
+                        time.sleep(0.05)
+                if raw is None and self._rows is None:
+                    try:
+                        raw = self._parse(self.bak)
+                    except Exception:
+                        raise RuntimeError(f"{self.path.name} cannot be read — refusing to treat it as empty")
+                if raw is not None:
+                    self._rows = unseal_rows(raw, self.fields)
+                    self._mtime = mtime
+            return json.loads(json.dumps(self._rows))
+
+    def write(self, d: dict) -> None:
+        with self.lock:
+            if self.path.exists():
+                try:
+                    self._parse(self.path)                 # back up only a good file
+                    write_text_atomic(self.bak, self.path.read_text(encoding="utf-8"))
+                except Exception:
+                    pass
+            write_text_atomic(self.path, json.dumps(seal_rows(d, self.fields), indent=1))
+            self._rows = json.loads(json.dumps(d))
+            try:
+                self._mtime = self.path.stat().st_mtime_ns
+            except OSError:
+                self._mtime = None
 
 
 def migrate_json(path, fields) -> None:
@@ -112,6 +198,7 @@ def migrate_json(path, fields) -> None:
         write_text_atomic(p, json.dumps(seal_rows(d, fields), indent=1))
         return
     # sealed under an older secret? open with any known key, seal with the current one
+    # (a value no key opens is kept exactly as it is — see seal_rows)
     try:
         fresh = seal_rows(unseal_rows(json.loads(json.dumps(d)), fields), fields)
         if any(isinstance(r, dict) and r.get(f) and not _opens_with_primary(r[f])

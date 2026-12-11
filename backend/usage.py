@@ -40,23 +40,30 @@ def _cost_usd(model: str, u: dict) -> float:
 
 
 # ---------- per-user AI settings + prepaid wallet ----------
+# Garuda Pro: the Claude key is encrypted on disk (same as the Zerodha secret),
+# kept in the /data volume, written all-or-nothing, and protected so a file that
+# can't be read at some moment is never mistaken for "no keys" and overwritten.
+_AI_STORE = ss.SecureRows(_AI, ("api_key",))
+
+
 def _ai_all() -> dict:
-    if _AI.exists():
-        try:
-            return ss.unseal_rows(json.loads(_AI.read_text(encoding="utf-8")), ("api_key",))
-        except Exception:
-            pass
-    return {}
+    return _AI_STORE.read()
 
 
 def _ai_save(d: dict) -> None:
-    # Garuda Pro: the Claude key is encrypted on disk, written all-or-nothing
-    try:
-        ss.write_text_atomic(_AI, json.dumps(ss.seal_rows(d, ("api_key",)), indent=1))
-    except Exception:
-        pass
+    _AI_STORE.write(d)
 
 
+def _locked(fn):
+    """Run a whole read-change-save under the store's lock (no lost updates)."""
+    def wrap(*a, **k):
+        with _AI_STORE.lock:
+            return fn(*a, **k)
+    wrap.__name__, wrap.__doc__ = fn.__name__, fn.__doc__
+    return wrap
+
+
+@_locked
 def _ai_row(uid: str) -> dict:
     """This user's AI record, seeding the admin from the old single wallet once."""
     d = _ai_all()
@@ -80,10 +87,14 @@ def _ai_row(uid: str) -> dict:
 def get_ai_settings(uid: str) -> dict:
     r = _ai_row(uid)
     return {"mode": r.get("mode", "prepaid"), "has_key": bool(r.get("api_key")),
+            "key_hint": r.get("key_hint", "") if r.get("api_key") else "",
+            "key_saved_at": r.get("key_saved_at", "") if r.get("api_key") else "",
+            "key_locked": bool(r.get("_locked_api_key")),
             "balance_inr": round(float(r.get("balance_inr", 0.0)), 2),
             "spent_inr": round(float(r.get("spent_inr", 0.0)), 2)}
 
 
+@_locked
 def set_ai_settings(uid: str, mode: str, api_key: str = "") -> dict:
     d = _ai_all()
     r = d.get(uid) or _ai_row(uid)
@@ -91,7 +102,11 @@ def set_ai_settings(uid: str, mode: str, api_key: str = "") -> dict:
     r = d.get(uid, r)
     r["mode"] = "own" if mode == "own" else "prepaid"
     if r["mode"] == "own" and api_key:
-        r["api_key"] = api_key.strip()
+        k = api_key.strip()
+        r["api_key"] = k
+        r.pop("_locked_api_key", None)
+        r["key_hint"] = "…" + k[-4:]          # last 4 only, to recognise it
+        r["key_saved_at"] = mh.now_ist().isoformat(timespec="minutes")
     d[uid] = r
     _ai_save(d)
     return get_ai_settings(uid)
@@ -121,6 +136,7 @@ def can_spend(uid: str):
     return True, ""
 
 
+@_locked
 def credit(uid: str, amount_inr: float, mode: str = "add", note: str = "") -> dict:
     """Admin adds (or sets) a user's prepaid balance."""
     d = _ai_all()
@@ -165,14 +181,15 @@ def log_scan(model: str, usage: dict, label: str = "", user: str | None = None) 
     # Deduct from the tracked balance in EVERY mode so the ₹ figure counts down
     # as a real running estimate. (own-key never BLOCKS — that's handled in can_spend.)
     try:
-        _ai_row(uid)                      # ensure the row exists
-        d = _ai_all()
-        r = d.get(uid, {"mode": "prepaid", "balance_inr": 0.0, "spent_inr": 0.0})
-        inr = cost * USD_INR
-        r["balance_inr"] = round(float(r.get("balance_inr", 0.0)) - inr, 2)
-        r["spent_inr"] = round(float(r.get("spent_inr", 0.0)) + inr, 2)
-        d[uid] = r
-        _ai_save(d)
+        with _AI_STORE.lock:
+            _ai_row(uid)                      # ensure the row exists
+            d = _ai_all()
+            r = d.get(uid, {"mode": "prepaid", "balance_inr": 0.0, "spent_inr": 0.0})
+            inr = cost * USD_INR
+            r["balance_inr"] = round(float(r.get("balance_inr", 0.0)) - inr, 2)
+            r["spent_inr"] = round(float(r.get("spent_inr", 0.0)) + inr, 2)
+            d[uid] = r
+            _ai_save(d)
     except Exception:
         pass
     return cost
