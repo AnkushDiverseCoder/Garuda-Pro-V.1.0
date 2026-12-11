@@ -37,6 +37,7 @@ These are the owner's rules. **Every change must follow them; no exceptions.**
 The root `Dockerfile`, `.dockerignore`, port (`$PORT`/8000), `/data` volume, env-variable names and the `users.json` format stay identical to Garuda Investment. The owner replicates the old Dokploy container and only swaps the GitHub URL. Never commit a `.env`.
 
 ## 6. Process
+- Business logic moves from the old app **one cycle at a time**, exactly as written in [`docs/MIGRATION-PLAN.md`](docs/MIGRATION-PLAN.md). Follow its 7 steps and checklists. After every cycle, stop and ask the owner before the next one, and update the tracker and the cycle log.
 - Discussion first: when the owner asks a question or says "confirm first", change nothing until they say go ahead.
 - No business logic moves over unless the owner asks for it.
 - Commits end with a `Co-Authored-By: Claude` line. Push only with the owner's OK.

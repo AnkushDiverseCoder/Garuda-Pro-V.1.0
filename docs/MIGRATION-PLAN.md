@@ -1,0 +1,448 @@
+# Garuda Pro — step-by-step transfer plan (old app → new app)
+
+**Source:** `garuda-investment` (old app), read only and never changed.
+**Target:** `garuda-pro`, branch `ui-foundation`.
+**Design:** final (Be.run look). **Rules:** [`CLAUDE.md`](../CLAUDE.md) are mandatory in every cycle.
+
+The business logic moves over **one cycle at a time**. Each cycle covers one page or one small group of pages that share logic. A cycle starts only when the owner says so and gives that page's instructions. It ends only when the owner has checked the result and ticked it off.
+
+---
+
+## 1. How one cycle runs
+
+Each cycle goes through these 7 steps in order. **A step never starts before the one before it is finished.**
+
+| # | Step | Who | Result |
+|---|---|---|---|
+| 1 | **Start**: the owner names the cycle and gives the instructions for its page(s) | Owner | Instructions recorded in the cycle's "Owner instructions" box |
+| 2 | **Read the old code**: the old page, its backend module(s), endpoints and data files | Claude | A short **transfer card**: what moves, what changes, what is left out |
+| 3 | **Confirm**: the owner reads the transfer card, then adds, removes or changes anything they want | Owner | "Go ahead" + any **add-ons** written into the cycle |
+| 4 | **Build**, following the rules: backend module → shared hook → widgets / template → thin page | Claude | Code on the branch, nothing pushed |
+| 5 | **Check** against this cycle's checklist, plus the standard checklist (section 3) | Claude | Every box ticked, with proof (browser checks, numbers matched to the old app) |
+| 6 | **Show and ask**: Claude reports and asks *"Cycle N done. Please check. Anything to add or change?"* | Claude → Owner | The owner's add-ons, fixed in the same cycle |
+| 7 | **Close**: commit; push only on the owner's "Yes, push it"; mark the cycle ✅ in the tracker | Claude, after the owner's OK | Cycle closed, next cycle unlocked |
+
+> **Standing rule:** after every cycle Claude stops and asks the owner. It never runs on into the next cycle by itself.
+
+---
+
+## 2. Tracker (all cycles at a glance)
+
+Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · ✅ done · ⏸️ parked
+
+| Cycle | Area | Pages | Status |
+|---|---|---|---|
+| 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ⬜ |
+| 1 | Connection & accounts | Settings (Kite, users, team, email, AI), Profile | ⬜ |
+| 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
+| 3 | Scanner template | **ScannerPage template + useScan hook** + Breakout Scan | ⬜ |
+| 4 | Standard scans | Pullback, Golden Crossover, 5 EMA | ⬜ |
+| 5 | Garuda's scans | Trend Based Scan, Momentum Scan, Dual Supertrend | ⬜ |
+| 6 | AI option scans | Nifty50 Selling/Buying, Stock Selling/Buying, Bank Nifty, usage meter | ⬜ |
+| 7 | Timed plays | BTST / STBT, Akhilesh Scan | ⬜ |
+| 8 | Scan History | History list, open, PDF, delete | ⬜ |
+| 9 | Markets I | Heat Map, FII / DII, Result Calendar | ⬜ |
+| 10 | Markets II | Sector Rotation, Sector History (+ Stock History) | ⬜ |
+| 11 | Analysis I | Stock Trend, Index Trend, Support & Resistance, Institutional S/R | ⬜ |
+| 12 | Analysis II | Option Chain, OI Analysis | ⬜ |
+| 13 | Analysis III | Fundamental Scan, Near the Highs | ⬜ |
+| 14 | Panchang | Panchang page (+ dashboard Panchang goes live) | ⬜ |
+| 15 | Trade Journal | Journal, stats, import / export | ⬜ |
+| 16 | Planning tools | Calculator, Smart Invest | ⬜ |
+| 17 | Options Lab | Scenario Lab, Paper Desk, Your Record | ⬜ |
+| 18 | ETF plan | ETF Se Sthir Bhavishya | ⬜ |
+| 19 | Study | Walk in Knowledge Garden (Education) | ⬜ |
+| 20 | Manuals | Manuals page + PDFs | ⬜ |
+| 21 | Client Ledger I | Establishments, Heads & Banks (masters) | ⬜ |
+| 22 | Client Ledger II | Daily Entries, Bank Import, Reconciliation | ⬜ |
+| 23 | Client Ledger III | Compliance, Party Ledger, Aging, Trial Balance, Month End | ⬜ |
+| — | Parked | Pages that were not in the old menu (section 6) | ⏸️ |
+
+The order puts **shared things first**. Kite and the scanner template are used by many later pages, so building them once early means every later cycle reuses them. The owner may reorder any cycle; dependencies are noted in each card.
+
+---
+
+## 3. Standard checklist: every cycle, every page
+
+**Rules (`CLAUDE.md`)**
+- [ ] The page is **thin**: it only arranges widgets or a template and passes config
+- [ ] Logic and data live in **one shared hook** (`src/hooks/`); widgets read only through hooks
+- [ ] No widget imports another widget; no page imports another page
+- [ ] Pages of the same kind use the **same template + same hook**, differing only by a config
+- [ ] Anything that varies is a prop (title, universe, timeframe, columns, actions)
+- [ ] `npm run check:rules` passes; `npm run build` passes
+
+**Same behaviour as the old app**
+- [ ] Every number matches the old app for the same input (side by side on at least one real case)
+- [ ] Every button, filter, export and PDF of the old page works (or the owner chose to drop it)
+- [ ] Backend endpoint paths and response shapes kept, unless the owner agreed to a change
+- [ ] Admin-only / per-user access is the same as before (checked as admin **and** as a user)
+- [ ] Market closed, Kite not connected, empty result and errors all show a clear message, not a crash
+
+**Look and layout**
+- [ ] Be.run look; colours only from tokens; green/red only for up/down
+- [ ] Full width at 375 / 1024 / 1920 / 2560 px; no sideways scroll on phones
+- [ ] Light and dark mode both readable
+- [ ] No console errors
+
+**Safety**
+- [ ] No `.env`, `users.json`, `*.db` or secrets committed
+- [ ] Deployment files unchanged (Dockerfile, port, `/data`, env names)
+- [ ] New data files go under `GARUDA_DATA_DIR` (`/data` in Docker), same file names as the old app
+
+**Close**
+- [ ] Owner checked it and said OK
+- [ ] Owner's add-ons for this cycle done and re-checked
+- [ ] Committed; pushed only after "Yes, push it"; tracker updated
+
+---
+
+## 4. The cycles
+
+Each card below lists what the old app has. It is filled in and confirmed at the cycle's step 2 and step 3.
+
+### Cycle 0 — Foundation (no new page)
+**Why first:** almost every later page needs Kite data, saved scans, PDFs and TradingView links.
+- **Backend moves:**
+  - `kite_client.py`, `kite_history.py`, `nse_client.py`, `ctx.py`, `scan_cache.py`, `history.py`, `usage.py`, `presence.py`, `emailer.py`, `symbols`
+  - `stock_universe.py` + `stock_universe.json`, `sectors.py`
+- **Frontend moves:** `lib/pdf.js`, `lib/tradingview.js`; the full `lib/api.js` request layer, in its new home; `TvLink`, `TvWatchlist` (→ `components/common`), `SetupBanner`.
+- **New shared pieces:** `useKiteStatus` hook, `KiteGate` (shows "connect Kite" when needed), `PdfButton`, `TvButton`.
+- **Cycle checklist:**
+  - [ ] Every module imports cleanly
+  - [ ] `/api/kite/status` answers
+  - [ ] PDF window opens
+  - [ ] TradingView link opens the right symbol
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 1 — Settings & Profile
+- **Old:**
+  - Frontend: `Settings.jsx` (841 lines), `SettingsBilling.jsx`, `TeamMonitor.jsx`, `Profile.jsx` (551)
+  - Backend: `register.py`, `profile_extras.py`, `user_rename.py`
+  - Endpoints `/api/kite/*`, `/api/admin/*` (users, team, kite-sharing, messages, credits, journal), `/api/profile/*`, `/api/email/*`, `/api/ai/settings`, `/api/usage/*`, `/kite/callback`
+- **New:** Settings = tabs (Kite · Users · Team · Email · AI & credits). Each tab is its own widget.
+- **Cycle checklist:**
+  - [ ] Kite login → callback → connected
+  - [ ] Create, reset, disable and delete a user
+  - [ ] Rename user
+  - [ ] Team monitor
+  - [ ] Profile edit
+  - [ ] Sign out all
+  - [ ] Contact admin
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 2 — Live Dashboard
+- **Old:** `Dashboard.jsx` (543), `IndexTicker.jsx`, `Gauge.jsx`, `dashboard_data.py`, `index_analysis.py`, `/api/dashboard/indices|summary`.
+- **New:** swap the dummy hooks in `hooks/useMarket.js` for live calls. **The widgets do not change.** Remove the "Dummy data" badge.
+- **Cycle checklist:**
+  - [ ] Indices, breadth, VIX, PCR and movers match the old dashboard at the same minute
+  - [ ] Auto-refresh works
+  - [ ] Clear message when the market is closed
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 3 — Scanner template + Breakout Scan
+**The key cycle for the "same logic, same working" rule.**
+- **Old:**
+  - Frontend: `BreakoutScanPage.jsx` (356)
+  - Backend: `breakout_scan.py`, `scan_cache.py`, `history.py`, `/api/scanner/swing/*`, `/api/scanner/last`
+- **New:**
+  - `templates/ScannerPage.jsx` and `hooks/useScan.js`, holding run, progress, last result, save to history, PDF, TV watchlist, filters and sort
+  - widgets `ScanControls`, `ScanResultsTable`, `ScanSummary`, `ScanNotes`
+  - Breakout becomes **one config file**: `scans/breakout.config.js`
+- **Cycle checklist:**
+  - [ ] Results identical to the old Breakout scan on the same day
+  - [ ] Last result reloads
+  - [ ] Saved to Scan History
+  - [ ] PDF
+  - [ ] TV watchlist export
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 4 — Pullback, Golden Crossover, 5 EMA
+- **Old:**
+  - Frontend: `SwingPullbackPage` (343), `GoldenCrossPage` (314), `Ema5ScanPage` (383)
+  - Backend: `swing_scan.py`, `golden_cross.py`, `ema5_scan.py`
+- **New:** three **config files** on the Cycle 3 template, plus any extra column or panel each needs.
+- **Cycle checklist:**
+  - [ ] Each matches the old results
+  - [ ] 5 EMA timeframes 1H / D / W / M
+  - [ ] Entry / stop / targets shown
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 5 — Garuda's Scans
+- **Old:**
+  - Frontend: `ConfluencePage` (967), `RotationPage` (606), `DualSupertrendPage` (338)
+  - Backend: `trend_confluence.py`, `roc_context.py`, `sell_context.py`, `rotation.py`, `dual_supertrend.py`, `/api/scanner/garuda/*`
+- **New:** same template, plus detail panels as widgets (trade plan, position size, reasoning, portfolio, credit note for Asif).
+- **Cycle checklist:**
+  - [ ] Trend Based Scan gate / GMMA / RS / TBS_RSI identical
+  - [ ] Momentum ranking, tax and charges identical
+  - [ ] Dual Supertrend "not measured" note kept
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 6 — AI option scans
+- **Old:**
+  - Frontend: `OptionScanPage` (179, used for Nifty50 selling and buying), `StockOptionScanPage` (150), `BankNiftyAnalysisPage` (95)
+  - Backend: `ai_scan.py`, `prompts/`, `nifty_options.py`, `stock_options.py`, `usage.py` (API cost meter), `/api/scanner/nifty|stock|banknifty|fno-stocks`
+- **New:** one `AiScanPage` template + `useAiScan` hook; 5 configs; the cost meter as a widget.
+- **Cycle checklist:**
+  - [ ] Same prompts (locked, unchanged)
+  - [ ] Cost is counted per user
+  - [ ] Clear message when the Anthropic key is missing
+  - [ ] Report saved to history
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 7 — BTST / STBT, Akhilesh Scan
+- **Old:**
+  - Frontend: `BtstScanPage` (203), `AkhileshScanPage` (227)
+  - Backend: `btst_scan.py`, `akhilesh.py`, `/api/scanner/btst|akhilesh`
+- **New:** use the scanner / AI template where they fit; the two-stage flow as a `Stepper`.
+- **Cycle checklist:**
+  - [ ] BTST around 3 PM gives the same forecast
+  - [ ] Akhilesh pre-market → live master scan, both stages
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 8 — Scan History
+- **Old:** `History.jsx` (470), `history.py`, `scan_history.jsonl`, `/api/history/*`.
+- **New:** a list page using `DataTable`, with an open-report dialog, PDF, single and bulk delete.
+- **Cycle checklist:**
+  - [ ] Old history entries show (same file in `/data`)
+  - [ ] Filter by scan and date
+  - [ ] PDF
+  - [ ] Bulk delete
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 9 — Markets I
+- **Old:**
+  - Frontend: `HeatMap` (107), `FiiDii` (81), `ResultCalendar` (83)
+  - Backend: `/api/markets/heatmap|fii-dii|results|sectors`
+- **Cycle checklist:**
+  - [ ] Heat-map sector selector + indices
+  - [ ] FII/DII daily numbers match
+  - [ ] Result dates match
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 10 — Markets II
+- **Old:**
+  - Frontend: `SectorRotation` (712), `HistoryHub` (91) → `SectorHistory` (629) + `StockHistory` (708)
+  - Backend: `sector_rotation.py`, `sector_history.py`, `sector_leaders.py`, `stock_history.py`, `/api/markets/sector-*|stock-*`
+- **Cycle checklist:**
+  - [ ] Rotation ladder, RS lines, breadth and alerts identical
+  - [ ] 10-year sector and stock returns identical
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 11 — Analysis I
+- **Old:**
+  - Frontend: `TrendAnalysis` (221, stock and index modes), `SupportResistance` (117), `InstitutionalSR` (788)
+  - Backend: `institutional_sr.py`, `/api/analysis/*`
+- **New:** one Trend page template with 2 configs (stock / index).
+- **Cycle checklist:**
+  - [ ] Multi-timeframe trend matches
+  - [ ] S/R levels match
+  - [ ] 21-factor zones match
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 12 — Analysis II
+- **Old:**
+  - Frontend: `OptionChain` (271), `OIAnalysis` (212), `OIChangeChart`
+  - Backend: `option_chain.py`, `oi_history.py`, `oi_baseline.json`, `/api/optionchain/*`
+- **Cycle checklist:**
+  - [ ] Chain OI / IV / change match Kite
+  - [ ] OI build-up reading identical
+  - [ ] OI history chart
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 13 — Analysis III
+- **Old:**
+  - Frontend: `FundamentalScan` (585), `NearHighs` (523)
+  - Backend: `fundamental_scan.py`, `fundamentals_free.py`, the fundamentals JSON files, `highs_scan.py`, `highs_study.py`, `/api/fundamental/*`, `/api/highs/*`
+- **Cycle checklist:**
+  - [ ] CSV scoring against the 9 stages identical
+  - [ ] Daily highs run + study
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 14 — Panchang
+- **Old:** `Panchang.jsx` (259), `MoonIcon`, `panchang.py`, `/api/panchang/*`.
+- **New:** the Panchang page; the dashboard's Panchang hook goes live as well.
+- **Cycle checklist:**
+  - [ ] Tithi / nakshatra / Rahu Kaal match for 3 cities
+  - [ ] Trayodashi / Amavasya / Panchak lists
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 15 — Trade Journal
+- **Old:**
+  - Frontend: `TradeJournal.jsx` (967), `yearSummary.jsx`, `TaxCard`, `Celebration`
+  - Backend: `journal.py`, `journal.db`, `broker_import.py`, `/api/journal/*`, `/api/admin/journal`
+- **Cycle checklist:**
+  - [ ] Existing journal.db trades show
+  - [ ] Add / edit / delete
+  - [ ] Stats identical
+  - [ ] Broker import
+  - [ ] Excel export
+  - [ ] Admin view of all journals
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 16 — Calculator & Smart Invest
+- **Old:**
+  - Frontend: `Calculator.jsx` (2,713), `SmartInvestPage` (1,837), `SmartInvestIntro`, `QuickCalc`, `PlanChart`, `PlanArt`, `Charts`, `lib/smart-invest.js`, `lib/investReport.js`
+  - Backend: `calc_plans.py`, `/api/calc/plans`
+- **New:** each calculator becomes its own widget; Calculator and Smart Invest share the engine hook.
+- **Cycle checklist:**
+  - [ ] Position size, risk, SIP, SWP and EMI results identical
+  - [ ] Smart Invest milestones and scenarios identical
+  - [ ] Saved plans load
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 17 — Options Lab
+- **Old:**
+  - Frontend: `ScenarioLab` (779), `PaperDesk` (1,058), `Scorecard` (328), `lib/black-scholes.js`, `lib/options-engine.js`
+  - Backend: `paper_desk.py`, `paper_desk_job.json`, `/api/paper/*`
+- **Cycle checklist:**
+  - [ ] Payoff / Greeks identical
+  - [ ] Paper desk is per user
+  - [ ] Walk-forward is blind
+  - [ ] Scheduled marking job
+  - [ ] Record counted the same way
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 18 — ETF Se Sthir Bhavishya
+- **Old:** `EtfPlan.jsx` (837), `etf_plan.py`, `etf_analysis.py`, `/api/etf/*`.
+- **Cycle checklist:**
+  - [ ] Ten-sector slices
+  - [ ] Signals (RS, Supertrend, RSI) identical
+  - [ ] Both profit rules
+  - [ ] Positions and journal carried over
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 19 — Walk in Knowledge Garden
+- **Old:** `Education.jsx` (321) + `education/` (41 sessions + curriculum).
+- **New:** one `LessonPage` template; each session is content only.
+- **Cycle checklist:**
+  - [ ] Every session opens
+  - [ ] Progress / completion
+  - [ ] The withdrawn session stays withdrawn
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 20 — Manuals
+- **Old:** `Manual.jsx` (900), `GARUDA_DOCS` PDFs.
+- **Cycle checklist:**
+  - [ ] Manual readable on screen
+  - [ ] PDF downloads
+  - [ ] Zerodha / API guide
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 21 — Client Ledger I (masters)
+- **Old:**
+  - Frontend: `ledger/Establishments` (573), `ledger/Setup` (410), `lib/ledger-dates.js`
+  - Backend: `ledger.py`, `ledger.db`, `/api/ledger/clients|heads|banks`
+- **Cycle checklist:**
+  - [ ] Existing ledger.db shows
+  - [ ] Bulk upload template
+  - [ ] Heads/banks admin-only
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 22 — Client Ledger II (daily work)
+- **Old:**
+  - Frontend: `ledger/Entries` (429), `ledger/BankImport` (442), `ledger/Reconcile` (409)
+  - Backend: `ledger_bank.py`, `/api/ledger/entries|bank`
+- **Cycle checklist:**
+  - [ ] Entry posting
+  - [ ] Statement upload auto-matches
+  - [ ] Approve flow
+  - [ ] Reconciliation proof agrees
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+### Cycle 23 — Client Ledger III (reports & close)
+- **Old:**
+  - Frontend: `ledger/Compliance` (495), `PartyLedger` (288), `Aging` (358), `TrialBalance` (219), `MonthEnd` (372)
+  - Backend: `ledger_compliance.py`, `ledger_reports.py`, `/api/ledger/compliance|party|aging|trial-balance|fee-run|periods|statement|audit`
+- **Cycle checklist:**
+  - [ ] Every report matches the old one for the same month
+  - [ ] Fee run
+  - [ ] Month close locks
+  - [ ] Audit trail
+
+> Owner instructions: _…_
+> Add-ons: _…_
+
+---
+
+## 5. Menu
+
+The old menu (`nav.js`) has 3 levels: section → group → page. The new app keeps **one menu file**, `src/nav.js`, as the single source for the left rail, the phone tab bar and the routes. As each cycle lands, its pages are added there. The rail shows the main sections; a section's own pages open in a sub-menu panel, which is built in **Cycle 0** using the Be.run look.
+
+## 6. Parked: pages in the old code but **not** in the old menu
+
+These are carried over only if the owner asks.
+
+| Old file | What it is |
+|---|---|
+| `MonthlyStrategy.jsx` + `PositionMonitor.jsx`, `monthly_strategy.py`, `positions.py`, `/api/monitor/*`, `/api/monthly/*` | Replaced by the ETF desk on 31 Aug 2026 |
+| `scanner/BeesScanPage.jsx` | Not routed |
+| `scanner/SipBacktest.jsx` | Not routed |
+| `invest/Register.jsx` | "Book of things owned for years", not routed |
+| `intraday_lab.py`, `intraday_lab/` | The intraday 300-trade lab (old branch `intraday-300-trade-lab`, still in progress there) |
+| The withdrawn Nifty–Gold strategy (menu entry removed 26 Aug 2026; `education/s12_withdrawn_nifty_gold.jsx`) | Withdrawn by the owner pending a rebuild; code kept in the old repo |
+
+## 7. Data: decide before Cycle 1
+
+The old app keeps its data in `GARUDA_DATA_DIR` (`/data` in Docker):
+- `users.json`
+- `journal.db`, `ledger.db`
+- `scan_history.jsonl`
+- the paper desk, ETF and wallet JSON files
+
+The new app reads the **same file names** from the **same folder**. **Owner to choose one:**
+- **A.** The new Dokploy container mounts the **same `/data` volume**. Every user, journal and ledger entry appears in the new app at once (but both apps then write to the same files while both are running), or
+- **B.** **Copy** the volume once at switch-over day; the old app stays as it is until it is retired.
+
+## 8. Cycle log (newest at the top)
+
+| Date | Cycle | What landed | Commit | Owner OK |
+|---|---|---|---|---|
+| 11 Dec 2026 | — | UI foundation, Be.run look, rules, this plan | `b2625f4` + this commit | ✅ design final |
