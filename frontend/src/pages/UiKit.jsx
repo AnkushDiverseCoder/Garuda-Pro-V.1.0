@@ -30,7 +30,7 @@ export default function UiKit({ embedded = false }) {
   const d = (n) => new Date(2026, 11, n)
 
   return (
-    <div className={embedded ? '' : 'mx-auto max-w-[1440px] px-3 py-6 sm:px-5'}>
+    <div className={embedded ? '' : 'w-full bg-background px-4 py-6 sm:px-6 lg:px-8 2xl:px-10'}>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
         <div>
           <Badge variant="yellow" className="mb-2"><Sparkles />Garuda Pro UI kit</Badge>

@@ -43,14 +43,3 @@ export const PANCHANG = {
   city: 'Mumbai', tithi: 'Shukla Dwitiya', nakshatra: 'Mula',
   sunrise: '07:04', sunset: '18:02', rahuKaal: '10:57 – 12:20', festival: null,
 }
-
-// Market Trend — same recipe as the old app (starts at 50, breadth/NIFTY/PCR nudges)
-export function computeTrend({ adv, dec }, niftyPct, pcr) {
-  const advFrac = adv / (adv + dec)
-  const b = Math.max(-30, Math.min(30, (advFrac - 0.5) * 60))
-  const n = Math.max(-12, Math.min(12, niftyPct * 8))
-  const p = Math.max(-8, Math.min(8, (pcr - 1) * 15))
-  const score = Math.round(50 + b + n + p)
-  const label = score >= 70 ? 'Bullish' : score >= 58 ? 'Mildly Bullish' : score > 42 ? 'Neutral' : score > 30 ? 'Mildly Bearish' : 'Bearish'
-  return { score, label, parts: [`Breadth ${b >= 0 ? '+' : ''}${b.toFixed(1)}`, `NIFTY ${n >= 0 ? '+' : ''}${n.toFixed(1)}`, `PCR ${p >= 0 ? '+' : ''}${p.toFixed(1)}`] }
-}
