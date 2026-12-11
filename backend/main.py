@@ -29,6 +29,8 @@ Endpoints:
     GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
     POST /api/kite/settings | /api/kite/connect
     GET  /kite/callback                 -> Kite redirect lands here (public page)
+    GET  /api/option-chain/underlyings  -> indices + every F&O stock
+    GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
     GET  /api/dashboard/indices         -> live index tiles + market phase
     GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
@@ -97,6 +99,7 @@ import option_scan
 import option_data
 import scan_ledger
 import scan_results
+import option_chain
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -503,6 +506,24 @@ def kite_callback(request: Request):
 
 
 # ---------------- Dashboard: live numbers (old Garuda logic, unchanged) ----------------
+@app.get("/api/option-chain/underlyings")
+def oc_underlyings():
+    """Nifty50 / BankNifty / Sensex + every F&O stock (needs Zerodha)."""
+    try:
+        return option_chain.underlyings()
+    except Exception as e:
+        return {"error": f"Could not read the F&O list from Zerodha: {e}"}
+
+
+@app.get("/api/option-chain")
+def oc_chain(u: str = "NIFTY", expiry: str = ""):
+    """The Option Chain page: market picture, chain, OI build-up, walls."""
+    try:
+        return option_chain.chain(u, expiry)
+    except Exception as e:
+        return {"error": f"Could not build the option chain: {e}"}
+
+
 @app.get("/api/dashboard/scans")
 def dashboard_scans():
     """Dashboard (owner 11 Dec 2026): the team's latest report on every

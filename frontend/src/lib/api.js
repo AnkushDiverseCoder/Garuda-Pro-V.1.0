@@ -156,6 +156,8 @@ export const api = {
   setupStatus: () => req('/api/setup/status'),
   dashIndices: () => req('/api/dashboard/indices'),
   dashScans: () => req('/api/dashboard/scans'),
+  ocUnderlyings: () => req('/api/option-chain/underlyings'),
+  ocChain: (u, expiry = '') => req(`/api/option-chain?u=${encodeURIComponent(u)}${expiry ? `&expiry=${expiry}` : ''}`),
   adminStorage: () => req('/api/admin/storage'),
   sectorRotation: () => req('/api/markets/sector-rotation'),
   fiiDii: (date = '') => req(`/api/markets/fii-dii${date ? `?date=${encodeURIComponent(date)}` : ''}`),

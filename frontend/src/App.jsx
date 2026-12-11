@@ -12,12 +12,13 @@ import OptionsBuying from './pages/OptionsBuying.jsx'
 import OptionsSelling from './pages/OptionsSelling.jsx'
 import History from './pages/History.jsx'
 import ScanAnalysis from './pages/ScanAnalysis.jsx'
+import OptionChain from './pages/OptionChain.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
 const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results',
-  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis']
+  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="scanner/options/selling" element={<OptionsSelling />} />
         <Route path="history" element={<History />} />
         <Route path="history/analysis" element={<ScanAnalysis />} />
+        <Route path="analysis/option-chain" element={<OptionChain />} />
         {/* old Garuda scanner addresses → the two new pages (owner, 11 Dec) */}
         <Route path="scanner/nifty50/buying" element={<Navigate to="/app/scanner/options/buying" replace />} />
         <Route path="scanner/nifty50/selling" element={<Navigate to="/app/scanner/options/selling" replace />} />

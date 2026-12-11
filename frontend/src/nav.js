@@ -29,7 +29,7 @@ export const NAV = [
     { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
   ] },
   { label: 'Analysis', icon: LineChart, children: [
-    { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change — via Kite. What goes on this page will be decided together with the owner first.' },
+    { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change, support and resistance walls and OI build-up — via Kite.' },
     { label: 'My Analysis', to: '/app/analysis/mine', note: 'The owner\'s own analysis page. What goes on it will be decided together with the owner first.' },
   ] },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
