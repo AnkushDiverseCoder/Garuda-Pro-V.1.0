@@ -43,6 +43,10 @@ Endpoints:
     POST /api/scanner/options           -> {side: buying|selling, target: NIFTY|BANKNIFTY|SENSEX|STOCK, symbol}
                                            one intraday option scan (Claude), saved to history
     GET  /api/scanner/options/stocks    -> every F&O stock (for the Stocks tab)
+    GET  /api/scanner/options/latest    -> the team's latest report on a tab (until the next scan)
+    GET  /api/history/list?month=       -> every team member's saved scans
+    GET  /api/history/item?id=          -> one saved report
+    POST /api/admin/history/delete      -> Admin removes saved scans
 
   Settings (Garuda Pro):
     GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
@@ -812,17 +816,78 @@ def option_scan_key(side: str, target: str) -> str:
 def scanner_options(request: Request, body: OptionScanBody):
     res = option_scan.run(body.side, body.target, body.symbol)
     if not res.get("error"):
+        res["run_by_name"] = _user_names().get(res.get("run_by"), res.get("run_by"))
         try:
             saved = history.save(
                 option_scan.TITLES[res["side"]], res["label"], res["report"],
                 subject=res["name"],
-                meta={k: res.get(k) for k in ("spot", "as_of", "cost_usd", "decision", "probs", "expiry")})
+                meta={**{k: res.get(k) for k in ("side", "target", "kind", "spot", "as_of", "cost_usd",
+                                                    "decision", "probs", "best", "expiry", "lot_size",
+                                                    "card", "chart", "model")}})
             res["history_id"] = saved["id"]
             res["saved_at"] = f'{saved["date"]} · {saved["time"]}'
         except Exception:
             pass
         scan_cache.save(_uid(request), option_scan_key(body.side, body.target), res)
+        try:
+            option_scan.save_latest(res)
+        except Exception:
+            pass
     return res
+
+
+@app.get("/api/scanner/options/latest")
+def scanner_options_latest(side: str, target: str):
+    """The team's latest report on this tab (stays until the next scan)."""
+    row = option_scan.latest(side, target)
+    name = (row or {}).get("name") or ("" if (target or "").upper() == "STOCK" else (target or "").upper())
+    who = option_scan.running(side, name) if name else ""
+    return {"found": bool(row), "payload": row,
+            "running_by": _user_names().get(who, who) if who else ""}
+
+
+# ---------------- Scan History (team-wide, owner 11 Dec 2026) ----------------
+def _user_names() -> dict:
+    try:
+        return {u["id"]: u.get("name") or u["id"] for u in auth.list_users()}
+    except Exception:
+        return {}
+
+
+@app.get("/api/history/list")
+def history_list(month: str = ""):
+    """Every team member's saved scans (newest first), optionally one month (YYYY-MM)."""
+    names = _user_names()
+    out = []
+    for r in history.list_items(None):
+        if month and not (r.get("created_at") or "").startswith(month):
+            continue
+        m = r.get("meta") or {}
+        card = m.get("card") or {}
+        r["user_name"] = names.get(r.get("user_id"), r.get("user_id") or "—")
+        r["meta"] = {k: m.get(k) for k in ("side", "target", "kind", "spot", "decision", "probs", "best", "expiry")}
+        r["meta"]["headline"] = card.get("headline") or ""
+        out.append(r)
+    months = sorted({(r.get("created_at") or "")[:7] for r in history.list_items(None) if r.get("created_at")}, reverse=True)
+    return {"items": out, "months": months, "members": sorted(set(names.values()))}
+
+
+@app.get("/api/history/item")
+def history_item(id: str):
+    r = history.get(id)
+    if not r:
+        return JSONResponse({"error": "That report is no longer saved."}, status_code=404)
+    return {**r, "user_name": _user_names().get(r.get("user_id"), r.get("user_id") or "—")}
+
+
+class IdsBody(BaseModel):
+    ids: list[str]
+
+
+@app.post("/api/admin/history/delete")
+def admin_history_delete(body: IdsBody):
+    """Admin only (the /api/admin/ gate): remove saved scans."""
+    return {"ok": True, "removed": history.delete_many(body.ids)}
 
 
 @app.get("/api/scanner/options/stocks")

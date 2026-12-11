@@ -33,3 +33,30 @@ export const downloadPdfSections = (title, sections) => pdfWindow(
   title,
   sections.map(([h, md], i) => `${i ? '<div class="pagebreak"></div>' : ''}<h1>${h}</h1>${renderMarkdown(md)}`).join(''),
 )
+
+/* A designed report → A4 PDF. Prints the page's own element with the app's
+   own styles (so the PDF looks exactly like the screen), always in the light
+   theme, every folded section opened, with a page number on each page. */
+export function printElement(title, el) {
+  if (!el) return false
+  const w = window.open('', '_blank')
+  if (!w) return false
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')].map((n) => n.outerHTML).join('')
+  const clone = el.cloneNode(true)
+  clone.querySelectorAll('details').forEach((d) => d.setAttribute('open', ''))
+  clone.querySelectorAll('.no-print').forEach((n) => n.remove())
+  const safe = String(title).replace(/</g, '&lt;')
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${safe}</title>${styles}<style>
+    @page { size: A4; margin: 11mm 10mm 13mm; @bottom-center { content: "Garuda Pro  ·  ${safe.replace(/"/g, "'")}  ·  page " counter(page) " of " counter(pages); font: 9px sans-serif; color: #777; } }
+    html, body { background: #fff !important; }
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 0; margin: 0; }
+    .print-root { font-size: 12px; }
+    .print-root section, .print-root .avoid-break, .print-root tr { break-inside: avoid; }
+    .print-root .shadow-soft, .print-root .shadow-lift { box-shadow: none !important; }
+  </style></head><body><div class="print-root">${clone.outerHTML}</div></body></html>`)
+  w.document.close()
+  const go = () => { w.focus(); w.print() }
+  if (w.document.readyState === 'complete') setTimeout(go, 500)
+  else w.addEventListener('load', () => setTimeout(go, 300))
+  return true
+}

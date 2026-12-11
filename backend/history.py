@@ -20,7 +20,7 @@ LEGACY = "__legacy__"
 _IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 # Safety cap so the file can never grow without bound (years of scans).
-_MAX_RECORDS = 1000
+_MAX_RECORDS = 5000      # ~4 years of a desk's daily scans (monthly analysis needs them)
 
 
 def _now_ist() -> datetime.datetime:

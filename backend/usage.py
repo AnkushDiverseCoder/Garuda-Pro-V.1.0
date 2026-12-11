@@ -25,6 +25,7 @@ PRICING = {
     "claude-opus-4-8": {"in": 5.0, "out": 25.0, "cache_read": 0.5, "cache_write": 6.25},
     "claude-sonnet-5": {"in": 3.0, "out": 15.0, "cache_read": 0.3, "cache_write": 3.75},
     "claude-haiku-4-5": {"in": 1.0, "out": 5.0, "cache_read": 0.1, "cache_write": 1.25},
+    "claude-haiku-5-5": {"in": 0.10, "out": 0.50, "cache_read": 0.01, "cache_write": 0.125},
 }
 
 

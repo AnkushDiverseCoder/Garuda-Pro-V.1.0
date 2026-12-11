@@ -27,13 +27,15 @@ import config
 import ctx
 import usage
 import option_data
+import option_report
+import market_hours as mh
 
 MODEL = "claude-opus-4-8"          # same model as the old app (owner, 11 Dec)
 _PROMPTS = Path(__file__).with_name("prompts")
 SIDES = {"buying": "intraday_option_buying.txt", "selling": "intraday_option_selling.txt"}
 TITLES = {"buying": "Options Buying (Intraday)", "selling": "Options Selling (Intraday)"}
 
-_running: set = set()               # (user, side, target) scans in progress
+_running: dict = {}                 # (side, instrument) -> who is running it (team-wide)
 _run_lock = threading.Lock()
 _clients: dict = {}
 
@@ -131,11 +133,18 @@ def run(side: str, target: str, symbol: str = "") -> dict:
     if not ok:
         return {"error": why}
 
-    job = (uid, side, t["name"])
+    job = (side, t["name"])
     with _run_lock:
         if job in _running:
-            return {"error": "This scan is already running — the report will appear here when it is ready."}
-        _running.add(job)
+            who = _running[job]
+            try:
+                import auth
+                nm = next((u.get("name") or u["id"] for u in auth.list_users() if u["id"] == who), who)
+            except Exception:
+                nm = who
+            return {"error": f"{'You are' if who == uid else nm + ' is'} already running this scan — "
+                             "the report will appear here for everyone when it is ready."}
+        _running[job] = uid
     try:
         try:
             data = option_data.snapshot(target, symbol)
@@ -149,14 +158,60 @@ def run(side: str, target: str, symbol: str = "") -> dict:
             cost = usage.log_scan(MODEL, res["usage"], label=f"options-{side}-{t['name'].lower()}")
         except Exception:
             cost = None
+        card = option_report.extract(res["text"])
+        dec = read_decision(side, res["text"])
+        if card:      # the regex read-out wins only where the copier left a gap
+            card.setdefault("probabilities", {})
+            for k, v in dec["probs"].items():
+                if card["probabilities"].get(k) is None:
+                    card["probabilities"][k] = v
+            if not card.get("decision") and dec["decision"]:
+                card["decision"] = dec["decision"]
         return {
             "side": side, "target": (target or "").upper(), "name": t["name"], "label": t["label"],
+            "kind": t["kind"], "run_by": uid, "run_at": mh.stamp(),
+            "card": card, "chart": option_report.chart(data),
             "title": f"{TITLES[side]} — {t['label']}",
-            "report": res["text"], **read_decision(side, res["text"]),
+            "report": res["text"], **dec,
             "as_of": data.get("as_of_ist"), "spot": data.get("spot"),
             "lot_size": data.get("lot_size"), "expiry": next(iter(data.get("chains") or {}), None),
             "cost_usd": cost, "model": MODEL,
         }
     finally:
         with _run_lock:
-            _running.discard(job)
+            _running.pop(job, None)
+
+
+# ---- the team's latest report per tab (owner, 11 Dec 2026) ----
+# A report stays on its tab for EVERYONE until the next scan of that tab —
+# across days too. One file, replaced tab by tab.
+_LATEST = Path(config.data_path("option_latest.json"))
+_latest_lock = threading.Lock()
+
+
+def tab_key(side: str, target: str) -> str:
+    return f"{(side or '').lower()}:{(target or '').upper()}"
+
+
+def save_latest(payload: dict) -> None:
+    with _latest_lock:
+        try:
+            d = json.loads(_LATEST.read_text(encoding="utf-8")) if _LATEST.exists() else {}
+        except Exception:
+            d = {}
+        d[tab_key(payload.get("side"), payload.get("target"))] = payload
+        tmp = _LATEST.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(_LATEST)
+
+
+def latest(side: str, target: str) -> dict | None:
+    try:
+        return json.loads(_LATEST.read_text(encoding="utf-8")).get(tab_key(side, target))
+    except Exception:
+        return None
+
+
+def running(side: str, name: str) -> str:
+    """Who is running this tab's scan right now ('' = nobody)."""
+    return _running.get(((side or "").lower(), (name or "").upper()), "")

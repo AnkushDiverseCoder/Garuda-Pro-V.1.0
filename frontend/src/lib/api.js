@@ -168,6 +168,11 @@ export const api = {
   // Scanner: Options Buying / Selling (intraday)
   optionScan: (side, target, symbol = '') => post('/api/scanner/options', { side, target, symbol }),
   fnoStocks: () => req('/api/scanner/options/stocks'),
+  optionLatest: (side, target) => req(`/api/scanner/options/latest?side=${side}&target=${target}`),
+  // Scan History (whole team)
+  historyList: (month = '') => req(`/api/history/list${month ? `?month=${month}` : ''}`),
+  historyItem: (id) => req(`/api/history/item?id=${encodeURIComponent(id)}`),
+  historyDelete: (ids) => post('/api/admin/history/delete', { ids }),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),
   clearLastScan: (key) => req('/api/scanner/last/clear?key=' + encodeURIComponent(key), { method: 'POST' }),
 }

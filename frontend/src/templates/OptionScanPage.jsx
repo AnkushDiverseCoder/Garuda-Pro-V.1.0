@@ -1,9 +1,9 @@
 import { useSearchParams } from 'react-router-dom'
 import { Loader2, Play, ShieldCheck } from 'lucide-react'
-import { Alert, Button, Card, Tabs, TabsList, TabsTrigger } from '@/components/ui'
+import { Alert, Button, Card, Skeleton, Tabs, TabsList, TabsTrigger } from '@/components/ui'
 import { KiteGate, SymbolPicker } from '@/components/common'
 import { useFnoStocks, useOptionScan } from '@/hooks/useOptionScan'
-import { OptionDecision, ScanReport, ScanTiming } from '@/widgets'
+import { OptionReport, ScanTiming } from '@/widgets'
 
 /* The ONE page for Options Buying and Options Selling (intraday). A page only
    passes a config: { side, title, intro, notice }. Four tabs, same logic. */
@@ -16,8 +16,8 @@ export const OPTION_TABS = [
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-function ScanTab({ side, tab, title }) {
-  const { result, running, seconds, error, run, savedAt } = useOptionScan(side, tab.id)
+function ScanTab({ side, tab }) {
+  const { result, running, seconds, error, run, teamRunning, loading } = useOptionScan(side, tab.id)
   const isStock = tab.id === 'STOCK'
   const fno = useFnoStocks(isStock)
 
@@ -45,16 +45,14 @@ function ScanTab({ side, tab, title }) {
           Usually 1–3 minutes. You can leave this page — the report is saved to Scan History and shows here when you come back today.
         </Alert>
       )}
-      {error && !running && <Alert tone="danger" title={error} />}
-      {result && (
-        <>
-          <OptionDecision side={side} result={result} />
-          <ScanReport title={result.title || title} markdown={result.report}
-            note={savedAt ? `Today's last scan · ${String(savedAt).slice(11, 16)}` : result.saved_at ? `Saved to Scan History · ${result.saved_at}` : ''} />
-        </>
+      {teamRunning && !running && (
+        <Alert tone="info" icon={<Loader2 className="animate-spin" />} title={`${teamRunning} is running this scan now — the new report will appear here by itself.`} />
       )}
-      {!result && !running && !error && (
-        <p className="px-1 text-sm text-muted-foreground">No {tab.label} scan yet today.</p>
+      {error && !running && <Alert tone="danger" title={error} />}
+      {loading && <Skeleton className="h-72 w-full rounded-2xl" />}
+      {result && <OptionReport result={result} />}
+      {!result && !running && !error && !loading && (
+        <p className="px-1 text-sm text-muted-foreground">No {tab.label} scan yet. The first report will stay here for the whole team until the next scan.</p>
       )}
     </div>
   )
@@ -80,7 +78,7 @@ export function OptionScanPage({ side, title, intro, notice }) {
       {notice && <Alert tone="warning" icon={<ShieldCheck />} title={notice.title}>{notice.text}</Alert>}
       <ScanTiming />
       <KiteGate what={`the ${title} scan`}>
-        <ScanTab key={`${side}:${tab.id}`} side={side} tab={tab} title={`${title} — ${tab.name}`} />
+        <ScanTab key={`${side}:${tab.id}`} side={side} tab={tab} />
       </KiteGate>
     </div>
   )
