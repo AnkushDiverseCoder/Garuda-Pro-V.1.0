@@ -1,19 +1,12 @@
-import { MoonStar, Sunrise, Sunset } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card } from '@/components/ui'
-import { useMarketSession, usePanchang } from '@/hooks/useMarket'
+import { useMarketSession } from '@/hooks/useMarket'
 
-const Pill = ({ icon, label, value }) => (
-  <div className="rounded-2xl bg-hero-muted px-3 py-2.5 shadow-knob">
-    <p className="flex items-center gap-1 text-[10px] font-medium text-white/50 [&_svg]:size-3">{icon}{label}</p>
-    <p className="mt-0.5 truncate text-xs font-semibold text-white">{value}</p>
-  </div>
-)
-
-/* Dark card: NSE session status + IST clock + session bar (+ Panchang tiles). */
-export function MarketSession({ showPanchang = true, className }) {
+/* Dark card: NSE session status + IST clock + session bar.
+   (The Panchang tiles were made-up sample text; they return with the
+   Panchang cycle, on real data.) */
+export function MarketSession({ className }) {
   const { data: st } = useMarketSession()
-  const { data: p } = usePanchang()
   const pct = Math.round(Math.min(1, Math.max(0, st.frac)) * 100)
   const time = st.now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour12: false })
   const date = st.now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short' })
@@ -39,19 +32,6 @@ export function MarketSession({ showPanchang = true, className }) {
       </div>
       <p className="mt-1.5 text-[11px] text-white/40">Cash 9:15–3:30 · F&amp;O to 3:40 IST</p>
 
-      {showPanchang && (
-        <>
-          <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-primary"><MoonStar className="size-4" />Panchang · {p.city}</div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Pill label="Tithi" value={p.tithi} />
-            <Pill label="Nakshatra" value={p.nakshatra} />
-            <Pill label="Rahu Kaal" value={p.rahuKaal} />
-            <Pill icon={<Sunrise />} label="Sunrise" value={p.sunrise} />
-            <Pill icon={<Sunset />} label="Sunset" value={p.sunset} />
-            <Pill label="Festival" value={p.festival || '—'} />
-          </div>
-        </>
-      )}
     </Card>
   )
 }

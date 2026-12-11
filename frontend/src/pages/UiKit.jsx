@@ -4,7 +4,6 @@ import {
   AlertTriangle, ArrowUpRight, Bot, Cpu, Eye, FileText, Keyboard, LayoutGrid, Mic, Puzzle, Radar,
   Rocket, Settings2, SlidersHorizontal, Sparkles, Square, Trash2, Upload, Wand2,
 } from 'lucide-react'
-import { DESKS } from '@/data/dummy'
 import { KiteGate, PdfButton, SymbolPicker, TvLink, TvWatchlist } from '@/components/common'
 import {
   Alert, Avatar, Badge, BubbleLegend, Button, Calendar, CalendarLegend, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
@@ -15,6 +14,7 @@ import {
   TabsTrigger, Textarea, ThemeToggle, ThinBar, Tooltip,
 } from '@/components/ui'
 
+const DESKS = [{ id: 'a', name: 'Sample desk A', initial: 'A', color: 'bg-coral' }, { id: 'b', name: 'Sample desk B', initial: 'B', color: 'bg-ink' }]   // design-kit sample only
 const ROWS = [
   { id: 1, name: 'Nifty50 Selling', spec: 'Intraday · weekly', endpoint: 'https://garuda.app/scan/n50', created: '16 May 2026', time: '17:46', status: 'active', rep: 3 },
   { id: 2, name: 'Stock Scan', spec: 'F&O · 210 stocks', endpoint: 'https://garuda.app/scan/stk', created: '16 May 2026', time: '17:48', status: 'pending', rep: 0 },

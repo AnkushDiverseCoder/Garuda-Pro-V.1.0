@@ -155,6 +155,7 @@ export const api = {
   kiteConnect: (request_token) => post('/api/kite/connect', { request_token }),
   setupStatus: () => req('/api/setup/status'),
   dashIndices: () => req('/api/dashboard/indices'),
+  dashScans: () => req('/api/dashboard/scans'),
   adminStorage: () => req('/api/admin/storage'),
   sectorRotation: () => req('/api/markets/sector-rotation'),
   fiiDii: (date = '') => req(`/api/markets/fii-dii${date ? `?date=${encodeURIComponent(date)}` : ''}`),

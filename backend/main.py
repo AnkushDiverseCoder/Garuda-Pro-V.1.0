@@ -29,6 +29,7 @@ Endpoints:
     GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
     POST /api/kite/settings | /api/kite/connect
     GET  /kite/callback                 -> Kite redirect lands here (public page)
+    GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
     GET  /api/dashboard/indices         -> live index tiles + market phase
     GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
     GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
@@ -502,6 +503,37 @@ def kite_callback(request: Request):
 
 
 # ---------------- Dashboard: live numbers (old Garuda logic, unchanged) ----------------
+@app.get("/api/dashboard/scans")
+def dashboard_scans():
+    """Dashboard (owner 11 Dec 2026): the team's latest report on every
+    Buying / Selling tab (with its evening result) + this month's scan results
+    (won / lost, hit ratio, net P&L) — for every team member."""
+    names = _user_names()
+    by_id = {r.get("id"): r for r in history._read()}
+    tabs = []
+    for side in ("buying", "selling"):
+        for target in ("NIFTY", "BANKNIFTY", "SENSEX", "STOCK"):
+            p = option_scan.latest(side, target)
+            if not p:
+                tabs.append({"side": side, "target": target, "found": False})
+                continue
+            card = p.get("card") or {}
+            rec = by_id.get(p.get("history_id")) or {}
+            tabs.append({"side": side, "target": target, "found": True, "label": p.get("label") or p.get("title"),
+                         "decision": card.get("decision") or p.get("decision") or "",
+                         "headline": card.get("headline") or "", "run_at": p.get("run_at") or "",
+                         "run_by": p.get("run_by_name") or names.get(p.get("run_by"), p.get("run_by") or ""),
+                         "probs": card.get("probabilities") or p.get("probs") or {}, "best": p.get("best"),
+                         "legs": ((card.get("trade") or {}).get("legs") or []),
+                         "result": (rec.get("meta") or {}).get("result"), "history_id": p.get("history_id")})
+    today = market_hours.today_ist()
+    start = today.replace(day=1).isoformat()
+    rows = [scan_ledger.row(r, names) for r in scan_ledger.select(start, today.isoformat())]
+    s = scan_ledger.summary(rows)
+    s.pop("by", None)
+    return {"tabs": tabs, "month": {**s, "label": today.strftime("%B %Y"), "start": start, "end": today.isoformat()}}
+
+
 @app.get("/api/dashboard/indices")
 def dashboard_indices():
     """Live index quotes + the market phase (so old prices never look live)."""

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api } from '@/lib/api'
-import { PANCHANG } from '@/data/dummy'
 import { computeTrend, marketStatus } from '@/lib/market'
 import { quoteOfTheDay } from '@/lib/motivation'
 import { useKiteStatus } from './useKite'
@@ -59,8 +58,6 @@ export function useMovers(kind = 'gainers', limit = 5) {
   const rows = (kind === 'losers' ? m?.losers : m?.gainers) || []
   return { data: rows.slice(0, limit), isDummy: false, live: !!m, universe: m?.movers_universe ? `${m.movers_universe} universe` : '' }
 }
-
-export const usePanchang = () => ({ data: PANCHANG, isDummy: true })
 
 /* Market Trend score = breadth + NIFTY move + PCR (recipe in lib/market.js).
    Needs live breadth and NIFTY; PCR is left out (and said so) if unavailable. */

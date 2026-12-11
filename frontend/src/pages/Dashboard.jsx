@@ -1,6 +1,7 @@
 import { KiteLock, LiveBadge } from '@/components/common'
+import { useAuth } from '@/auth/AuthContext.jsx'
 import { useLiveState } from '@/hooks/useMarket'
-import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PcrCard, TopMovers } from '@/widgets'
+import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
 
 /* Overview — layout only. Every block is an independent widget (src/widgets).
    Live Zerodha data; until this user connects Zerodha the live area is
@@ -8,6 +9,7 @@ import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PcrCar
    Full width: 12-column grid that re-flows into more columns on very wide screens. */
 export default function Dashboard() {
   const live = useLiveState()
+  const { user } = useAuth()
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <LiveBadge connected={live.connected} phase={live.phase} />
@@ -24,6 +26,11 @@ export default function Dashboard() {
         <Motivation className="lg:col-span-12 min-[1800px]:col-span-4" stackedClassName="min-[1800px]:flex-col" />
       </div>
       </KiteLock>
+      {/* the team's scans — read from saved reports, so shown even before Zerodha is connected */}
+      <div className="grid gap-4 lg:grid-cols-12 lg:gap-5 2xl:gap-6">
+        <TodayScans className="lg:col-span-8 min-[1800px]:col-span-9" />
+        <ScanMonth analysisLink={user?.role === 'admin'} className="lg:col-span-4 min-[1800px]:col-span-3" />
+      </div>
     </div>
   )
 }

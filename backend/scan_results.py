@@ -329,13 +329,16 @@ def _last_auto() -> str:
 
 
 def _auto_loop():
-    """Every 5 minutes: after 15:45 IST on a weekday, check today's scans once."""
+    """Every 5 minutes: after 15:45 IST on a weekday, check today's scans once
+    (and retry any from the past 7 days that are still waiting)."""
     while True:
         try:
             now = mh.now_ist()
             today = now.date().isoformat()
             if now.weekday() < 5 and (now.hour, now.minute) >= AUTO_AT and _last_auto() != today:
-                run(today, today, by="auto")
+                # today's scans + any still waiting from the past week
+                # (e.g. Zerodha was not connected that evening)
+                run((now.date() - datetime.timedelta(days=7)).isoformat(), today, by="auto")
                 with open(_STATE, "w", encoding="utf-8") as f:
                     json.dump({"last_auto": today}, f)
         except Exception:

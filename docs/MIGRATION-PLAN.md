@@ -34,29 +34,30 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 |---|---|---|---|
 | 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ✅ done 11 Dec 2026 |
 | 1 | Connection & accounts | Settings: 4 tabs (Zerodha · AI · My account · Team) | ✅ done 11 Dec 2026 (real Zerodha login still to be checked on the live site) |
-| 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
+| 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker + Today's scans + Scan results | 🟦 built 11 Dec 2026 (numbers vs old dashboard to be checked on a trading day) |
 | 3 | Scanner template | ~~ScannerPage template + Breakout Scan~~ DROPPED by owner 11 Dec (Scanner = 2 option scans only) | ⏸️ |
 | 4 | Standard scans | ~~Pullback, Golden Crossover, 5 EMA~~ DROPPED by owner 11 Dec | ⏸️ |
 | 5 | Garuda's scans | ~~Trend Based Scan, Momentum Scan, Dual Supertrend~~ DROPPED from Scanner by owner 11 Dec | ⏸️ |
 | 6 | AI option scans | **Options Buying (Intraday)** + **Options Selling (Intraday)**, each with Nifty50 · BankNifty · Sensex · Stocks (F&O) tabs | 🟦 built 11 Dec 2026 (real Claude + Zerodha run to be checked on the live site) |
-| 7 | Timed plays | BTST / STBT, Akhilesh Scan | ⬜ |
-| 8 | Scan History | History list, open, PDF, delete | ⬜ |
+| 7 | Timed plays | ~~BTST / STBT, Akhilesh Scan~~ REMOVED by owner 11 Dec (not wanted in Pro) | ⏸️ |
+| 8 | Scan History | History list, open, PDF, delete — done inside Cycle 6 Parts A–C (team history, Admin Scan Analysis, evening results, Results PDF); report colours approved by owner 11 Dec | ✅ done 11 Dec 2026 (evening check on real Zerodha prices to be seen on the live site) |
 | 9 | Markets I | **Sectors** (Heat Map + Sector Rotation merged, owner 11 Dec) | ✅ done 11 Dec 2026 (live numbers to be checked on the live site) |
 | 10 | Markets II | FII / DII + Result Calendar (Sector/Stock History DROPPED by owner) | ✅ done 11 Dec 2026 (result-day moves + live prices to be checked with Zerodha on the live site) |
-| 11 | Analysis I | Stock Trend, Index Trend, Support & Resistance, Institutional S/R | ⬜ |
-| 12 | Analysis II | Option Chain, OI Analysis | ⬜ |
-| 13 | Analysis III | Fundamental Scan, Near the Highs | ⬜ |
-| 14 | Panchang | Panchang page (+ dashboard Panchang goes live) | ⬜ |
-| 15 | Trade Journal | Journal, stats, import / export | ⬜ |
-| 16 | Planning tools | Calculator, Smart Invest | ⬜ |
-| 17 | Options Lab | Scenario Lab, Paper Desk, Your Record | ⬜ |
-| 18 | ETF plan | ETF Se Sthir Bhavishya | ⬜ |
-| 19 | Study | Walk in Knowledge Garden (Education) | ⬜ |
+| 11 | Analysis | Only **Option Chain** + **My Analysis** (owner 11 Dec) — both to be discussed and designed with the owner first. ~~Stock/Index Trend, OI Analysis, Support & Resistance, Institutional S/R, Fundamental Scan, Near the Highs~~ removed | ⬜ (discuss first) |
+| 12 | ~~Analysis II~~ | merged into Cycle 11 | ⏸️ |
+| 13 | ~~Analysis III~~ | REMOVED by owner 11 Dec | ⏸️ |
+| 14 | Panchang | Panchang page (+ dashboard Panchang goes live) — only after discussion with the owner | ⬜ (discuss first) |
+| 15 | Trade Journal | Journal, stats, import / export — only after discussion with the owner | ⬜ (discuss first) |
+| 16 | Planning tools | Calculator, Smart Invest — only after discussion with the owner | ⬜ (discuss first) |
+| 17 | ~~Options Lab~~ | REMOVED by owner 11 Dec | ⏸️ |
+| 18 | ~~ETF plan~~ | REMOVED by owner 11 Dec | ⏸️ |
+| 19 | ~~Study~~ | REMOVED by owner 11 Dec | ⏸️ |
 | 20 | Manuals | Manuals page + PDFs | ⬜ |
 | 21 | Client Ledger I | Establishments, Heads & Banks (masters) | ⬜ |
 | 22 | Client Ledger II | Daily Entries, Bank Import, Reconciliation | ⬜ |
 | 23 | Client Ledger III | Compliance, Party Ledger, Aging, Trial Balance, Month End | ⬜ |
 | — | Parked | Pages that were not in the old menu (section 6) | ⏸️ |
+| — | Never carried over | Common Market View, Dec Expiry Scanner, My Stock Desk, Momentum Watchlist (old-app pages; owner 11 Dec: not wanted in Pro) | ⏸️ |
 
 The order puts **shared things first**. Kite and the scanner template are used by many later pages, so building them once early means every later cycle reuses them. The owner may reorder any cycle; dependencies are noted in each card.
 
@@ -193,8 +194,15 @@ Each card below lists what the old app has. It is filled in and confirmed at the
   - [ ] Auto-refresh works
   - [ ] Clear message when the market is closed
 
-> Owner instructions: _…_
-> Add-ons: _…_
+> Owner instructions (11 Dec 2026): "start and go ahead to Dashboard".
+>
+> **Transfer card (11 Dec 2026)**
+> - *Already live* (built in Cycle 1+, 11 Dec): 6 index tiles + India VIX (every 15 s), breadth (Nifty 500), top gainers / losers (Nifty 100), PCR, Market Trend gauge (breadth + NIFTY move + PCR), market session clock, motivation line, locked with a Connect Zerodha banner until connected.
+> - *Old, not yet moved — owner decides:* (1) "My activity" cards — scans run today now; trades journaled / open trades / strategies used only after the Trade Journal cycle; (2) "My progress" badges + celebration pop-up; (3) Panchang strip — waits for the Panchang discussion.
+> - *New suggestions:* (A) Today's scans — the team's latest report on each Buying / Selling tab (decision, time, who, result after 15:45), one click to the tab; (B) This month's scan results — won / lost, hit ratio, net P&L; (C) remove the made-up Desk switcher in the top bar (Admin Desk / Trader One / Trader Two) — nothing uses it; (D) delete the sample numbers file except Panchang.
+> - *Check:* numbers vs the old dashboard at the same minute — on a trading day.
+>
+> Add-ons (owner 11 Dec: "Build A-D as recommend"): A Today's scans + B Scan results (whole team) built; C Desk switcher removed; D sample file deleted — the Panchang tiles on Market Session were made-up sample text, so they are removed too and return with the Panchang cycle on real data. Evening checker now also retries waiting results from the past 7 days.
 
 ### Cycle 3 — Scanner template + Breakout Scan
 **The key cycle for the "same logic, same working" rule.**
@@ -505,6 +513,7 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | Menu + 2 Dashboard | Menu: removed Options Lab, ETF Se Sthir Bhavishya, BTST/STBT, Akhilesh Scan, Walk in Knowledge Garden; Analysis = Option Chain + My Analysis only (both to be discussed). Dashboard: Today's scans (team's latest per Buying/Selling tab, SELL red/BUY green strikes, evening result) + Scan results this month (hit ratio, won/lost, net P&L, whole team; Admin link to Analysis); /api/dashboard/scans; made-up Desk switcher, sample data file and sample Panchang tiles removed; evening checker retries waiting results for 7 days. | (pending) | waiting |
 | 11 Dec 2026 | 6+ Scanner Part C + colours | Evening result checker (scan_results.py): every weekday 15:45 IST by itself (+ Admin "Check results now"), replays each trade on REAL Zerodha 5-min option prices — entry = report's price from first full candle after scan; exit = stop / target / spot invalidation / time exit, stop counted if both in one candle; single leg on high/low, spreads/straddles/iron fly on whole-position close; P&L before charges; NO TRADE records the later spot move; after-hours scans = not checkable. Results on each report, Scan History, Scan Analysis (won/lost, hit ratio, net P&L), Excel ledger + Summary, and a Pro Results report PDF (like the Nov 2026 ledger). Report colours (owner): SELL red / BUY green chips, strikes in text and OI chart; highest probability highlighted; highest call OI red (resistance), highest put OI green (support); filters pass green / fail red; stop loss red, target green. | dcd5a06 | ✅ "go ahead and push it" (earlier report kept on hold: tag report-before-colours) |
 | 11 Dec 2026 | 6+ Scanner Part B | Admin Scan Analysis (Scan History → button, /app/history/analysis): month or custom From–To, Buying/Selling, instrument, team member → counts by instrument/decision + list; ALL reports in one designed PDF (cover + index, each report on its own page, full written analysis optional); Excel ledger (one row per scan with every figure + Summary sheet). Admin only (server 403 for others). openpyxl added to requirements. | 780baa9 | ✅ "Yes, save and push" |
 | 11 Dec 2026 | 6+ Scanner Part A | Pro report layout for every option scan (header, decision, trade ticket with ₹ risk/reward, A–F filter scorecard, OI-by-strike chart with straddle range, gap meter, calculations, risk, full analysis) + designed A4 PDF; numbers copied from the report by a cheap model (claude-haiku-5-5), prompt untouched. Each tab keeps the TEAM's latest report until the next scan (one run at a time per tab). Scan History for the whole team (month, Buying/Selling, instrument, member, decision, search; Open + PDF for all; delete Admin only). | 48d1d6a | ✅ "Yes, save and push" |

@@ -1,9 +1,14 @@
 import {
-  BookOpen, Building2, Calculator, FlaskConical, GraduationCap, History, Landmark, LayoutDashboard,
-  LineChart, MoonStar, NotebookPen, PiggyBank, Radar, Settings, Sparkles, Sunset, WandSparkles,
+  BookOpen, Building2, Calculator, History, Landmark, LayoutDashboard,
+  LineChart, MoonStar, NotebookPen, Radar, Settings, WandSparkles,
 } from 'lucide-react'
 
 /*
+  Removed by the owner on 11 Dec 2026 (not wanted in Garuda Pro): Options Lab,
+  ETF Se Sthir Bhavishya, BTST / STBT, Akhilesh Scan, Walk in Knowledge Garden,
+  and every Analysis page except Option Chain + My Analysis. Also never carried
+  over: Common Market View, Dec Expiry Scanner, My Stock Desk, Momentum Watchlist.
+
   Garuda Pro — the ONE menu file. The left rail, its sub-menu panel, the phone
   menu sheet AND the routes are all generated from this list, so the menu is
   only ever edited here. Same sections, same order, same paths and the same
@@ -24,30 +29,13 @@ export const NAV = [
     { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
   ] },
   { label: 'Analysis', icon: LineChart, children: [
-    { label: 'Trend Analysis', children: [
-      { label: 'Stock Trend', to: '/app/analysis/trend/stock', note: 'Multi-timeframe trend read for any stock.' },
-      { label: 'Index Trend', to: '/app/analysis/trend/index', note: 'Multi-timeframe trend read for indices.' },
-    ] },
-    { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change — via Kite.' },
-    { label: 'Open Interest Analysis', to: '/app/analysis/oi', note: 'OI build-up, long/short interpretation across strikes.' },
-    { label: 'Support & Resistance', to: '/app/analysis/sr', note: 'Auto-detected key support and resistance levels.' },
-    { label: 'Institutional S/R Engine', to: '/app/analysis/institutional-sr', note: 'Where big players are likely buying/selling — 21 factors across monthly/weekly/daily merged into zones.' },
-    { label: 'Fundamental Scan', to: '/app/analysis/fundamental', note: 'Score a screener.in / Tickertape CSV against the 9-stage fundamental framework.' },
-    { label: 'Near the Highs', to: '/app/analysis/near-highs', note: 'Where every stock stands against its own 52-week and multi-year range — and how much of the market is pressed against its ceiling. Worked out once a day after the close.' },
+    { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change — via Kite. What goes on this page will be decided together with the owner first.' },
+    { label: 'My Analysis', to: '/app/analysis/mine', note: 'The owner\'s own analysis page. What goes on it will be decided together with the owner first.' },
   ] },
-  { label: 'Options Lab', icon: FlaskConical, children: [
-    { label: 'Scenario Lab', to: '/app/options/lab', note: 'Build any option position and see exactly what it does — payoff, break-evens, Greeks, and the whole map of index levels against days.' },
-    { label: 'Paper Desk', to: '/app/options/desk', note: 'Leave a position standing and mark it against real days at real prices — no money in it, and no way to peek at tomorrow.' },
-    { label: 'Your Record', to: '/app/options/record', note: 'What you did when a position went past the band, and how it turned out — counted only from positions walked forward blind.' },
-  ] },
-  { label: 'ETF Se Sthir Bhavishya', icon: PiggyBank, to: '/app/etf', note: 'Ten-sector ETF accumulation — slice-based averaging into fallen sectors, timed by RS, Supertrend and RSI, with both profit-booking styles computed live.' },
-  { label: 'BTST / STBT', icon: Sunset, to: '/app/btst', note: 'Run near 3 PM — forecasts tomorrow\'s open (gap + continuation vs reversal) and suggests one overnight play.' },
-  { label: 'Akhilesh Scan', icon: Sparkles, to: '/app/akhilesh', note: 'Two-stage desk workflow: pre-market regime engine, then the live master scanner.' },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },
   { label: 'Calculator', icon: Calculator, to: '/app/calculator', note: 'Trading & investing calculators — position sizing, risk, SIP, SWP and loan EMI, with charts.' },
   { label: 'Smart Invest', icon: WandSparkles, to: '/app/smart-invest', note: 'Plan a lumpsum + SIP with step-up, top-ups and withdrawals — milestones, your actual return, and scenarios side by side.' },
-  { label: 'Walk in Knowledge Garden', icon: GraduationCap, to: '/app/education', note: '19 sessions from what a share is, through risk, to F&O strategy. Private study material.' },
   { label: 'Scan History', icon: History, to: '/app/history', note: 'Every completed scan saved with name, date & time — re-open any report as a PDF.' },
   { label: 'Client Ledger', icon: Landmark, children: [
     { label: 'Daily Entries', to: '/app/ledger/entries', note: 'Money in, challans paid. One entry per event — the day book of the office.' },

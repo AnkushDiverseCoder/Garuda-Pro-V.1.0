@@ -4,7 +4,6 @@ import { useAuth } from '@/auth/AuthContext.jsx'
 import { Button, SearchInput, ThemeToggle } from '@/components/ui'
 import { Logo } from './Logo'
 import { AccountMenu } from './AccountMenu'
-import { DeskSwitcher } from './DeskSwitcher'
 
 /* Phone / tablet top bar (hidden on desktop, where the Rail takes over). */
 export function MobileTopBar() {
@@ -12,7 +11,6 @@ export function MobileTopBar() {
   return (
     <div className="mb-4 flex items-center gap-2 lg:hidden">
       <NavLink to="/app/dashboard" aria-label="Garuda Pro home"><Logo withText={false} /></NavLink>
-      <DeskSwitcher compact />
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
         <Button variant="ink" size="sm" className="h-9" onClick={() => nav('/app/settings?tab=ai')}><Wallet />Top-Up</Button>
@@ -22,7 +20,7 @@ export function MobileTopBar() {
   )
 }
 
-/* "Hi, Name!" greeting + desk switcher, search and Top-Up (desktop). */
+/* "Hi, Name!" greeting, search and Top-Up (desktop). */
 export function GreetingHeader({ subtitle = "Let's take a look at the market today" }) {
   const { user } = useAuth()
   const nav = useNavigate()
@@ -34,7 +32,6 @@ export function GreetingHeader({ subtitle = "Let's take a look at the market tod
         <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       </div>
       <div className="ml-auto hidden items-center gap-3 lg:flex">
-        <DeskSwitcher />
         <SearchInput wrapperClassName="w-64 2xl:w-96" placeholder="Search stocks, scans…" aria-label="Search" />
         <Button variant="ink" size="lg" className="h-12 px-7" onClick={() => nav('/app/settings?tab=ai')}><Wallet />Top-Up</Button>
       </div>
