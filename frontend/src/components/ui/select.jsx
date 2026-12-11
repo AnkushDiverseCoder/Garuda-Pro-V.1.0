@@ -10,7 +10,7 @@ export function Select({ className, children, label, ...props }) {
       <select
         className={cn(
           'h-9 w-full appearance-none rounded-full border border-input bg-card pr-9 text-xs font-semibold shadow-soft',
-          'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15',
+          'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25',
           label ? 'pl-16' : 'pl-4',
         )}
         {...props}

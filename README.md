@@ -10,7 +10,16 @@ A clean rebuild of the **Garuda Investment** team trading platform.
 | UI kit preview | `/ui` (no login) or Account menu → **UI kit** | Every component, light and dark |
 | Dashboard | `frontend/src/pages/Dashboard.jsx` | **Dummy data** (`src/data/dummy.js`), badged on screen |
 | Login skeleton | `pages/Login.jsx`, `auth/AuthContext.jsx`, `lib/api.js`, `backend/auth.py`, `backend/main.py` | Ported from the old app: same token, same `users.json` format |
-| Design inspiration | `docs/design-inspiration/` | The 4 reference images |
+| Design inspiration | `docs/design-inspiration/05-berun-dashboard.png` | **Current look (v2)**. The first Inference-Box look is kept in `v1-inference-box/` for reference. |
+
+## Look (v2, from the Be.run inspiration)
+- **Layout:** a warm cream page inside a rounded frame, with white rounded cards.
+- **Accent colours:** butter yellow (`primary`) and coral; black pills; one taupe "sand" card and one charcoal dark card.
+- **Navigation:** a left icon rail where the active item is a black circle with a yellow icon. Phones get a bottom tab bar instead.
+- **Building blocks:** glow bubbles, ring gauge, segmented progress, the dotted slider, and the dark calendar.
+- **Font:** Manrope.
+- **Market up/down:** green and red are kept only for these.
+- **Changing colours:** every colour is a CSS variable in `frontend/src/index.css` (light + `.dark`).
 
 ## Stack (same as Garuda Investment)
 - Frontend: React 18, Vite 5, react-router 6, lucide-react, **plus** Tailwind CSS v3 and Radix UI

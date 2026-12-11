@@ -8,8 +8,8 @@ export const Input = forwardRef(function Input({ className, type = 'text', ...pr
       ref={ref}
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-full border border-input bg-card px-4 text-sm shadow-soft transition-colors',
-        'placeholder:text-muted-foreground/70 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15',
+        'flex h-11 w-full rounded-full border border-input bg-card px-5 text-sm shadow-soft transition-colors',
+        'placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
@@ -22,8 +22,8 @@ export const Input = forwardRef(function Input({ className, type = 'text', ...pr
 export const SearchInput = forwardRef(function SearchInput({ className, wrapperClassName, shortcut, ...props }, ref) {
   return (
     <div className={cn('relative', wrapperClassName)}>
-      <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input ref={ref} type="search" placeholder="Type to search..." className={cn('bg-muted/70 pl-10 shadow-none', shortcut && 'pr-12', className)} {...props} />
+      <Search className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-foreground/70" />
+      <Input ref={ref} type="search" placeholder="Type to search..." className={cn('border-transparent bg-card pl-11', shortcut && 'pr-12', className)} {...props} />
       {shortcut && (
         <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
           {shortcut}
@@ -42,7 +42,7 @@ export function Textarea({ className, ...props }) {
     <textarea
       className={cn(
         'flex min-h-[90px] w-full rounded-2xl border border-input bg-card px-4 py-3 text-sm shadow-soft',
-        'placeholder:text-muted-foreground/70 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15',
+        'placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25',
         className,
       )}
       {...props}

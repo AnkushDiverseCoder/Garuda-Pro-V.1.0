@@ -1,41 +1,31 @@
 import { cn } from '@/lib/utils'
 
-/* The one dark hero card: dotted particle waves, green glow, light streaks.
-   Put a title, a glowing pill (children) and a caption inside. */
-export function HeroCard({ eyebrow, title, children, caption, className }) {
+/* The one dark (charcoal) card with a soft yellow glow. */
+export function HeroCard({ eyebrow, title, children, caption, className, align = 'center' }) {
   return (
-    <section className={cn('relative isolate overflow-hidden rounded-2xl bg-hero px-6 py-10 text-hero-foreground shadow-lift sm:py-14', className)}>
-      {/* particle waves (left + right corners) */}
-      <div aria-hidden className="hero-dots absolute -left-24 -top-24 -z-10 size-80 rounded-full opacity-60 [mask-image:radial-gradient(circle,#000_30%,transparent_70%)]" />
-      <div aria-hidden className="hero-dots absolute -bottom-28 -right-20 -z-10 size-96 rounded-full opacity-60 [mask-image:radial-gradient(circle,#000_30%,transparent_70%)]" />
-      {/* green glow + streaks */}
-      <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 h-28 w-[60%] -translate-x-1/2 -translate-y-1/2 animate-glow rounded-full bg-hero-glow/30 blur-3xl" />
-      <span aria-hidden className="absolute hidden sm:block left-[8%] top-[22%] h-1 w-24 rounded-full bg-hero-glow/80 blur-[1px]" />
-      <span aria-hidden className="absolute hidden sm:block right-[10%] top-[30%] h-1 w-20 rounded-full bg-hero-glow/70 blur-[1px]" />
-      <span aria-hidden className="absolute hidden sm:block bottom-[26%] left-[4%] h-1 w-16 rounded-full bg-hero-glow/60 blur-[1px]" />
-      <span aria-hidden className="absolute hidden sm:block bottom-[18%] right-[6%] h-1 w-28 rounded-full bg-hero-glow/60 blur-[1px]" />
-
-      <div className="relative mx-auto flex max-w-xl flex-col items-center text-center">
-        {eyebrow && <p className="mb-2 text-xs font-medium text-white/50">{eyebrow}</p>}
-        {title && <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h2>}
-        {children && <div className="mt-6 w-full">{children}</div>}
-        {caption && <div className="mt-6 text-xs leading-relaxed text-white/70">{caption}</div>}
+    <section className={cn('relative isolate overflow-hidden rounded-2xl bg-hero px-6 py-8 text-hero-foreground shadow-lift', className)}>
+      <div aria-hidden className="absolute -right-16 -top-20 -z-10 size-64 animate-glow rounded-full bg-hero-glow/25 blur-3xl" />
+      <div aria-hidden className="absolute -bottom-24 -left-10 -z-10 size-56 rounded-full bg-coral/15 blur-3xl" />
+      <div className={cn('relative flex flex-col', align === 'center' ? 'mx-auto max-w-xl items-center text-center' : 'items-start')}>
+        {eyebrow && <p className="mb-1.5 text-xs font-medium text-white/50">{eyebrow}</p>}
+        {title && <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>}
+        {children && <div className="mt-5 w-full">{children}</div>}
+        {caption && <div className="mt-5 text-xs leading-relaxed text-white/60">{caption}</div>}
       </div>
     </section>
   )
 }
 
-/* Glowing pill inside the hero ("Browse model catalog  ⟳") */
+/* Glowing pill on the dark card */
 export function GlowPill({ children, icon, onClick, className }) {
   return (
     <button
       onClick={onClick}
-      className={cn('group mx-auto flex w-full max-w-md items-center justify-between rounded-full border border-white/15 px-5 py-3 text-sm font-medium text-white',
-        'bg-[radial-gradient(60%_140%_at_50%_50%,hsl(var(--hero-glow)/.35),transparent_70%),linear-gradient(#ffffff0d,#ffffff05)]',
-        'shadow-[0_0_40px_-8px_hsl(var(--hero-glow)/.6)] transition-all hover:border-white/30 hover:shadow-[0_0_50px_-6px_hsl(var(--hero-glow)/.8)]', className)}
+      className={cn('group flex w-full max-w-md items-center justify-between gap-3 rounded-full border border-white/12 bg-white/5 px-5 py-3 text-sm font-medium text-white',
+        'shadow-[0_0_36px_-10px_hsl(var(--hero-glow)/.7)] transition-all hover:border-primary/60 hover:bg-white/10', className)}
     >
       {children}
-      {icon && <span className="text-white/70 transition-transform group-hover:rotate-90 [&_svg]:size-4">{icon}</span>}
+      {icon && <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4">{icon}</span>}
     </button>
   )
 }

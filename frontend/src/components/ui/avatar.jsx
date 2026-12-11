@@ -1,7 +1,7 @@
 import * as A from '@radix-ui/react-avatar'
 import { cn } from '@/lib/utils'
 
-const tones = ['bg-violet', 'bg-ink', 'bg-success', 'bg-primary', 'bg-peach']
+const tones = ['bg-sand', 'bg-ink', 'bg-coral', 'bg-primary !text-primary-foreground', 'bg-hero']
 
 export function Avatar({ src, name = '', className, square = false }) {
   const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'

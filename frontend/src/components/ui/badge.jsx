@@ -1,8 +1,7 @@
 import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
-/* Small coloured category tags ("SPEECH RECOGNITION", "IMAGE GENERATION"…)
-   and neutral chips ("By: Open AI", "ID"). */
+/* Small coloured category tags (butter / coral / sand / ink) and neutral chips. */
 export const badgeVariants = cva(
   'inline-flex items-center gap-1 whitespace-nowrap font-semibold [&_svg]:size-3',
   {
@@ -10,18 +9,18 @@ export const badgeVariants = cva(
       variant: {
         neutral: 'border border-border bg-card text-foreground',
         muted: 'bg-muted text-muted-foreground',
-        violet: 'bg-violet-soft text-violet dark:text-violet',
-        peach: 'bg-peach-soft text-peach',
-        lime: 'bg-lime-soft text-lime',
-        orange: 'bg-primary-soft text-primary',
+        butter: 'bg-primary-soft text-foreground',
+        yellow: 'bg-primary text-primary-foreground',
+        coral: 'bg-coral-soft text-coral',
+        sand: 'bg-sand-soft text-foreground',
+        ink: 'bg-ink text-ink-foreground',
         success: 'bg-success-soft text-success',
         warning: 'bg-warning-soft text-warning',
         danger: 'bg-danger-soft text-danger',
-        ink: 'bg-ink text-ink-foreground',
       },
       shape: {
         pill: 'rounded-full px-2.5 py-0.5 text-[11px]',
-        tag: 'rounded-[4px] px-2 py-0.5 text-[10px] uppercase tracking-wide',
+        tag: 'rounded-full px-2.5 py-1 text-[10px] uppercase tracking-wide',
       },
     },
     defaultVariants: { variant: 'neutral', shape: 'pill' },

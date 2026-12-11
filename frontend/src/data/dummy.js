@@ -6,7 +6,7 @@
 
 export const DESKS = [
   { id: 'admin', name: 'Admin Desk', logo: '/namam.svg' },
-  { id: 'me', name: 'My Desk', initial: 'M', color: 'bg-violet' },
+  { id: 'me', name: 'My Desk', initial: 'M', color: 'bg-coral' },
   { id: 'user1', name: 'Trader One', initial: 'T', color: 'bg-success' },
   { id: 'user2', name: 'Trader Two', initial: 'T', color: 'bg-ink' },
 ]

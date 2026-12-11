@@ -39,7 +39,7 @@ export const DropdownMenuItem = forwardRef(function DropdownMenuItem({ className
 export const DropdownMenuCheckItem = ({ checked, children, className, ...p }) => (
   <DropdownMenuItem className={cn('justify-between', className)} {...p}>
     <span className="flex items-center gap-2.5">{children}</span>
-    {checked && <Check className="!text-success" />}
+    {checked && <Check className="!text-foreground" />}
   </DropdownMenuItem>
 )
 

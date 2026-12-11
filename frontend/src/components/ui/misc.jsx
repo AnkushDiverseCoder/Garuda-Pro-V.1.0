@@ -9,9 +9,9 @@ export const Skeleton = ({ className }) => <div className={cn('animate-pulse rou
 /* Inline notice — tone: info | success | warning | danger */
 export function Alert({ tone = 'info', icon, title, children, className }) {
   const t = {
-    info: 'border-violet/30 bg-violet-soft/60 text-foreground [&>svg]:text-violet',
+    info: 'border-sand bg-sand-soft text-foreground [&>svg]:text-foreground',
     success: 'border-success/30 bg-success-soft text-foreground [&>svg]:text-success',
-    warning: 'border-warning/30 bg-warning-soft text-foreground [&>svg]:text-warning',
+    warning: 'border-primary/50 bg-primary-soft text-foreground [&>svg]:text-foreground',
     danger: 'border-danger/30 bg-danger-soft text-foreground [&>svg]:text-danger',
   }[tone]
   return (
@@ -27,8 +27,8 @@ export function Alert({ tone = 'info', icon, title, children, className }) {
 
 /* Coloured round icon chip (Deploy Model tiles, step icons) */
 export function IconTile({ children, tone = 'muted', className }) {
-  const t = { muted: 'bg-muted text-foreground', orange: 'bg-primary-soft text-primary', green: 'bg-success-soft text-success', violet: 'bg-violet-soft text-violet', ink: 'bg-ink text-ink-foreground' }[tone]
-  return <span className={cn('inline-flex size-10 items-center justify-center rounded-xl [&_svg]:size-5', t, className)}>{children}</span>
+  const t = { muted: 'bg-muted text-foreground', yellow: 'bg-primary text-primary-foreground', coral: 'bg-coral-soft text-coral', sand: 'bg-sand-soft text-foreground', ink: 'bg-hero text-primary' }[tone]
+  return <span className={cn('inline-flex size-10 items-center justify-center rounded-full [&_svg]:size-5', t, className)}>{children}</span>
 }
 
 export function Kbd({ className, ...p }) {

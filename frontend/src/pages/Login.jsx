@@ -46,20 +46,19 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      {/* ---------- left: dark hero ---------- */}
-      <aside className="relative isolate hidden overflow-hidden bg-hero p-10 text-hero-foreground lg:flex lg:flex-col lg:justify-between">
-        <div aria-hidden className="hero-dots absolute -left-32 -top-32 -z-10 size-[28rem] rounded-full opacity-60 [mask-image:radial-gradient(circle,#000_30%,transparent_70%)]" />
-        <div aria-hidden className="hero-dots absolute -bottom-40 -right-24 -z-10 size-[32rem] rounded-full opacity-60 [mask-image:radial-gradient(circle,#000_30%,transparent_70%)]" />
-        <div aria-hidden className="absolute left-1/2 top-1/2 -z-10 h-40 w-2/3 -translate-x-1/2 -translate-y-1/2 animate-glow rounded-full bg-hero-glow/25 blur-3xl" />
-        <span aria-hidden className="absolute left-[10%] top-[38%] h-1 w-28 rounded-full bg-hero-glow/80" />
-        <span aria-hidden className="absolute right-[12%] top-[58%] h-1 w-24 rounded-full bg-hero-glow/70" />
+    <div className="grid min-h-dvh bg-background lg:grid-cols-[1.1fr_1fr]">
+      {/* ---------- left: dark charcoal panel with glow bubbles ---------- */}
+      <aside className="relative isolate m-4 hidden overflow-hidden rounded-3xl bg-hero p-10 text-hero-foreground shadow-lift lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="absolute right-[5%] top-[20%] -z-10 size-64 rounded-full bg-[radial-gradient(circle_at_50%_45%,#FFE36E_0%,#FFD43B_45%,#FFD43B80_70%,transparent_72%)] opacity-90" />
+        <div aria-hidden className="absolute right-[24%] top-[46%] -z-10 size-40 rounded-full bg-[radial-gradient(circle_at_50%_45%,#FF8A78_0%,#FF6B5B_45%,#FF6B5B80_70%,transparent_72%)] opacity-90" />
+        <div aria-hidden className="absolute right-[20%] top-[12%] -z-10 size-24 rounded-full bg-[radial-gradient(circle_at_40%_35%,#555_0%,#2a2a2a_60%,transparent_72%)] shadow-knob" />
+        <div aria-hidden className="absolute -left-20 bottom-0 -z-10 size-72 animate-glow rounded-full bg-hero-glow/15 blur-3xl" />
 
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-black ring-2 ring-primary/80">
+          <span className="flex size-11 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/15">
             <img src="/namam.svg" alt="Sri Venkateshwara Namam" className="size-7" />
           </span>
-          <span className="text-lg font-extrabold tracking-tight">Garuda <span className="text-primary">Pro</span></span>
+          <span className="text-lg font-extrabold tracking-tight">Garuda<span className="text-coral">.pro</span></span>
         </div>
 
         <div className="max-w-md">
@@ -70,7 +69,7 @@ export default function Login() {
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             {['Live Zerodha data', 'Real-time scanners', 'Option chain & OI', 'Admin oversight'].map((f) => (
-              <span key={f} className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-white/80">{f}</span>
+              <span key={f} className="rounded-full bg-hero-muted px-3 py-1.5 text-xs font-medium text-white/85 shadow-knob">{f}</span>
             ))}
           </div>
         </div>
@@ -82,19 +81,19 @@ export default function Login() {
         <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-hero ring-2 ring-primary/80"><img src="/namam.svg" alt="" className="size-6" /></span>
-            <span className="text-lg font-extrabold tracking-tight">Garuda <span className="text-primary">Pro</span></span>
+            <span className="flex size-10 items-center justify-center rounded-full bg-hero"><img src="/namam.svg" alt="" className="size-6" /></span>
+            <span className="text-lg font-extrabold tracking-tight">Garuda<span className="text-coral">.pro</span></span>
           </div>
 
-          <h2 className="text-2xl font-bold tracking-tight">Sign in</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Choose your login type to continue.</p>
+          <h2 className="text-[28px] font-semibold tracking-tight">Hi there!</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Sign in to take a look at the market today.</p>
 
           {/* Admin / User toggle */}
-          <div className="mt-6 grid grid-cols-2 gap-2 rounded-full border border-border bg-muted p-1" role="tablist">
+          <div className="mt-6 grid grid-cols-2 gap-2 rounded-full bg-card p-1.5 shadow-soft" role="tablist">
             {[{ k: 'admin', label: 'Admin', icon: ShieldHalf }, { k: 'user', label: 'User', icon: UserIcon }].map(({ k, label, icon: Icon }) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => pick(k)}
                 className={cn('flex h-9 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all',
-                  mode === k ? 'bg-ink text-ink-foreground shadow-soft' : 'text-muted-foreground hover:text-foreground')}>
+                  mode === k ? 'bg-hero text-primary shadow-lift' : 'text-muted-foreground hover:text-foreground')}>
                 <Icon className="size-4" />{label}
               </button>
             ))}
@@ -104,8 +103,8 @@ export default function Login() {
             <div className="space-y-2">
               <Label htmlFor="login-id">Login ID</Label>
               <div className="relative">
-                <UserIcon className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="login-id" autoComplete="username" className="h-11 pl-10" placeholder={mode === 'admin' ? 'admin' : 'user1'}
+                <UserIcon className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="login-id" autoComplete="username" className="h-12 pl-11" placeholder={mode === 'admin' ? 'admin' : 'user1'}
                   value={id} onChange={(e) => setId(e.target.value)} required />
               </div>
             </div>
@@ -113,12 +112,12 @@ export default function Login() {
               <div className="flex items-center justify-between">
                 <Label htmlFor="login-pass">Password</Label>
                 {recoverOk && mode === 'admin' && (
-                  <button type="button" onClick={() => setRecoverOpen(true)} className="text-xs font-semibold text-violet hover:underline">Forgot admin password?</button>
+                  <button type="button" onClick={() => setRecoverOpen(true)} className="text-xs font-semibold underline decoration-primary decoration-2 underline-offset-4 hover:decoration-coral">Forgot admin password?</button>
                 )}
               </div>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input id="login-pass" type={show ? 'text' : 'password'} autoComplete="current-password" className="h-11 pl-10 pr-11"
+                <Lock className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input id="login-pass" type={show ? 'text' : 'password'} autoComplete="current-password" className="h-12 pl-11 pr-11"
                   value={pass} onChange={(e) => setPass(e.target.value)} required />
                 <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:bg-muted">
@@ -129,14 +128,14 @@ export default function Login() {
 
             {err && <Alert tone="danger" title={err} />}
 
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" variant="ink" size="lg" className="w-full" disabled={busy}>
               {busy ? 'Signing in…' : <>Sign in as {mode === 'admin' ? 'Admin' : 'User'} <ArrowRight /></>}
             </Button>
           </form>
 
           {isLocal && (
             <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <Badge variant="warning">Local only</Badge>
+              <Badge variant="butter">Local only</Badge>
               Demo:
               <button type="button" className="font-semibold text-foreground hover:underline" onClick={() => pick('admin')}>admin</button> ·
               <button type="button" className="font-semibold text-foreground hover:underline" onClick={() => pick('user')}>user1</button>
@@ -174,14 +173,14 @@ function RecoverDialog({ open, onOpenChange }) {
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setMsg(null) }}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary" />Reset admin password</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-full bg-hero text-primary"><KeyRound className="size-4" /></span>Reset admin password</DialogTitle>
           <DialogDescription>Enter the server's recovery key (the GARUDA_ADMIN_PW value) and a new password.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2"><Label htmlFor="rk">Recovery key</Label><Input id="rk" type="password" value={key} onChange={(e) => setKey(e.target.value)} required /></div>
           <div className="space-y-2"><Label htmlFor="np">New password</Label><Input id="np" type="password" minLength={6} value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
           {msg && <Alert tone={msg.tone} title={msg.text} />}
-          <DialogFooter><Button type="submit" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</Button></DialogFooter>
+          <DialogFooter><Button type="submit" variant="ink" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

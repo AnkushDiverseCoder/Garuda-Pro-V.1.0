@@ -2,111 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Garuda Pro palette (HSL channels). Light = Inference-Box style:
-   light grey page, white rounded cards, orange CTA, black pills,
-   purple / peach / green category tags, one dark hero with a green glow. */
+/* Garuda Pro palette v2 — modelled on docs/design-inspiration/05-berun-dashboard.png:
+   warm cream page inside a rounded frame, white cards, a taupe "sand" card,
+   butter-yellow accent, coral second accent, charcoal dark card + black pills.
+   Green / red are kept ONLY for market up / down. */
 @layer base {
   :root {
-    --background: 0 0% 95.3%;          /* #F3F3F3 page */
-    --foreground: 0 0% 7%;             /* #121212 text */
+    --backdrop: 36 12% 87%;            /* #E3DFD8 behind the app frame */
+    --background: 40 24% 95%;          /* #F5F3EE app canvas */
+    --foreground: 0 0% 12%;            /* #1F1F1F */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
+    --card-foreground: 0 0% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
-    --muted: 0 0% 96.5%;               /* inner wells, table header */
-    --muted-foreground: 0 0% 42%;
-    --border: 0 0% 90%;
-    --input: 0 0% 88%;
-    --ring: 18 100% 56%;
+    --popover-foreground: 0 0% 12%;
+    --muted: 40 20% 94%;               /* #F2F0EB list rows, wells */
+    --muted-foreground: 30 5% 44%;
+    --border: 38 16% 89%;
+    --input: 38 14% 85%;
+    --ring: 46 100% 55%;
 
-    --primary: 18 100% 56%;            /* #FF5A1F orange */
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 22 100% 94%;       /* #FFEDE3 orange tint */
-    --ink: 0 0% 7%;                    /* black pill buttons */
+    --primary: 46 100% 61%;            /* #FFD43B butter yellow */
+    --primary-foreground: 0 0% 12%;
+    --primary-soft: 48 100% 91%;       /* #FFF4C7 */
+    --ink: 0 0% 13%;                   /* #212121 black pills, active rail */
     --ink-foreground: 0 0% 100%;
+    --coral: 5 100% 66%;               /* #FF6B5B */
+    --coral-soft: 6 100% 94%;
+    --sand: 38 19% 75%;                /* #CBC3B2 taupe card */
+    --sand-soft: 38 24% 89%;           /* #E8E2D7 */
+    --sand-foreground: 0 0% 12%;
 
-    --success: 151 74% 41%;            /* #1BB46D green */
-    --success-soft: 145 70% 92%;
-    --warning: 24 95% 53%;             /* #F97316 pending orange */
-    --warning-soft: 30 100% 93%;
-    --danger: 0 78% 56%;
-    --danger-soft: 0 90% 95%;
+    --success: 148 38% 40%;            /* market up */
+    --success-soft: 140 30% 91%;
+    --warning: 5 100% 66%;             /* pending = coral */
+    --warning-soft: 6 100% 94%;
+    --danger: 3 76% 54%;               /* market down */
+    --danger-soft: 4 90% 95%;
 
-    --violet: 248 75% 66%;             /* #7B6CF0 purple tag / links */
-    --violet-soft: 248 100% 94%;       /* #E4E0FF */
-    --peach: 26 90% 45%;
-    --peach-soft: 28 100% 86%;         /* #FFD5B3 */
-    --lime: 100 60% 30%;
-    --lime-soft: 96 78% 78%;           /* #B9F18F */
-
-    --hero: 0 0% 9%;                   /* #171717 dark hero card */
-    --hero-foreground: 0 0% 98%;
-    --hero-glow: 151 90% 55%;          /* green glow */
+    --hero: 0 0% 13%;                  /* charcoal dark card */
+    --hero-foreground: 40 20% 96%;
+    --hero-glow: 46 100% 61%;          /* yellow glow */
+    --hero-muted: 0 0% 22%;            /* glassy grey circles on the dark card */
   }
 
   .dark {
-    --background: 240 6% 7%;
-    --foreground: 0 0% 96%;
-    --card: 240 5% 11%;
-    --card-foreground: 0 0% 96%;
-    --popover: 240 5% 12%;
-    --popover-foreground: 0 0% 96%;
-    --muted: 240 5% 15%;
-    --muted-foreground: 0 0% 64%;
-    --border: 240 5% 19%;
-    --input: 240 5% 23%;
-    --ring: 18 100% 58%;
+    --backdrop: 30 6% 4%;
+    --background: 30 5% 8%;
+    --foreground: 40 20% 94%;
+    --card: 30 4% 12%;
+    --card-foreground: 40 20% 94%;
+    --popover: 30 4% 13%;
+    --popover-foreground: 40 20% 94%;
+    --muted: 30 4% 16%;
+    --muted-foreground: 35 6% 62%;
+    --border: 30 4% 20%;
+    --input: 30 4% 25%;
+    --ring: 46 100% 58%;
 
-    --primary: 18 100% 58%;
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 18 60% 16%;
-    --ink: 0 0% 96%;
-    --ink-foreground: 0 0% 7%;
+    --primary: 46 100% 60%;
+    --primary-foreground: 0 0% 10%;
+    --primary-soft: 46 45% 17%;
+    --ink: 40 25% 94%;                 /* pills turn cream in dark mode */
+    --ink-foreground: 0 0% 10%;
+    --coral: 5 95% 68%;
+    --coral-soft: 5 40% 18%;
+    --sand: 35 9% 24%;
+    --sand-soft: 35 9% 18%;
+    --sand-foreground: 40 20% 94%;
 
-    --success: 151 65% 48%;
-    --success-soft: 151 45% 14%;
-    --warning: 24 95% 58%;
-    --warning-soft: 24 60% 15%;
-    --danger: 0 80% 62%;
-    --danger-soft: 0 50% 16%;
+    --success: 148 45% 52%;
+    --success-soft: 148 30% 15%;
+    --warning: 5 95% 68%;
+    --warning-soft: 5 40% 18%;
+    --danger: 3 80% 62%;
+    --danger-soft: 3 45% 17%;
 
-    --violet: 248 85% 74%;
-    --violet-soft: 248 35% 22%;
-    --peach: 28 95% 70%;
-    --peach-soft: 26 45% 20%;
-    --lime: 96 70% 62%;
-    --lime-soft: 100 35% 17%;
-
-    --hero: 240 6% 4%;
-    --hero-foreground: 0 0% 98%;
-    --hero-glow: 151 90% 55%;
+    --hero: 30 5% 5%;
+    --hero-foreground: 40 20% 96%;
+    --hero-glow: 46 100% 60%;
+    --hero-muted: 30 4% 18%;
   }
 
   * { @apply border-border; }
   html { -webkit-tap-highlight-color: transparent; }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-backdrop text-foreground font-sans antialiased;
     font-feature-settings: 'tnum' 1;   /* aligned numbers in tables + stats */
-  }
-  /* faint grid paper behind everything, like the inspiration boards */
-  body::before {
-    content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background-image:
-      linear-gradient(hsl(var(--border) / .45) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--border) / .45) 1px, transparent 1px);
-    background-size: 64px 64px;
-    mask-image: radial-gradient(ellipse at top, #000 20%, transparent 75%);
   }
 }
 
 @layer utilities {
   .scrollbar-none { scrollbar-width: none; }
   .scrollbar-none::-webkit-scrollbar { display: none; }
-  /* dotted particle wave used on the dark hero */
-  .hero-dots {
-    background-image: radial-gradient(hsl(0 0% 100% / .22) 1px, transparent 1.2px);
-    background-size: 7px 7px;
-  }
+  /* soft blurred "bubble" (Be.run workout card) */
+  .bubble { border-radius: 9999px; filter: blur(.5px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

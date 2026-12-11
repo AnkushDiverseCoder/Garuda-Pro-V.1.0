@@ -24,12 +24,12 @@ export function ProjectSwitcher({ label = 'Projects', items, value, onChange, on
         {items.map((i) => (
           <DropdownMenuItem key={i.id} onSelect={() => onChange?.(i.id)} className="justify-between">
             <span className="flex items-center gap-2"><GripVertical className="!size-3.5 opacity-50" /><ProjectMark item={i} small />{i.name}</span>
-            {i.id === cur?.id && <Check className="!text-success" />}
+            {i.id === cur?.id && <Check className="!text-foreground" />}
           </DropdownMenuItem>
         ))}
         {onCreate && (
-          <DropdownMenuItem onSelect={onCreate} className="text-primary [&_svg]:!text-primary">
-            <span className="flex size-5 items-center justify-center rounded-full bg-primary-soft"><Plus className="!size-3" /></span>Create new
+          <DropdownMenuItem onSelect={onCreate} className="font-semibold">
+            <span className="flex size-5 items-center justify-center rounded-full bg-hero"><Plus className="!size-3 !text-primary" /></span>Create new
           </DropdownMenuItem>
         )}
         {onViewAll && (
@@ -45,6 +45,6 @@ export function ProjectSwitcher({ label = 'Projects', items, value, onChange, on
 
 function ProjectMark({ item, small }) {
   const size = small ? 'size-6 text-[10px] rounded-md' : 'size-8 text-xs rounded-full'
-  if (item?.logo) return <img src={item.logo} alt="" className={cn(size, 'bg-hero object-contain p-1')} />
+  if (item?.logo) return <img src={item.logo} alt="" className={cn(size, 'rounded-full bg-hero object-contain p-1')} />
   return <span className={cn(size, 'flex shrink-0 items-center justify-center font-bold text-white', item?.color || 'bg-ink')}>{item?.initial || item?.name?.[0]}</span>
 }

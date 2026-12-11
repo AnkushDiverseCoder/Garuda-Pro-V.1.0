@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { Button } from './button'
 import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from './popover'
 
-/* "Deploy Model ▾" — orange button that opens a small panel of big choice tiles.
+/* "Deploy Model ▾" — yellow button that opens a small panel of big choice tiles.
    options: [{ label, icon, onSelect, active? }] */
 export function SplitButton({ label, options, title, className, size }) {
   return (
@@ -22,7 +22,7 @@ export function SplitButton({ label, options, title, className, size }) {
               <button
                 onClick={o.onSelect}
                 className={cn('flex flex-col items-center gap-2 rounded-xl border p-3 text-xs font-semibold transition-colors [&_svg]:size-5',
-                  o.active ? 'border-primary/40 bg-primary-soft text-primary' : 'border-border bg-muted/60 hover:bg-muted')}
+                  o.active ? 'border-primary bg-primary-soft text-foreground' : 'border-transparent bg-muted hover:bg-sand-soft')}
               >
                 {o.icon}{o.label}
               </button>
