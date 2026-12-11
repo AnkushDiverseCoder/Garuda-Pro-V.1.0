@@ -24,6 +24,7 @@ import datetime
 from pathlib import Path
 
 import config
+import secure_store
 import market_hours as mh
 
 _FILE = Path(config.data_path("users.json"))
@@ -77,7 +78,7 @@ def _read() -> list[dict]:
 
 def _write(rows: list[dict]) -> None:
     try:
-        _FILE.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+        secure_store.write_text_atomic(_FILE, json.dumps(rows, indent=1))
     except Exception:
         pass
 

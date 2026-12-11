@@ -1,0 +1,105 @@
+"""
+secure_store.py — how Garuda Pro keeps saved keys safe on disk.
+
+* Secrets (Kite API secret, today's Kite access token, Claude API keys) are
+  ENCRYPTED before they are written (Fernet: AES-128 + HMAC). The key is
+  derived from AUTH_SECRET, which lives only in the server's environment —
+  never in the repo, never in the data files. A copy of the data folder alone
+  reveals nothing.
+* Files are written ATOMICALLY (temp file, then rename), so a crash or a
+  redeploy in the middle of a save can never leave a half-written file, and
+  they are readable by the server user only (chmod 600 on Linux).
+* Old plain-text values are still read, and are encrypted on the next save
+  (migrate_json() does it once at start-up).
+
+If AUTH_SECRET is ever changed, saved secrets can no longer be read: people
+re-enter their own key once. Logins in users.json are not affected.
+"""
+
+import base64
+import hashlib
+import json
+import os
+import tempfile
+from pathlib import Path
+
+from cryptography.fernet import Fernet, InvalidToken
+
+import config
+
+PREFIX = "enc1:"
+_fernet = Fernet(base64.urlsafe_b64encode(
+    hashlib.sha256(("garuda-pro/secure-store/v1:" + config.AUTH_SECRET).encode()).digest()))
+
+
+def seal(value: str) -> str:
+    """Encrypt a secret for storage ("" stays "")."""
+    if not value or str(value).startswith(PREFIX):
+        return value or ""
+    return PREFIX + _fernet.encrypt(str(value).encode()).decode()
+
+
+def unseal(value: str) -> str:
+    """Decrypt a stored secret. Plain (old) values come back unchanged."""
+    if not value:
+        return ""
+    if not str(value).startswith(PREFIX):
+        return value
+    try:
+        return _fernet.decrypt(value[len(PREFIX):].encode()).decode()
+    except (InvalidToken, ValueError):
+        return ""          # encrypted under a different AUTH_SECRET: treat as not set
+
+
+def write_text_atomic(path, text: str) -> None:
+    """Write the whole file or nothing; owner-only permissions."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, p)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def seal_rows(d: dict, fields) -> dict:
+    """Copy of {uid: row} with the given fields encrypted."""
+    return {k: ({**r, **{f: seal(r[f]) for f in fields if r.get(f)}} if isinstance(r, dict) else r)
+            for k, r in d.items()}
+
+
+def unseal_rows(d: dict, fields) -> dict:
+    """{uid: row} with the given fields decrypted (in place)."""
+    for r in d.values():
+        if isinstance(r, dict):
+            for f in fields:
+                if r.get(f):
+                    r[f] = unseal(r[f])
+    return d
+
+
+def migrate_json(path, fields) -> None:
+    """Encrypt any plain-text secret still sitting in a {uid: row} file."""
+    p = Path(path)
+    if not p.exists():
+        return
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return
+    plain = any(isinstance(r, dict) and r.get(f) and not str(r[f]).startswith(PREFIX)
+                for r in d.values() for f in fields)
+    if plain:
+        write_text_atomic(p, json.dumps(seal_rows(d, fields), indent=1))

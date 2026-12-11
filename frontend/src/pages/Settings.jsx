@@ -3,7 +3,7 @@ import { Bot, Plug, UserRound, Users } from 'lucide-react'
 import * as T from '@radix-ui/react-tabs'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthContext.jsx'
-import { AccountCard, AiBalanceCard, AiKeyCard, PasswordCard, TeamTable, ZerodhaConnect } from '@/widgets'
+import { AccountCard, AiBalanceCard, AiKeyCard, PasswordCard, StorageCard, TeamTable, ZerodhaConnect } from '@/widgets'
 
 /* Settings — layout only: four tabs, each one an independent widget.
    ?tab=zerodha|ai|account|team opens a tab directly (Zerodha returns here). */
@@ -40,7 +40,10 @@ export default function Settings() {
       </T.List>
 
       <div className="min-w-0">
-        <T.Content value="zerodha" className="animate-fade-in focus-visible:outline-none"><ZerodhaConnect notice={kiteNotice} /></T.Content>
+        <T.Content value="zerodha" className="animate-fade-in space-y-4 focus-visible:outline-none lg:space-y-5">
+          <ZerodhaConnect notice={kiteNotice} />
+          {user?.role === 'admin' && <StorageCard />}
+        </T.Content>
         <T.Content value="ai" className="animate-fade-in focus-visible:outline-none">
           <div className="grid gap-4 xl:grid-cols-2 xl:gap-5 2xl:gap-6"><AiKeyCard /><AiBalanceCard /></div>
         </T.Content>

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from kiteconnect import KiteConnect
 import config
+import secure_store as ss
 
 # ---- who is making the current request (shared with ai_scan / usage) ----
 from ctx import set_current_user, current_user  # noqa: F401  (re-exported)
@@ -20,12 +21,15 @@ from ctx import set_current_user, current_user  # noqa: F401  (re-exported)
 
 # ---- per-user connection settings: mode + own API key + today's token ----
 _UFILE = Path(config.data_path("user_kite.json"))
+# Garuda Pro: these are encrypted on disk (secure_store.py)
+_SECRET_FIELDS = ("api_secret", "access_token")
+_IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
 def _load_users() -> dict:
     if _UFILE.exists():
         try:
-            return json.loads(_UFILE.read_text(encoding="utf-8"))
+            return ss.unseal_rows(json.loads(_UFILE.read_text(encoding="utf-8")), _SECRET_FIELDS)
         except Exception:
             pass
     return {}
@@ -33,9 +37,12 @@ def _load_users() -> dict:
 
 def _save_users(d: dict) -> None:
     try:
-        _UFILE.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        ss.write_text_atomic(_UFILE, json.dumps(ss.seal_rows(d, _SECRET_FIELDS), indent=1))
     except Exception:
         pass
+
+
+ss.migrate_json(_UFILE, _SECRET_FIELDS)
 
 
 def shared_allowed(uid: str) -> bool:
@@ -101,7 +108,7 @@ def _read_token_file(path_str: str) -> str:
     try:
         data = json.loads(Path(path_str).read_text())
         if data.get("date") == datetime.date.today().isoformat():
-            return data.get("access_token", "")
+            return ss.unseal(data.get("access_token", ""))
     except Exception:
         pass
     return ""
@@ -157,14 +164,14 @@ def save_token(tok: str, uid=None) -> None:
     row = d.get(uid, {})
     row.update(access_token=tok, date=datetime.date.today().isoformat(),
                # Garuda Pro: the time of the login, for "Connected since 9:02 AM"
-               connected_at=datetime.datetime.now().isoformat(timespec="minutes"))
+               connected_at=datetime.datetime.now(_IST).replace(tzinfo=None).isoformat(timespec="minutes"))
     d[uid] = row
     _save_users(d)
     _sessions.pop(uid, None)
     if uid == "admin":   # keep the local file in step for the owner's other tools
         try:
-            Path(config.OWN_TOKEN_FILE).write_text(json.dumps(
-                {"date": datetime.date.today().isoformat(), "access_token": tok}))
+            ss.write_text_atomic(config.OWN_TOKEN_FILE, json.dumps(
+                {"date": datetime.date.today().isoformat(), "access_token": ss.seal(tok)}))
         except Exception:
             pass
 

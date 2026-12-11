@@ -103,6 +103,7 @@ export const api = {
   kiteConnect: (request_token) => post('/api/kite/connect', { request_token }),
   setupStatus: () => req('/api/setup/status'),
   dashIndices: () => req('/api/dashboard/indices'),
+  adminStorage: () => req('/api/admin/storage'),
   dashSummary: () => req('/api/dashboard/summary'),
   symbols: () => req('/api/symbols'),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),

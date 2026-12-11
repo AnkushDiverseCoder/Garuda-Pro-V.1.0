@@ -10,6 +10,7 @@ import datetime
 from pathlib import Path
 
 import config
+import secure_store as ss
 import ctx
 import market_hours as mh
 
@@ -42,15 +43,16 @@ def _cost_usd(model: str, u: dict) -> float:
 def _ai_all() -> dict:
     if _AI.exists():
         try:
-            return json.loads(_AI.read_text(encoding="utf-8"))
+            return ss.unseal_rows(json.loads(_AI.read_text(encoding="utf-8")), ("api_key",))
         except Exception:
             pass
     return {}
 
 
 def _ai_save(d: dict) -> None:
+    # Garuda Pro: the Claude key is encrypted on disk, written all-or-nothing
     try:
-        _AI.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        ss.write_text_atomic(_AI, json.dumps(ss.seal_rows(d, ("api_key",)), indent=1))
     except Exception:
         pass
 
@@ -270,7 +272,7 @@ LOW_ALERT_DEFAULT = 300.0
 
 def _wallet_save(w: dict) -> None:
     try:
-        _WALLET.write_text(json.dumps(w, indent=1), encoding="utf-8")
+        ss.write_text_atomic(_WALLET, json.dumps(w, indent=1))
     except Exception:
         pass
 
@@ -316,3 +318,6 @@ def set_low_alert(amount_inr: float) -> dict:
     w["low_alert_inr"] = max(0.0, round(float(amount_inr), 2))
     _wallet_save(w)
     return team_wallet()
+
+
+ss.migrate_json(_AI, ("api_key",))

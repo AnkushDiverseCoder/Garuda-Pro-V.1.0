@@ -84,3 +84,4 @@ backend/stock_universe.json
 backend/custom_stocks.json
 __pycache__/
 *.pyc
+backend/.garuda-store

@@ -45,6 +45,7 @@ import base64
 import hmac
 import json
 import mimetypes
+import os
 import time
 import urllib.parse
 from pathlib import Path
@@ -528,6 +529,29 @@ class LowAlertBody(BaseModel):
 @app.post("/api/admin/ai-wallet/low-alert")
 def admin_ai_low_alert(body: LowAlertBody):
     return usage.set_low_alert(body.amount_inr)
+
+
+# ---------------- is the saved-data folder kept between deploys? ----------------
+_STORE_MARK = Path(config.data_path(".garuda-store"))
+try:
+    if not _STORE_MARK.exists():
+        _STORE_MARK.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"), encoding="utf-8")
+except Exception:
+    pass
+
+
+@app.get("/api/admin/storage")
+def admin_storage():
+    """Where saved data lives and since when. If 'since' resets after every
+    redeploy, the server's data folder is NOT kept — fix the Dokploy volume."""
+    try:
+        since = _STORE_MARK.read_text(encoding="utf-8").strip()
+    except Exception:
+        since = ""
+    return {"data_dir": str(config.DATA_DIR), "since": since,
+            "volume": bool(os.getenv("GARUDA_DATA_DIR")),
+            "encrypted": True,
+            "strong_secret": config.AUTH_SECRET != "garuda-dev-secret-change-in-production" and len(config.AUTH_SECRET) >= 24}
 
 
 # ---------------- symbols + today's last scan ----------------
