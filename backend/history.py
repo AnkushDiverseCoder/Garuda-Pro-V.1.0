@@ -7,6 +7,7 @@ pattern as usage.py's api_usage.jsonl.
 """
 
 import json
+import threading
 import re
 import uuid
 import datetime
@@ -20,6 +21,7 @@ LEGACY = "__legacy__"
 _IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 # Safety cap so the file can never grow without bound (years of scans).
+_LOCK = threading.Lock()    # one writer at a time (scan save / result update)
 _MAX_RECORDS = 5000      # ~4 years of a desk's daily scans (monthly analysis needs them)
 
 
@@ -61,9 +63,10 @@ def save(scan_name: str, title: str, report_md: str,
         "time": now.strftime("%I:%M %p"),
     }
     try:
-        with _LOG.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        _trim()
+        with _LOCK:
+            with _LOG.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            _trim()
     except Exception:
         pass
     return {"id": rec["id"], "created_at": rec["created_at"],
@@ -174,16 +177,17 @@ def delete_many(item_ids) -> int:
     wanted = {i for i in (item_ids or []) if i}
     if not wanted:
         return 0
-    rows = _read()
-    kept = [r for r in rows if r.get("id") not in wanted]
-    removed = len(rows) - len(kept)
-    if not removed:
-        return 0
-    try:
-        _write_all(kept)
-    except Exception:
-        return 0
-    return removed
+    with _LOCK:
+        rows = _read()
+        kept = [r for r in rows if r.get("id") not in wanted]
+        removed = len(rows) - len(kept)
+        if not removed:
+            return 0
+        try:
+            _write_all(kept)
+        except Exception:
+            return 0
+        return removed
 
 
 def delete(item_id: str) -> bool:
@@ -196,3 +200,17 @@ def delete(item_id: str) -> bool:
     except Exception:
         return False
     return True
+
+
+def update_meta(item_id: str, patch: dict) -> bool:
+    """Merge `patch` into one saved scan's meta (used by the result checker)."""
+    with _LOCK:
+        rows = _read()
+        hit = False
+        for r in rows:
+            if r.get("id") == item_id:
+                r["meta"] = {**(r.get("meta") or {}), **patch}
+                hit = True
+        if hit:
+            _write_all(rows)
+        return hit

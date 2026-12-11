@@ -82,7 +82,7 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
         <Table wrapperClassName="mt-2">
           <THead><tr>
             {canDelete && <TH className="w-8"><span className="sr-only">Select</span></TH>}
-            <TH>Date &amp; time</TH><TH>Scan</TH><TH>Instrument</TH><TH>Decision</TH><TH>Spot</TH><TH>Run by</TH><TH className="text-right">Report</TH>
+            <TH>Date &amp; time</TH><TH>Scan</TH><TH>Instrument</TH><TH>Decision</TH><TH>Spot</TH><TH>Run by</TH><TH>Result</TH><TH className="text-right">Report</TH>
           </tr></THead>
           <TBody>
             {rows.map((r) => {
@@ -101,6 +101,12 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
                   </TD>
                   <TD className="tabular-nums">{m.spot != null ? Number(m.spot).toLocaleString('en-IN') : '—'}</TD>
                   <TD>{r.user_name}</TD>
+                  <TD>{(() => {
+                    const x = m.result
+                    if (!x) return <span className="text-xs text-muted-foreground">{d && !d.includes('NO TRADE') ? 'after 15:45' : '—'}</span>
+                    if (x.status === 'win' || x.status === 'loss') return <b className={x.status === 'win' ? 'text-success' : 'text-danger'}>{x.status === 'win' ? 'Won' : 'Lost'} {x.pnl_inr != null ? `${x.pnl_inr > 0 ? '+' : '−'}₹${Math.abs(x.pnl_inr).toLocaleString('en-IN')}` : ''}</b>
+                    return <span className="text-xs text-muted-foreground" title={x.how}>{x.status === 'no-trade' ? 'No trade' : x.status === 'flat' ? 'Flat' : 'Not checked'}</span>
+                  })()}</TD>
                   <TD className="text-right">
                     <span className="inline-flex gap-1.5">
                       <Button size="sm" variant="ink" onClick={() => onOpen?.(r)}><ExternalLink />Open</Button>

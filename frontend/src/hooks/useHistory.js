@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, downloadFile } from '@/lib/api'
 import { useRequest } from './useRequest'
 
@@ -42,5 +42,23 @@ export function useScanAnalysis() {
     if (!q) return false
     return downloadFile(api.historyLedgerPath(q), `Garuda_Scan_Ledger_${data?.start || q.start}_to_${data?.end || q.end}.xlsx`)
   }, [q, data])
-  return { query: q, data, items: data?.items || [], summary: data?.summary || null, state, error, search, excel }
+  /* "Check results now": real 5-minute prices from Zerodha, in the
+     background; the list refreshes by itself when it finishes. */
+  const [job, setJob] = useState(null)
+  const poll = useRef(null)
+  useEffect(() => () => clearInterval(poll.current), [])
+  const check = useCallback(async (force = false) => {
+    if (!q) return
+    const r = await api.historyCheck(q.start, q.end, force)
+    if (!r || r._offline || r._error || r.error) { setJob({ error: r?._error || r?.error || 'The Garuda server is not reachable.' }); return }
+    setJob(r)
+    clearInterval(poll.current)
+    poll.current = setInterval(async () => {
+      const st = await api.historyCheckStatus()
+      if (!st || st._offline) return
+      setJob(st)
+      if (!st.running) { clearInterval(poll.current); search(q) }
+    }, 2000)
+  }, [q, search])
+  return { query: q, data, items: data?.items || [], summary: data?.summary || null, state, error, search, excel, check, job }
 }

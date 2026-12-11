@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { printElement, renderMarkdown } from '@/lib/pdf'
 import { Badge } from '@/components/ui'
 import { PdfButton } from '@/components/common'
-import { Figure, FilterList, OiChart, Pairs, ProbBars, Section, SplitMeter, inr, num } from './parts'
+import { Figure, FilterList, LegChips, LegText, OiChart, Pairs, ProbBars, Section, SplitMeter, inr, legTone, num } from './parts'
 
 const LEGS = {
   buying: { call: 'Call Buy', put: 'Put Buy', straddle: 'Long Straddle' },
@@ -89,16 +89,46 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
         </div>
       </section>
 
+      {/* ---- result (filled in the same evening from real prices) ---- */}
+      {(() => {
+        const x = result.result || result.meta?.result
+        if (!x || !['win', 'loss', 'flat', 'no-trade'].includes(x.status)) return null
+        const won = x.status === 'win', lost = x.status === 'loss'
+        return (
+          <section className={cn('flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl p-4 sm:px-6',
+            won ? 'bg-success-soft ring-1 ring-success/40' : lost ? 'bg-danger-soft ring-1 ring-danger/40' : 'bg-muted')}>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Result — checked on real prices</p>
+              <p className={cn('text-2xl font-bold', won && 'text-success', lost && 'text-danger')}>{x.status === 'no-trade' ? 'No trade' : won ? 'WON' : lost ? 'LOST' : 'Flat'}{x.how && x.status !== 'no-trade' ? ` · ${x.how}` : ''}</p>
+            </div>
+            {x.status === 'no-trade' ? <p className="text-sm">{x.how}</p> : (
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+                <span>Entry <b className="tabular-nums">{x.entry}</b></span>
+                <span>Exit <b className="tabular-nums">{x.exit}</b> at <b>{x.exit_time}</b></span>
+                <span>Points <b className="tabular-nums">{x.points > 0 ? '+' : ''}{x.points}</b> × {x.quantity}</span>
+                <span className={cn('text-lg font-bold tabular-nums', won && 'text-success', lost && 'text-danger')}>{x.pnl_inr > 0 ? '+' : x.pnl_inr < 0 ? '−' : ''}₹{Math.abs(x.pnl_inr || 0).toLocaleString('en-IN')}</span>
+              </div>
+            )}
+          </section>
+        )
+      })()}
+
       {/* ---- decision ---- */}
       <div className="grid gap-4 lg:grid-cols-5 lg:gap-5 print:grid-cols-5">
         <Section className="lg:col-span-3 print:col-span-3" title="Decision" icon={<Gauge />}
           aside={card?.filters_total ? <Badge variant={card.filters_passed >= (card.filters_needed || 4) ? 'yellow' : 'muted'}>Filters {card.filters_passed}/{card.filters_total} · need {card.filters_needed || 4}</Badge> : null}>
           <p className="text-4xl font-bold tracking-tight sm:text-5xl">{decision || 'See the analysis'}</p>
           {HEDGED[decision] && <Badge variant="butter" className="mt-2">Hedged — {HEDGED[decision]}, never naked</Badge>}
-          {card?.headline && <p className="mt-3 text-sm leading-relaxed">{card.headline}</p>}
+          {!noTrade && t.legs?.length > 0 && (
+            <div className="mt-3 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">What to do — <span className="text-danger">red = SELL</span> · <span className="text-success">green = BUY</span></p>
+              <LegChips legs={t.legs} />
+            </div>
+          )}
+          {card?.headline && <p className="mt-3 text-sm leading-relaxed"><LegText text={card.headline} legs={noTrade ? [] : t.legs} /></p>}
           {card?.reasons?.length > 0 && (
             <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-              {card.reasons.slice(0, 5).map((r, i) => <li key={i} className="flex gap-2"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />{r}</li>)}
+              {card.reasons.slice(0, 5).map((r, i) => <li key={i} className="flex gap-2"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" /><span><LegText text={r} legs={noTrade ? [] : t.legs} /></span></li>)}
             </ul>
           )}
         </Section>
@@ -121,9 +151,9 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
                   <tbody>
                     {t.legs.map((l, i) => (
                       <tr key={i} className="border-t border-border">
-                        <td className="py-2 pr-3"><Badge variant={l.action === 'SELL' ? 'ink' : 'yellow'}>{l.action}</Badge></td>
-                        <td className="pr-3 font-semibold tabular-nums">{num(l.strike, 0) ?? '—'}</td>
-                        <td className="pr-3">{l.option_type || '—'}</td>
+                        <td className="py-2 pr-3"><span className={cn('rounded-md px-2 py-0.5 text-xs font-bold', legTone(l.action))}>{l.action}</span></td>
+                        <td className={cn('pr-3 font-bold tabular-nums', l.action === 'SELL' ? 'text-danger' : 'text-success')}>{num(l.strike, 0) ?? '—'}</td>
+                        <td className={cn('pr-3 font-semibold', l.action === 'SELL' ? 'text-danger' : 'text-success')}>{l.option_type || '—'}</td>
                         <td className="pr-3 font-mono text-xs">{l.symbol || '—'}</td>
                         <td className="text-right font-semibold tabular-nums">{num(l.entry) ?? '—'}</td>
                       </tr>
@@ -134,17 +164,17 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
             )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6 print:grid-cols-6">
               <Figure label={selling ? 'Net credit' : 'Entry premium'} value={num(selling ? (t.net_credit ?? t.entry_premium) : t.entry_premium)} big />
-              <Figure label="Stop loss" value={num(t.stop_loss)} note={t.stop_loss_text} big />
-              <Figure label="Target" value={num(t.target)} note={t.target_text} big />
+              <Figure label="Stop loss" value={num(t.stop_loss)} note={t.stop_loss_text} tone="text-danger" className="ring-1 ring-danger/30" big />
+              <Figure label="Target" value={num(t.target)} note={t.target_text} tone="text-success" className="ring-1 ring-success/30" big />
               <Figure label="Quantity" value={num(t.quantity, 0)} note={t.lots && t.lot_size ? `${t.lots} lot${t.lots > 1 ? 's' : ''} × ${t.lot_size}` : null} big />
-              <Figure label={selling ? 'Max loss' : 'Money at risk'} value={inr(selling ? (t.max_loss ?? t.risk_inr) : t.risk_inr)} note="if the stop loss is hit" big />
-              <Figure label={selling ? 'Max profit' : 'Possible profit'} value={inr(selling ? (t.max_profit ?? t.reward_inr) : t.reward_inr)} note={t.reward_risk ? `reward ${t.reward_risk} × risk` : null} big />
+              <Figure label={selling ? 'Max loss' : 'Money at risk'} value={inr(selling ? (t.max_loss ?? t.risk_inr) : t.risk_inr)} note="if the stop loss is hit" tone="text-danger" big />
+              <Figure label={selling ? 'Max profit' : 'Possible profit'} value={inr(selling ? (t.max_profit ?? t.reward_inr) : t.reward_inr)} note={t.reward_risk ? `reward ${t.reward_risk} × risk` : null} tone="text-success" big />
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
               {t.instrument && <span>Instrument <b className="text-foreground">{t.instrument}</b></span>}
               {t.expiry && <span>Expiry <b className="text-foreground">{t.expiry}</b></span>}
               {t.breakeven && <span>Breakeven <b className="text-foreground">{t.breakeven}</b></span>}
-              {t.invalidation && <span>Invalidation <b className="text-foreground">{t.invalidation}</b></span>}
+              {t.invalidation && <span>Invalidation <b className="text-danger">{t.invalidation}</b></span>}
             </div>
           </div>
         )}
@@ -155,10 +185,10 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
         <Section title="Filter scorecard" icon={<ListChecks />}><FilterList filters={card?.filters || []} /></Section>
         <Section title="Market picture — open interest" icon={<Activity />}
           aside={chart?.straddle ? <Badge variant="butter">Straddle {num(chart.straddle)} · range {num(chart.range_low, 0)}–{num(chart.range_high, 0)}</Badge> : null}>
-          <OiChart chart={chart} />
+          <OiChart chart={chart} legs={noTrade ? [] : t.legs || []} />
           {chart?.strikes?.length > 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              Highest call OI (resistance) <b className="text-foreground">{chart.max_ce_oi}</b> · highest put OI (support) <b className="text-foreground">{chart.max_pe_oi}</b>. Shaded band = the range the ATM straddle price allows.
+              <span className="font-semibold text-danger">Highest call OI (resistance) {chart.max_ce_oi}</span> · <span className="font-semibold text-success">highest put OI (support) {chart.max_pe_oi}</span>. Shaded band = the range the ATM straddle price allows.{!noTrade && t.legs?.length > 0 && <> Strike in a <span className="font-semibold text-danger">red</span> box = you SELL it, <span className="font-semibold text-success">green</span> = you BUY it.</>}
             </p>
           )}
         </Section>

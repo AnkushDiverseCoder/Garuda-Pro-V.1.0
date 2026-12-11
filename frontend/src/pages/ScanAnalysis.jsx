@@ -5,7 +5,7 @@ import { Alert, Button } from '@/components/ui'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { printElement } from '@/lib/pdf'
 import { useHistoryList, useScanAnalysis } from '@/hooks/useHistory'
-import { OptionReport, PackCover, ScanAnalysis as Analysis } from '@/widgets'
+import { OptionReport, PackCover, ResultsReport, ScanAnalysis as Analysis } from '@/widgets'
 
 /* Admin Scan Analysis (owner, 11 Dec 2026, Part B): month or custom range,
    filters, then every report in ONE designed PDF (cover + index + each
@@ -14,13 +14,13 @@ export default function ScanAnalysis() {
   const { user } = useAuth()
   const people = useHistoryList('').people
   const a = useScanAnalysis()
-  const [pack, setPack] = useState(null)        // { full } while the PDF is being prepared
+  const [pack, setPack] = useState(null)        // { full } | { results } while a PDF is being prepared
   const ref = useRef(null)
 
   useEffect(() => {
     if (!pack || !ref.current) return
     const t = setTimeout(() => {
-      printElement(`Scan reports ${a.data?.start} to ${a.data?.end}`, ref.current)
+      printElement(`${pack.results ? 'Scan results' : 'Scan reports'} ${a.data?.start} to ${a.data?.end}`, ref.current)
       setPack(null)
     }, 600)
     return () => clearTimeout(t)
@@ -38,11 +38,12 @@ export default function ScanAnalysis() {
         <Button asChild variant="outline" size="sm"><Link to="/app/history"><ArrowLeft />Scan History</Link></Button>
       </div>
       <Analysis people={people} onSearch={a.search} items={a.items} summary={a.summary} state={a.state} error={a.error}
-        onPdf={({ full }) => setPack({ full })} onExcel={a.excel} pdfBusy={!!pack} />
+        onPdf={({ full }) => setPack({ full })} onExcel={a.excel} pdfBusy={!!pack}
+        onResultsPdf={() => setPack({ results: true })} onCheck={a.check} job={a.job} />
 
       {pack && (
         <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[1100px]">
-          <div ref={ref} className="space-y-6">
+          {pack.results ? <div ref={ref}><ResultsReport query={a.query} summary={a.summary} items={a.items} people={people} /></div> : <div ref={ref} className="space-y-6">
             <PackCover query={a.query} summary={a.summary} items={a.items} people={people} />
             {a.items.map((r) => (
               <div key={r.id} className="break-before-page">
@@ -50,7 +51,7 @@ export default function ScanAnalysis() {
                   result={{ ...r, ...r.meta, label: r.title, run_at: r.created_at, run_by_name: r.user_name }} />
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       )}
     </div>

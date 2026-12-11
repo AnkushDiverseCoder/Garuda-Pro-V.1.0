@@ -15,6 +15,8 @@ import io
 import history
 
 SIDE = {"buying": "Buying", "selling": "Selling"}
+RESULT = {"win": "Won", "loss": "Lost", "flat": "Flat", "no-trade": "No trade", "unchecked": "Not checkable",
+          "no-data": "No price data", "pending": "Waiting"}
 INSTR = {"NIFTY": "Nifty50", "BANKNIFTY": "BankNifty", "SENSEX": "Sensex", "STOCK": "Stock"}
 
 
@@ -72,19 +74,54 @@ def row(r: dict, names: dict) -> dict:
         "Reward ₹": _f(t.get("reward_inr") if m.get("side") == "buying" else (t.get("max_profit") or t.get("reward_inr"))),
         "Reward ÷ risk": _f(t.get("reward_risk")), "Time exit": t.get("time_exit") or "",
         "Invalidation": t.get("invalidation") or "", "Why": card.get("headline") or "",
+        "Result": RESULT.get((m.get("result") or {}).get("status"), "Not checked yet"),
+        "How it ended": (m.get("result") or {}).get("how") or "",
+        "Exit time": (m.get("result") or {}).get("exit_time") or "",
+        "Exit price": _f((m.get("result") or {}).get("exit")),
+        "P&L points": _f((m.get("result") or {}).get("points")),
+        "P&L ₹": _f((m.get("result") or {}).get("pnl_inr")),
         "Report id": r.get("id"),
     }
 
 
 def summary(rows: list[dict]) -> dict:
     trades = [x for x in rows if x["Decision"] and "NO TRADE" not in x["Decision"]]
+    won = [x for x in rows if x["Result"] == "Won"]
+    lost = [x for x in rows if x["Result"] == "Lost"]
+    gain = sum(x["P&L ₹"] or 0 for x in won)
+    pain = -sum(x["P&L ₹"] or 0 for x in lost)
+
+    def group(key):
+        g = {}
+        for x in rows:
+            e = g.setdefault(x[key] or "—", {"scans": 0, "trades": 0, "won": 0, "lost": 0, "net": 0})
+            e["scans"] += 1
+            if x in trades:
+                e["trades"] += 1
+            e["won"] += x["Result"] == "Won"
+            e["lost"] += x["Result"] == "Lost"
+            e["net"] += x["P&L ₹"] or 0
+        for e in g.values():
+            n = e["won"] + e["lost"]
+            e["hit"] = round(100 * e["won"] / n) if n else None
+        return g
     by_instr, by_dec = {}, {}
     for x in rows:
         by_instr[x["Instrument"]] = by_instr.get(x["Instrument"], 0) + 1
         d = x["Decision"] or "—"
         by_dec[d] = by_dec.get(d, 0) + 1
+    n = len(won) + len(lost)
     return {"scans": len(rows), "trades": len(trades), "no_trade": len(rows) - len(trades),
-            "by_instrument": by_instr, "by_decision": by_dec}
+            "by_instrument": by_instr, "by_decision": by_dec,
+            "won": len(won), "lost": len(lost),
+            "checked": sum(1 for x in trades if x["Result"] in ("Won", "Lost", "Flat")),
+            "unchecked": sum(1 for x in trades if x["Result"] not in ("Won", "Lost", "Flat")),
+            "hit_ratio": round(100 * len(won) / n) if n else None,
+            "net_inr": round(gain - pain), "gross_win": round(gain), "gross_loss": round(pain),
+            "avg_win": round(gain / len(won)) if won else None, "avg_loss": round(pain / len(lost)) if lost else None,
+            "win_loss_size": round((gain / len(won)) / (pain / len(lost)), 2) if won and lost and pain else None,
+            "profit_factor": round(gain / pain, 2) if pain else None,
+            "by": {"instrument": group("Instrument"), "scan": group("Scan"), "decision": group("Decision"), "member": group("Run by")}}
 
 
 def workbook(rows: list[dict], title: str) -> bytes:
@@ -107,7 +144,7 @@ def workbook(rows: list[dict], title: str) -> bytes:
         cell = ws.cell(row=3, column=c)
         cell.font, cell.fill = Font(bold=True, color="FFFFFF"), ink
         cell.alignment = Alignment(vertical="center", wrap_text=True)
-    money = {"Risk ₹", "Reward ₹"}
+    money = {"Risk ₹", "Reward ₹", "P&L ₹"}
     for x in rows:
         ws.append([x[k] for k in cols])
         i = ws.max_row
@@ -118,9 +155,11 @@ def workbook(rows: list[dict], title: str) -> bytes:
                 cell.number_format = "₹#,##0"
             elif k in ("Spot", "Entry", "Stop loss", "Target") and cell.value is not None:
                 cell.number_format = "#,##0.00"
+            if k == "Result" and x[k] in ("Won", "Lost"):
+                cell.font = Font(bold=True, color="1A7F37" if x[k] == "Won" else "C62828")
             if k == "Decision" and x[k] and "NO TRADE" not in x[k]:
                 cell.fill, cell.font = butter, Font(bold=True)
-    widths = {"Why": 60, "Legs": 26, "Invalidation": 26, "Instrument": 14, "Run by": 14, "Decision": 16, "Report id": 14}
+    widths = {"Why": 60, "How it ended": 34, "Result": 14, "Legs": 26, "Invalidation": 26, "Instrument": 14, "Run by": 14, "Decision": 16, "Report id": 14}
     for c, k in enumerate(cols, 1):
         ws.column_dimensions[get_column_letter(c)].width = widths.get(k, max(10, len(k) + 2))
     ws.freeze_panes = "C4"
@@ -131,7 +170,11 @@ def workbook(rows: list[dict], title: str) -> bytes:
     sm = wb.create_sheet("Summary")
     sm.append([title]); sm["A1"].font = Font(bold=True, size=14)
     sm.append([])
-    for k, v in (("Scans", s["scans"]), ("Trades suggested", s["trades"]), ("No trade", s["no_trade"])):
+    for k, v in (("Scans", s["scans"]), ("Trades suggested", s["trades"]), ("No trade", s["no_trade"]),
+                 ("Won", s["won"]), ("Lost", s["lost"]), ("Hit ratio %", s["hit_ratio"]),
+                 ("Net P&L ₹ (before charges)", s["net_inr"]), ("Average win ₹", s["avg_win"]),
+                 ("Average loss ₹", s["avg_loss"]), ("Profit factor", s["profit_factor"]),
+                 ("Trades not checked", s["unchecked"])):
         sm.append([k, v])
     sm.append([])
     for head, d in (("By instrument", s["by_instrument"]), ("By decision", s["by_decision"])):

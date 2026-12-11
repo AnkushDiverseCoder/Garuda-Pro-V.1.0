@@ -175,6 +175,8 @@ export const api = {
   historyDelete: (ids) => post('/api/admin/history/delete', { ids }),
   historyRange: (q) => req(`/api/admin/history/range?${new URLSearchParams(q)}`),
   historyLedgerPath: (q) => `/api/admin/history/ledger.xlsx?${new URLSearchParams(q)}`,
+  historyCheck: (start, end, force = false) => post('/api/admin/history/check', { start, end, force }),
+  historyCheckStatus: () => req('/api/admin/history/check-status'),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),
   clearLastScan: (key) => req('/api/scanner/last/clear?key=' + encodeURIComponent(key), { method: 'POST' }),
 }

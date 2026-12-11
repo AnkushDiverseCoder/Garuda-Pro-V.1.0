@@ -35,28 +35,67 @@ export function Figure({ label, value, note, tone, big = false, className }) {
 /* Three probabilities, the highest one marked. */
 export function ProbBars({ items, best }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {items.map(({ key, label, value, edge }) => {
         const top = key === best
         return (
-          <div key={key} className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className={cn('flex min-w-0 items-center gap-1.5 text-sm', top ? 'font-semibold' : 'text-muted-foreground')}>
+          <div key={key} className={cn('space-y-1.5 rounded-xl px-3 py-2.5', top && 'bg-primary-soft ring-2 ring-primary')}>
+            {top && <p className="text-[10px] font-bold uppercase tracking-widest text-foreground">Highest probability</p>}
+            <div className="flex items-center justify-between gap-3">
+              <span className={cn('flex min-w-0 items-center gap-1.5 text-sm', top ? 'font-bold' : 'text-muted-foreground')}>
                 {label}{top && <CircleCheck className="size-4 shrink-0" aria-label="highest" />}
               </span>
-              <span className="flex items-baseline gap-2">
-                {edge != null && <span className="text-[11px] text-muted-foreground">edge {edge}</span>}
-                <span className={cn('tabular-nums', top ? 'text-2xl font-bold' : 'text-lg font-semibold text-muted-foreground')}>{value != null ? `${value}%` : '—'}</span>
+              <span className="flex items-center gap-2">
+                {edge != null && <span className="whitespace-nowrap text-[11px] text-muted-foreground">edge {edge}</span>}
+                <span className={cn('tabular-nums', top ? 'rounded-full bg-ink px-3 py-0.5 text-2xl font-bold text-ink-foreground' : 'text-lg font-semibold text-muted-foreground')}>{value != null ? `${value}%` : '—'}</span>
               </span>
             </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-muted">
-              <div className={cn('h-full rounded-full', top ? 'bg-primary' : 'bg-foreground/25')} style={{ width: `${Math.min(100, value || 0)}%` }} />
+            <div className={cn('h-2.5 overflow-hidden rounded-full', top ? 'bg-card' : 'bg-muted')}>
+              <div className={cn('h-full rounded-full', top ? 'bg-ink' : 'bg-foreground/25')} style={{ width: `${Math.min(100, value || 0)}%` }} />
             </div>
           </div>
         )
       })}
     </div>
   )
+}
+
+/* SELL = red, BUY = green (owner, 11 Dec 2026) — one chip per leg, and the
+   same colours on any "25,900 CE" written in a sentence. */
+export const legTone = (action) => (String(action).toUpperCase() === 'SELL'
+  ? 'bg-danger-soft text-danger ring-1 ring-danger/40' : 'bg-success-soft text-success ring-1 ring-success/40')
+
+export function LegChips({ legs = [] }) {
+  if (!legs.length) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {legs.map((l, i) => (
+        <span key={i} className={cn('inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums', legTone(l.action))}>
+          <span className="text-[10px] uppercase tracking-wider">{l.action}</span>
+          {l.strike != null ? Number(l.strike).toLocaleString('en-IN') : ''} {l.option_type || ''}
+          {l.entry != null && <span className="text-xs font-semibold opacity-80">@ {l.entry}</span>}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+const STRIKE = /(\d{1,2},\d{2},\d{3}|\d{1,3}(?:,\d{3})+|\d{3,6})(\s?)(CE|PE)\b/g
+export function LegText({ text, legs = [] }) {
+  if (!text) return null
+  const side = {}
+  for (const l of legs) if (l.strike != null && l.option_type) side[`${Number(l.strike)}${String(l.option_type).toUpperCase()}`] = l.action
+  const out = []
+  let last = 0
+  for (const m of String(text).matchAll(STRIKE)) {
+    const act = side[`${Number(m[1].replace(/,/g, ''))}${m[3]}`]
+    if (!act) continue
+    out.push(text.slice(last, m.index))
+    out.push(<span key={m.index} className={cn('whitespace-nowrap rounded px-1 font-bold', legTone(act))}>{m[0]}</span>)
+    last = m.index + m[0].length
+  }
+  out.push(text.slice(last))
+  return <>{out}</>
 }
 
 /* Filter engine A–F: ✔ / ✘ with the measured value. */
@@ -67,14 +106,14 @@ export function FilterList({ filters = [] }) {
       {filters.map((f, i) => (
         <li key={i} className="flex items-start gap-3 py-2.5">
           <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-            f.passed ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>{f.code}</span>
+            f.passed ? 'bg-success-soft text-success ring-1 ring-success/40' : 'bg-danger-soft text-danger ring-1 ring-danger/40')}>{f.code}</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">{f.name}</p>
             <p className="text-xs text-muted-foreground">{f.value}</p>
           </div>
           {f.passed
-            ? <CircleCheck className="mt-1 size-5 shrink-0" aria-label="passed" />
-            : <CircleX className="mt-1 size-5 shrink-0 text-muted-foreground" aria-label="not passed" />}
+            ? <CircleCheck className="mt-1 size-5 shrink-0 text-success" aria-label="passed" />
+            : <CircleX className="mt-1 size-5 shrink-0 text-danger" aria-label="not passed" />}
         </li>
       ))}
     </ul>
@@ -111,8 +150,10 @@ export function Pairs({ rows = [] }) {
 }
 
 /* Open interest by strike (calls dark, puts yellow), ATM marked, the
-   straddle's implied range shaded, spot drawn as a line. Real Zerodha data. */
-export function OiChart({ chart }) {
+   straddle's implied range shaded, spot drawn as a line. Real Zerodha data.
+   Highest call OI (resistance) in red, highest put OI (support) in green;
+   the trade's own strikes tagged SELL (red) / BUY (green). */
+export function OiChart({ chart, legs = [] }) {
   const rows = (chart?.strikes || []).filter((s) => s.ce_oi != null || s.pe_oi != null)
   if (!rows.length) return <p className="text-sm text-muted-foreground">No option-chain data was saved with this scan.</p>
   const max = Math.max(...rows.map((s) => Math.max(s.ce_oi || 0, s.pe_oi || 0)), 1)
@@ -123,6 +164,10 @@ export function OiChart({ chart }) {
     const a = rows[i - 1], b = rows[i]
     return top + (i - 1) * rowH + rowH / 2 + ((strike - a.strike) / (b.strike - a.strike)) * rowH
   }
+  const maxCe = rows.reduce((a, s) => ((s.ce_oi || 0) > (a.ce_oi || 0) ? s : a), rows[0]).strike
+  const maxPe = rows.reduce((a, s) => ((s.pe_oi || 0) > (a.pe_oi || 0) ? s : a), rows[0]).strike
+  const tag = {}
+  for (const l of legs) if (l.strike != null && l.option_type) (tag[Number(l.strike)] ||= []).push(l)
   const lakh = (v) => (v >= 1e7 ? `${(v / 1e7).toFixed(2)}Cr` : v >= 1e5 ? `${(v / 1e5).toFixed(1)}L` : v >= 1e3 ? `${(v / 1e3).toFixed(0)}K` : String(v || 0))
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Open interest by strike">
@@ -137,18 +182,28 @@ export function OiChart({ chart }) {
         const cw = ((s.ce_oi || 0) / max) * half, pw = ((s.pe_oi || 0) / max) * half
         return (
           <g key={s.strike}>
-            <rect x={mid - 30 - cw} y={y + 3} width={cw} height={rowH - 6} rx={3} className="fill-foreground/80" />
-            <rect x={mid + 30} y={y + 3} width={pw} height={rowH - 6} rx={3} className="fill-primary" />
-            <text x={mid} y={y + rowH / 2 + 3.5} textAnchor="middle" className={cn('text-[10px] tabular-nums', atm ? 'fill-foreground font-bold' : 'fill-muted-foreground')}>{s.strike}</text>
-            {cw > 34 && <text x={mid - 34 - cw} y={y + rowH / 2 + 3.5} textAnchor="end" className="fill-muted-foreground text-[9px]">{lakh(s.ce_oi)}</text>}
-            {pw > 34 && <text x={mid + 34 + pw} y={y + rowH / 2 + 3.5} className="fill-muted-foreground text-[9px]">{lakh(s.pe_oi)}</text>}
+            <rect x={mid - 30 - cw} y={y + 3} width={cw} height={rowH - 6} rx={3} className={s.strike === maxCe ? 'fill-danger' : 'fill-foreground/55'} />
+            <rect x={mid + 30} y={y + 3} width={pw} height={rowH - 6} rx={3} className={s.strike === maxPe ? 'fill-success' : 'fill-primary/70'} />
+            {(() => {
+              const ls = tag[s.strike] || []
+              const sell = ls.some((l) => String(l.action).toUpperCase() === 'SELL')
+              return ls.length > 0 && <rect x={mid - 28} y={y + 1.5} width={56} height={rowH - 3} rx={5} className={sell ? 'fill-danger' : 'fill-success'} />
+            })()}
+            <text x={mid} y={y + rowH / 2 + 3.5} textAnchor="middle"
+              className={cn('text-[10px] tabular-nums', tag[s.strike] ? 'fill-white font-bold' : atm ? 'fill-foreground font-bold' : 'fill-muted-foreground')}>{s.strike}</text>
+            {s.strike === maxCe
+              ? <text x={mid - 26 - cw} y={y + rowH / 2 + 3.5} className="fill-white text-[9px] font-bold">Resistance · {lakh(s.ce_oi)}</text>
+              : cw > 34 && <text x={mid - 34 - cw} y={y + rowH / 2 + 3.5} textAnchor="end" className="fill-muted-foreground text-[9px]">{lakh(s.ce_oi)}</text>}
+            {s.strike === maxPe
+              ? <text x={mid + 26 + pw} y={y + rowH / 2 + 3.5} textAnchor="end" className="fill-white text-[9px] font-bold">{lakh(s.pe_oi)} · Support</text>
+              : pw > 34 && <text x={mid + 34 + pw} y={y + rowH / 2 + 3.5} className="fill-muted-foreground text-[9px]">{lakh(s.pe_oi)}</text>}
           </g>
         )
       })}
       {chart.spot != null && (
         <g>
-          <line x1={0} x2={W} y1={yOf(chart.spot)} y2={yOf(chart.spot)} className="stroke-coral" strokeWidth={1.5} strokeDasharray="4 3" />
-          <text x={W - 2} y={yOf(chart.spot) - 3} textAnchor="end" className="fill-coral text-[10px] font-semibold">spot {num(chart.spot)}</text>
+          <line x1={0} x2={W} y1={yOf(chart.spot)} y2={yOf(chart.spot)} className="stroke-foreground" strokeWidth={1.5} strokeDasharray="4 3" />
+          <text x={W - 2} y={yOf(chart.spot) - 3} textAnchor="end" className="fill-foreground text-[10px] font-bold">spot {num(chart.spot)}</text>
         </g>
       )}
     </svg>

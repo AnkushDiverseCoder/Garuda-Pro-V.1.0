@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileSpreadsheet, FileStack, Loader2, Search } from 'lucide-react'
+import { FileSpreadsheet, FileStack, Loader2, RefreshCw, Search, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, Input, Label, Select, Switch, Table, TBody, TD, TH, THead, TR } from '@/components/ui'
 
@@ -9,13 +9,16 @@ const monthRange = (m) => {
   return { start: `${m}-01`, end: `${m}-${pad(new Date(y, mo, 0).getDate())}` }
 }
 const thisMonth = () => new Date().toISOString().slice(0, 7)
+const RES = { win: ['Won', 'text-success'], loss: ['Lost', 'text-danger'], flat: ['Flat', ''], 'no-trade': ['No trade', 'text-muted-foreground'], unchecked: ['Not checkable', 'text-muted-foreground'], 'no-data': ['No price data', 'text-muted-foreground'], pending: ['Waiting', 'text-muted-foreground'] }
+const rs = (v) => (v == null ? '—' : `${v < 0 ? '−' : v > 0 ? '+' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`)
 const INSTR = [['', 'All instruments'], ['NIFTY', 'Nifty50'], ['BANKNIFTY', 'BankNifty'], ['SENSEX', 'Sensex'], ['STOCK', 'Stocks (F&O)']]
 
 /* Admin Scan Analysis: pick a month or a custom range + filters → Search →
    counts, the list, and two downloads (all reports in one PDF, Excel ledger).
    Props: people [{id,name}], onSearch(q), result {items, summary},
-   state, error, onPdf({full}), onExcel(), pdfBusy. */
-export function ScanAnalysis({ people = [], onSearch, items = [], summary, state, error, onPdf, onExcel, pdfBusy = false, className }) {
+   state, error, onPdf({full}), onExcel(), pdfBusy, onResultsPdf(),
+   onCheck(force), job {running, done, total, error}. */
+export function ScanAnalysis({ people = [], onSearch, items = [], summary, state, error, onPdf, onExcel, pdfBusy = false, onResultsPdf, onCheck, job, className }) {
   const [mode, setMode] = useState('month')
   const [month, setMonth] = useState(thisMonth)
   const [start, setStart] = useState(`${thisMonth()}-01`)
@@ -78,10 +81,12 @@ export function ScanAnalysis({ people = [], onSearch, items = [], summary, state
       {state === 'ok' && summary && (
         <Card className="p-4 sm:p-5">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            {[['Scans', summary.scans], ['Trades suggested', summary.trades], ['No trade', summary.no_trade]].map(([k, v]) => (
-              <div key={k} className="rounded-xl bg-muted/70 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className="text-2xl font-bold tabular-nums">{v}</p></div>
+            {[['Scans', summary.scans], ['Trades suggested', summary.trades], ['No trade', summary.no_trade],
+              ['Won / Lost', `${summary.won} / ${summary.lost}`], ['Hit ratio', summary.hit_ratio != null ? `${summary.hit_ratio}%` : '—'],
+              ['Net P&L (before charges)', rs(summary.net_inr), summary.net_inr > 0 ? 'text-success' : summary.net_inr < 0 ? 'text-danger' : '']].map(([k, v, c]) => (
+              <div key={k} className="rounded-xl bg-muted/70 px-3 py-2.5"><p className="text-[11px] text-muted-foreground">{k}</p><p className={cn('text-2xl font-bold tabular-nums', c)}>{v}</p></div>
             ))}
-            <div className="col-span-2 rounded-xl bg-muted/70 px-3 py-2.5 sm:col-span-3">
+            <div className="col-span-2 rounded-xl bg-muted/70 px-3 py-2.5 sm:col-span-3 xl:col-span-6">
               <p className="text-[11px] text-muted-foreground">By instrument · by decision</p>
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {Object.entries(summary.by_instrument || {}).map(([k, v]) => <Badge key={k} variant="neutral">{k} {v}</Badge>)}
@@ -100,11 +105,21 @@ export function ScanAnalysis({ people = [], onSearch, items = [], summary, state
             <Button variant="outline" onClick={excel} disabled={!items.length || xl}>
               {xl ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}Excel ledger
             </Button>
+            <Button variant="ink" onClick={() => onResultsPdf?.()} disabled={!items.length}><Trophy />Results report — PDF</Button>
+            <Button variant="outline" onClick={() => onCheck?.(false)} disabled={!items.length || job?.running}>
+              {job?.running ? <Loader2 className="animate-spin" /> : <RefreshCw />}Check results now
+            </Button>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {job?.running ? `Checking ${job.done} of ${job.total} scans on real Zerodha prices…`
+              : job?.error ? <span className="text-danger">{job.error}</span>
+              : 'Results fill in by themselves every weekday at 15:45. Zerodha keeps minute prices only while a contract is live, so check on the same day.'}
+            {summary.unchecked > 0 && !job?.running && ` ${summary.unchecked} trade${summary.unchecked === 1 ? '' : 's'} without a result yet.`}
+          </p>
 
           {items.length === 0 ? <p className="mt-6 text-center text-sm text-muted-foreground">No option scans in this period.</p> : (
             <Table wrapperClassName="mt-3">
-              <THead><tr><TH>#</TH><TH>Date &amp; time</TH><TH>Scan</TH><TH>Instrument</TH><TH>Decision</TH><TH>Spot</TH><TH>Run by</TH></tr></THead>
+              <THead><tr><TH>#</TH><TH>Date &amp; time</TH><TH>Scan</TH><TH>Instrument</TH><TH>Decision</TH><TH>Spot</TH><TH>Run by</TH><TH>Result</TH><TH className="text-right">P&amp;L</TH></tr></THead>
               <TBody>
                 {items.map((r, i) => {
                   const m = r.meta || {}
@@ -118,6 +133,8 @@ export function ScanAnalysis({ people = [], onSearch, items = [], summary, state
                       <TD className={cn('font-bold', d.includes('NO TRADE') && 'text-muted-foreground')}>{d}</TD>
                       <TD className="tabular-nums">{m.spot != null ? Number(m.spot).toLocaleString('en-IN') : '—'}</TD>
                       <TD>{r.user_name}</TD>
+                      <TD>{(() => { const x = m.result; const [l, c] = RES[x?.status] || ['Not checked', 'text-muted-foreground']; return <span title={x?.how || ''}><b className={c}>{l}</b>{x?.how && ['win', 'loss', 'flat'].includes(x.status) && <span className="block text-xs text-muted-foreground">{x.how} · {x.exit_time}</span>}</span> })()}</TD>
+                      <TD className={cn('text-right font-bold tabular-nums', m.result?.pnl_inr > 0 ? 'text-success' : m.result?.pnl_inr < 0 ? 'text-danger' : '')}>{m.result?.pnl_inr != null ? rs(m.result.pnl_inr) : '—'}</TD>
                     </TR>
                   )
                 })}

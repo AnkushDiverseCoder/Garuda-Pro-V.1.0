@@ -49,6 +49,8 @@ Endpoints:
     POST /api/admin/history/delete      -> Admin removes saved scans
     GET  /api/admin/history/range       -> Admin Scan Analysis: scans in a date range (full)
     GET  /api/admin/history/ledger.xlsx -> the same as an Excel ledger
+    POST /api/admin/history/check       -> check results now (real 5-min prices)
+    GET  /api/admin/history/check-status-> how far that check has got
 
   Settings (Garuda Pro):
     GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
@@ -93,6 +95,7 @@ import history
 import option_scan
 import option_data
 import scan_ledger
+import scan_results
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -923,6 +926,27 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
     from fastapi.responses import Response
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="Garuda_Scan_Ledger_{rng[0]}_to_{rng[1]}.xlsx"'})
+
+
+@app.on_event("startup")
+def _start_result_checker():
+    """The evening result checker runs by itself (15:45 IST, weekdays)."""
+    scan_results.start_auto()
+
+
+@app.post("/api/admin/history/check")
+async def admin_history_check(request: Request):
+    """Check results now for a date range (real 5-minute prices from Zerodha)."""
+    body = await request.json()
+    rng = _range_args(body.get("start", ""), body.get("end", ""))
+    if not rng:
+        return JSONResponse({"error": "Please pick a valid From and To date."}, status_code=400)
+    return scan_results.start_background(*rng, force=bool(body.get("force")), by=request.state.user["id"])
+
+
+@app.get("/api/admin/history/check-status")
+def admin_history_check_status():
+    return scan_results.status()
 
 
 @app.post("/api/admin/history/delete")

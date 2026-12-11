@@ -31,7 +31,7 @@ These are the owner's rules. **Every change must follow them; no exceptions.**
 
 ## 4. Design
 - Look = Be.run (`docs/design-inspiration/05-berun-dashboard.png`). Colours are CSS variables in `src/index.css` (light + `.dark`); use the tokens, never raw hex in pages.
-- Green and red are only for market up / down.
+- Green and red are only for market up / down — and, by the owner (11 Dec 2026), in option reports for: SELL (red) / BUY (green), resistance (red) / support (green), filter fail / pass, stop loss / target, loss / profit.
 
 ## 5. Deployment (do not change without the owner)
 The root `Dockerfile`, `.dockerignore`, port (`$PORT`/8000), `/data` volume, env-variable names and the `users.json` format stay identical to Garuda Investment. The owner replicates the old Dokploy container and only swaps the GitHub URL. Never commit a `.env`.
