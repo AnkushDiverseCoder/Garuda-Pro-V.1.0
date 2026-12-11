@@ -35,10 +35,10 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ✅ done 11 Dec 2026 |
 | 1 | Connection & accounts | Settings: 4 tabs (Zerodha · AI · My account · Team) | ✅ done 11 Dec 2026 (real Zerodha login still to be checked on the live site) |
 | 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
-| 3 | Scanner template | **ScannerPage template + useScan hook** + Breakout Scan | ⬜ |
-| 4 | Standard scans | Pullback, Golden Crossover, 5 EMA | ⬜ |
-| 5 | Garuda's scans | Trend Based Scan, Momentum Scan, Dual Supertrend | ⬜ |
-| 6 | AI option scans | Nifty50 Selling/Buying, Stock Selling/Buying, Bank Nifty, usage meter | ⬜ |
+| 3 | Scanner template | ~~ScannerPage template + Breakout Scan~~ DROPPED by owner 11 Dec (Scanner = 2 option scans only) | ⏸️ |
+| 4 | Standard scans | ~~Pullback, Golden Crossover, 5 EMA~~ DROPPED by owner 11 Dec | ⏸️ |
+| 5 | Garuda's scans | ~~Trend Based Scan, Momentum Scan, Dual Supertrend~~ DROPPED from Scanner by owner 11 Dec | ⏸️ |
+| 6 | AI option scans | **Options Buying (Intraday)** + **Options Selling (Intraday)**, each with Nifty50 · BankNifty · Sensex · Stocks (F&O) tabs | 🟦 built 11 Dec 2026 (real Claude + Zerodha run to be checked on the live site) |
 | 7 | Timed plays | BTST / STBT, Akhilesh Scan | ⬜ |
 | 8 | Scan History | History list, open, PDF, delete | ⬜ |
 | 9 | Markets I | **Sectors** (Heat Map + Sector Rotation merged, owner 11 Dec) | ✅ done 11 Dec 2026 (live numbers to be checked on the live site) |
@@ -246,11 +246,21 @@ Each card below lists what the old app has. It is filled in and confirmed at the
   - Frontend: `OptionScanPage` (179, used for Nifty50 selling and buying), `StockOptionScanPage` (150), `BankNiftyAnalysisPage` (95)
   - Backend: `ai_scan.py`, `prompts/`, `nifty_options.py`, `stock_options.py`, `usage.py` (API cost meter), `/api/scanner/nifty|stock|banknifty|fno-stocks`
 - **New:** one `AiScanPage` template + `useAiScan` hook; 5 configs; the cost meter as a widget.
+- **Owner instructions (11 Dec 2026) — REPLACE the plan above:**
+  - Scanner has only two items: **Options Buying (Intraday)** and **Options Selling (Intraday)**. Every other old Scanner tab is ignored.
+  - Each has 4 tabs: Nifty50 (index), BankNifty (index), Sensex (index), Stocks (F&O). The three index tabs are mandatory.
+  - Use ONLY the old **Nifty50 Intraday Option Buying** prompt. Buying = that prompt word for word; only the name changes per tab.
+  - Selling = the same prompt mirrored (CALL SELL / PUT SELL / SHORT STRADDLE / NO TRADE), **always hedged** (bear call spread, bull put spread, iron fly) — owner approved our suggestion.
+  - Stocks: one stock at a time (owner approved). Same Claude model as the old app.
+- **Built:**
+  - Backend: `option_data.py` (one snapshot for NIFTY/BANKNIFTY on NFO, SENSEX on BFO, any F&O stock), `option_scan.py` (prompt name swap, Claude call, decision read-out, one-scan-at-a-time per user), `prompts/intraday_option_buying.txt` (identical to the old file), `prompts/intraday_option_selling.txt` (mirror), `POST /api/scanner/options`, `GET /api/scanner/options/stocks`; `anthropic` added to requirements.
+  - Frontend: `templates/OptionScanPage.jsx`, `hooks/useOptionScan.js`, widgets `option-decision`, `scan-report`, `scan-timing`; pages `OptionsBuying.jsx`, `OptionsSelling.jsx`; old scanner addresses redirect.
 - **Cycle checklist:**
-  - [ ] Same prompts (locked, unchanged)
-  - [ ] Cost is counted per user
-  - [ ] Clear message when the Anthropic key is missing
-  - [ ] Report saved to history
+  - [x] Same prompt (Nifty buying identical to the old file — checked byte for byte)
+  - [x] Cost is counted per user (api_usage.jsonl row per scan)
+  - [x] Clear message when the Anthropic key is missing (usage.can_spend)
+  - [x] Report saved to history and kept on screen for the day
+  - [ ] Real scan with live Zerodha + Claude on the live site (Sensex on BFO especially)
 
 > Owner instructions: _…_
 > Add-ons: _…_
@@ -495,6 +505,7 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | 6 Scanner | Scanner = Options Buying (Intraday) + Options Selling (Intraday), 4 tabs each (Nifty50, BankNifty, Sensex, Stocks F&O). Buying = old Nifty50 intraday buying prompt word for word (name swapped); selling = its hedged mirror. Decision card + full report + PDF + Scan History + today's last scan; timing hint from the owner's routine. Cycles 3–5 dropped from Scanner. | (pending) | waiting |
 | 11 Dec 2026 | 10 Markets II | FII / DII: market view per group (FII, DII, Pro, Retail & HNI — NSE has no separate HNI), cash buy/sell/net with own daily record, full F&O split (open positions + day's trading, change vs previous day), 20-day buy-share trend. Result Calendar: grouped Today/Tomorrow/This week/Next week/Later, F&O + lot, industry, dividend, other meetings switch, live price (Zerodha), company panel with result-day moves (Zerodha), last quarters only when NSE's figures are recent (NSE's feed stops at Dec 2024 → note + NSE link), past result dates. New backend: fii_flows.py, results_cal.py. | a1ab1c1 | ✅ "Yes, save and push" |
 | 11 Dec 2026 | 1+ | Zerodha login opens in a new tab and the Garuda tab turns connected by itself; paste box takes the whole Zerodha address; Redirect URL shown with Copy. Dashboard on LIVE Zerodha data (old logic: indices + NIFTY IT, Nifty 500 breadth, Nifty 100 movers, PCR); live area locked and a Connect Zerodha banner on every page until connected | Live dashboard commit | ✅ "Yes, save and push" |
 | 11 Dec 2026 | 1 | Settings: Zerodha one-click login, AI key + team balance with ₹300 warning, My account password, Team table with online dot | Settings commit | ✅ "Looks good, save it" |

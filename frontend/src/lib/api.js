@@ -165,6 +165,9 @@ export const api = {
     req(`/api/markets/sector-leaders?sector=${encodeURIComponent(sector)}&capital=${Number(capital) || 0}&risk_pct=${Number(riskPct) || 1}`),
   dashSummary: () => req('/api/dashboard/summary'),
   symbols: () => req('/api/symbols'),
+  // Scanner: Options Buying / Selling (intraday)
+  optionScan: (side, target, symbol = '') => post('/api/scanner/options', { side, target, symbol }),
+  fnoStocks: () => req('/api/scanner/options/stocks'),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),
   clearLastScan: (key) => req('/api/scanner/last/clear?key=' + encodeURIComponent(key), { method: 'POST' }),
 }

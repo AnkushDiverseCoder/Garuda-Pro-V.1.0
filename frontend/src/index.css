@@ -101,3 +101,24 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* A written AI report (ScanReport): readable headings, tables that scroll
+   sideways on a phone instead of breaking the page. */
+@layer components {
+  .md-report { @apply text-sm leading-relaxed text-foreground; overflow-wrap: anywhere; }
+  .md-report > * + * { @apply mt-3; }
+  .md-report h1 { @apply mt-6 text-xl font-bold tracking-tight; }
+  .md-report h2 { @apply mt-6 border-b border-border pb-1.5 text-lg font-semibold; }
+  .md-report h3 { @apply mt-5 text-base font-semibold; }
+  .md-report h4 { @apply mt-4 font-semibold; }
+  .md-report > :first-child { @apply mt-0; }
+  .md-report ul { @apply list-disc space-y-1 pl-5; }
+  .md-report ol { @apply list-decimal space-y-1 pl-5; }
+  .md-report strong { @apply font-semibold; }
+  .md-report hr { @apply my-5 border-border; }
+  .md-report code { @apply rounded bg-muted px-1.5 py-0.5 text-xs; }
+  .md-report blockquote { @apply rounded-xl border-l-4 border-primary bg-primary-soft px-4 py-2; }
+  .md-report table { @apply block w-full overflow-x-auto border-collapse text-xs sm:text-sm; }
+  .md-report th { @apply whitespace-nowrap bg-muted px-3 py-2 text-left font-semibold; }
+  .md-report td { @apply border-t border-border px-3 py-2 align-top; }
+}

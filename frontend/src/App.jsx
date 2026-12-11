@@ -8,11 +8,14 @@ import Settings from './pages/Settings.jsx'
 import Sectors from './pages/Sectors.jsx'
 import FiiDii from './pages/FiiDii.jsx'
 import Results from './pages/Results.jsx'
+import OptionsBuying from './pages/OptionsBuying.jsx'
+import OptionsSelling from './pages/OptionsSelling.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
-const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results']
+const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results',
+  '/app/scanner/options/buying', '/app/scanner/options/selling']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -44,6 +47,14 @@ export default function App() {
         <Route path="markets/sectors" element={<Sectors />} />
         <Route path="markets/fii-dii" element={<FiiDii />} />
         <Route path="markets/results" element={<Results />} />
+        <Route path="scanner/options/buying" element={<OptionsBuying />} />
+        <Route path="scanner/options/selling" element={<OptionsSelling />} />
+        {/* old Garuda scanner addresses → the two new pages (owner, 11 Dec) */}
+        <Route path="scanner/nifty50/buying" element={<Navigate to="/app/scanner/options/buying" replace />} />
+        <Route path="scanner/nifty50/selling" element={<Navigate to="/app/scanner/options/selling" replace />} />
+        <Route path="scanner/stock/buying" element={<Navigate to="/app/scanner/options/buying?t=stock" replace />} />
+        <Route path="scanner/stock/selling" element={<Navigate to="/app/scanner/options/selling?t=stock" replace />} />
+        <Route path="scanner/banknifty/analysis" element={<Navigate to="/app/scanner/options/buying?t=banknifty" replace />} />
         {/* old Garuda addresses → the merged Sectors page */}
         <Route path="markets/heatmap" element={<Navigate to="/app/markets/sectors" replace />} />
         <Route path="markets/sector-rotation" element={<Navigate to="/app/markets/sectors" replace />} />

@@ -20,26 +20,8 @@ export const NAV = [
     { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming result dates, with the typical move on result day.' },
   ] },
   { label: 'Scanner', icon: Radar, children: [
-    { label: 'Nifty50 Scan', children: [
-      { label: 'Option Selling', to: '/app/scanner/nifty50/selling', note: 'Scan Nifty50 names for option-selling setups on live Kite data.' },
-      { label: 'Option Buying', to: '/app/scanner/nifty50/buying', note: 'Scan Nifty50 names for option-buying setups on live Kite data.' },
-    ] },
-    { label: 'Bank Nifty', to: '/app/scanner/banknifty/analysis', note: 'Live Bank Nifty intraday market analysis — trend, probabilities, ATM side, news sentiment.' },
-    { label: 'Stock Scan', children: [
-      { label: 'Option Selling', to: '/app/scanner/stock/selling', note: 'Scan the wider F&O stock universe for option-selling setups.' },
-      { label: 'Option Buying', to: '/app/scanner/stock/buying', note: 'Scan the wider F&O stock universe for option-buying setups.' },
-    ] },
-    { label: 'Standard Scans', children: [
-      { label: 'Breakout Scan', to: '/app/scanner/swing/breakout', note: 'Find stocks breaking out of consolidation on live data.' },
-      { label: 'Pullback Scan', to: '/app/scanner/swing/pullback', note: 'Find healthy pullbacks to support within an uptrend.' },
-      { label: 'Golden Crossover', to: '/app/scanner/swing/golden-crossover', note: 'Find 50-EMA crossing above 200-EMA (golden cross).' },
-    ] },
-    { label: 'Garuda\'s Scans', children: [
-      { label: 'Trend Based Scan', to: '/app/scanner/garuda/confluence', note: 'The owner’s own system — higher-timeframe gate, GMMA, relative strength and TBS_RSI, with the trade, the position size and the reasoning worked out.' },
-      { label: '5 EMA Strategy', to: '/app/scanner/swing/ema5', note: 'Power of Stocks 5 EMA mean-reversion setup — 1H, Daily, Weekly and Monthly, with entry, stop and targets.' },
-      { label: 'Momentum Scan', to: '/app/scanner/garuda/momentum', note: 'A rotating portfolio of the strongest stocks — ranked by relative strength, rebalanced monthly, with tax and charges counted.' },
-      { label: 'Dual Supertrend (Asif)', to: '/app/scanner/garuda/supertrend', note: 'Asif’s method, credited to him — the higher timeframe picks the side, your own timeframe picks the moment. Not measured by this desk.' },
-    ] },
+    { label: 'Options Buying (Intraday)', to: '/app/scanner/options/buying', note: 'Call Buy, Put Buy or Long Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
+    { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
   ] },
   { label: 'Analysis', icon: LineChart, children: [
     { label: 'Trend Analysis', children: [

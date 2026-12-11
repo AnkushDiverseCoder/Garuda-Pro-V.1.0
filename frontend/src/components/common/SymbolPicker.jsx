@@ -6,8 +6,9 @@ import { useSymbols } from '@/hooks/useSymbols'
 
 /* One stock / index search box for every page: type or pick from every NSE
    symbol, plus optional quick chips. Calls onPick('RELIANCE'). */
-export function SymbolPicker({ onPick, chips = [], placeholder = 'Search a stock or index…', action = 'Analyse', className }) {
-  const { symbols } = useSymbols()
+export function SymbolPicker({ onPick, chips = [], placeholder = 'Search a stock or index…', action = 'Analyse', list, disabled = false, className }) {
+  const all = useSymbols().symbols
+  const symbols = list || all   /* `list` = pick only from these (e.g. F&O stocks) */
   const [input, setInput] = useState('')
   const listId = useId()
   const submit = (e) => { e?.preventDefault(); const v = input.trim().toUpperCase(); if (v) onPick?.(v) }
@@ -18,7 +19,7 @@ export function SymbolPicker({ onPick, chips = [], placeholder = 'Search a stock
         <SearchInput wrapperClassName="w-full sm:w-80 2xl:w-96" list={listId} value={input}
           onChange={(e) => setInput(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
         <datalist id={listId}>{symbols.slice(0, 6000).map((s) => <option key={s} value={s} />)}</datalist>
-        <Button type="submit" variant="ink">{action}<ArrowRight /></Button>
+        <Button type="submit" variant="ink" disabled={disabled}>{action}<ArrowRight /></Button>
       </form>
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

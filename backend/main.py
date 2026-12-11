@@ -40,6 +40,9 @@ Endpoints:
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
     GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
     GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
+    POST /api/scanner/options           -> {side: buying|selling, target: NIFTY|BANKNIFTY|SENSEX|STOCK, symbol}
+                                           one intraday option scan (Claude), saved to history
+    GET  /api/scanner/options/stocks    -> every F&O stock (for the Stocks tab)
 
   Settings (Garuda Pro):
     GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
@@ -80,6 +83,9 @@ from sectors import SECTORS
 import market_hours
 import presence
 import scan_cache
+import history
+import option_scan
+import option_data
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -788,6 +794,45 @@ def scanner_last(request: Request, key: str):
 @app.post("/api/scanner/last/clear")
 def scanner_last_clear(request: Request, key: str):
     return {"ok": scan_cache.clear(_uid(request), key)}
+
+
+# ---------------- Scanner: Options Buying / Selling (intraday) ----------------
+class OptionScanBody(BaseModel):
+    side: str                 # buying | selling
+    target: str               # NIFTY | BANKNIFTY | SENSEX | STOCK
+    symbol: str = ""          # the F&O stock, for target STOCK
+
+
+def option_scan_key(side: str, target: str) -> str:
+    """The 'last scan' slot: one per side and tab (the Stocks tab keeps the last stock)."""
+    return f"options:{(side or '').lower()}:{(target or '').upper()}"
+
+
+@app.post("/api/scanner/options")
+def scanner_options(request: Request, body: OptionScanBody):
+    res = option_scan.run(body.side, body.target, body.symbol)
+    if not res.get("error"):
+        try:
+            saved = history.save(
+                option_scan.TITLES[res["side"]], res["label"], res["report"],
+                subject=res["name"],
+                meta={k: res.get(k) for k in ("spot", "as_of", "cost_usd", "decision", "probs", "expiry")})
+            res["history_id"] = saved["id"]
+            res["saved_at"] = f'{saved["date"]} · {saved["time"]}'
+        except Exception:
+            pass
+        scan_cache.save(_uid(request), option_scan_key(body.side, body.target), res)
+    return res
+
+
+@app.get("/api/scanner/options/stocks")
+def scanner_options_stocks():
+    if not kite.is_connected().get("connected"):
+        return {"stocks": [], "error": "Connect Zerodha Kite to load the F&O stock list."}
+    try:
+        return {"stocks": option_data.fno_stocks()}
+    except Exception as e:
+        return {"stocks": [], "error": f"Could not load the F&O stock list: {e}"}
 
 
 # ---------------- serve the built frontend (production) ----------------
