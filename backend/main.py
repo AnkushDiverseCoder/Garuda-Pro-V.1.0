@@ -14,7 +14,10 @@ Run locally:
 
 Endpoints:
     GET  /api/health                    -> {ok, has_key}         (public)
-    POST /api/auth/login                -> {token, user}         (public)
+    POST /api/auth/login                -> {access_token, user} + HttpOnly refresh cookie (public)
+    POST /api/auth/refresh              -> new access token, rotated cookie (public, cookie)
+    POST /api/auth/logout               -> ends this session, clears cookie
+    POST /api/auth/logout-all           -> ends every other session
     GET  /api/auth/recovery-available   -> {available}           (public)
     POST /api/auth/admin-recover        -> admin password reset  (public, throttled)
     GET  /api/auth/me                   -> the logged-in user
@@ -93,7 +96,7 @@ app.add_middleware(
 )
 
 # Endpoints that do NOT require a login token.
-_PUBLIC = {"/api/health", "/api/auth/login",
+_PUBLIC = {"/api/health", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
            "/api/auth/recovery-available", "/api/auth/admin-recover"}
 
 # Admin-only areas — enforced on the SERVER, not just hidden in the menu.
@@ -133,13 +136,107 @@ class LoginBody(BaseModel):
     password: str
 
 
+# ---- sign-in: short access token in the body, refresh token in a locked cookie ----
+_RT_COOKIE = "garuda_rt"
+_login_fails: dict = {}            # "ip" / "user:<id>" -> [timestamps]
+_LOGIN_MAX = 8                     # wrong passwords…
+_LOGIN_WINDOW = 15 * 60            # …per 15 minutes, per IP and per login ID
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    # the proxy (Traefik) appends the real address LAST; earlier entries can be faked
+    return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else "")) or "?"
+
+
+def _is_https(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+    host = (request.url.hostname or "").lower()
+    return proto == "https" or host not in ("localhost", "127.0.0.1", "::1")
+
+
+def _same_origin(request: Request) -> bool:
+    """Refuse cookie-using calls sent from another website (belt and braces on
+    top of SameSite=Strict)."""
+    origin = request.headers.get("origin")
+    if not origin:
+        return True
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+    return urllib.parse.urlparse(origin).netloc.lower() == host.lower()
+
+
+def _too_many(*keys) -> bool:
+    now = time.time()
+    for k in keys:
+        _login_fails[k] = [t for t in _login_fails.get(k, []) if now - t < _LOGIN_WINDOW]
+        if len(_login_fails[k]) >= _LOGIN_MAX:
+            return True
+    return False
+
+
+def _with_session(payload: dict, refresh: str | None, request: Request) -> JSONResponse:
+    resp = JSONResponse(payload)
+    if refresh:
+        resp.set_cookie(_RT_COOKIE, refresh, max_age=auth.REFRESH_TTL, httponly=True,
+                        secure=_is_https(request), samesite="strict", path="/api/auth")
+    return resp
+
+
+def _drop_cookie(resp: JSONResponse, request: Request) -> JSONResponse:
+    resp.delete_cookie(_RT_COOKIE, path="/api/auth", httponly=True,
+                       secure=_is_https(request), samesite="strict")
+    return resp
+
+
 @app.post("/api/auth/login")
 def login(request: Request, body: LoginBody):
-    ip = (request.client.host if request.client else "") or ""
+    if not _same_origin(request):
+        return JSONResponse({"error": "Sign in from the Garuda page itself."}, status_code=403)
+    ip = _client_ip(request)
+    uid = (body.username or "").strip().lower()
+    if _too_many(f"ip:{ip}", f"user:{uid}"):
+        return JSONResponse({"error": "Too many wrong attempts. Please wait 15 minutes and try again."},
+                            status_code=429)
     user = auth.check(body.username, body.password, ip)
     if not user:
+        for k in (f"ip:{ip}", f"user:{uid}"):
+            _login_fails.setdefault(k, []).append(time.time())
         return JSONResponse({"error": "Invalid login id or password."}, status_code=401)
-    return {"token": auth.make_token(user), "user": user}
+    _login_fails.pop(f"user:{uid}", None)
+    access, refresh = auth.start_session(user, ip, request.headers.get("user-agent", ""))
+    return _with_session({"access_token": access, "expires_in": auth.ACCESS_TTL, "user": user},
+                         refresh, request)
+
+
+@app.post("/api/auth/refresh")
+def refresh_login(request: Request):
+    """Uses the HttpOnly cookie to hand out a fresh 15-minute access token
+    (and a replacement cookie). 401 = sign in again."""
+    if not _same_origin(request):
+        return JSONResponse({"error": "Not allowed."}, status_code=403)
+    r = auth.refresh_session(request.cookies.get(_RT_COOKIE, ""), _client_ip(request),
+                             request.headers.get("user-agent", ""))
+    if not r:
+        return _drop_cookie(JSONResponse({"error": "Please log in again."}, status_code=401), request)
+    user, access, new_refresh = r
+    return _with_session({"access_token": access, "expires_in": auth.ACCESS_TTL, "user": user},
+                         new_refresh, request)
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request):
+    """Ends this browser's session on the server and removes the cookie."""
+    if _same_origin(request):
+        auth.end_session(request.cookies.get(_RT_COOKIE, ""))
+    return _drop_cookie(JSONResponse({"ok": True}), request)
+
+
+@app.post("/api/auth/logout-all")
+def logout_all(request: Request):
+    """Sign out on every other device (this one stays signed in)."""
+    sid = (getattr(request.state, "user", None) or {}).get("sid", "")
+    n = auth.end_all_sessions(_uid(request), keep_sid=sid)
+    return {"ok": True, "ended": n}
 
 
 @app.get("/api/auth/me")
@@ -174,7 +271,7 @@ def recovery_available():
 
 @app.post("/api/auth/admin-recover")
 def admin_recover(request: Request, body: RecoverBody):
-    ip = (request.client.host if request.client else "?") or "?"
+    ip = _client_ip(request)
     if not config.ADMIN_PW_FROM_ENV:
         return JSONResponse(
             {"error": "Password recovery is not enabled on this server "
@@ -200,6 +297,9 @@ class PwBody(BaseModel):
 @app.post("/api/auth/change-password")
 def change_password(request: Request, body: PwBody):
     ok, msg = auth.change_password(_uid(request), body.old_password, body.new_password)
+    if ok:   # a new password signs out every OTHER device; this one stays in
+        sid = (getattr(request.state, "user", None) or {}).get("sid", "")
+        auth.end_all_sessions(_uid(request), keep_sid=sid)
     return {"ok": ok, "message": msg}
 
 
@@ -595,7 +695,8 @@ def admin_storage():
     return {"data_dir": str(config.DATA_DIR), "since": since,
             "volume": bool(os.getenv("GARUDA_DATA_DIR")),
             "encrypted": True,
-            "strong_secret": config.AUTH_SECRET != "garuda-dev-secret-change-in-production" and len(config.AUTH_SECRET) >= 24}
+            "strong_secret": config.AUTH_SECRET != "garuda-dev-secret-change-in-production" and len(config.AUTH_SECRET) >= 24,
+            "secret_from_env": config.AUTH_SECRET_FROM_ENV}
 
 
 # ---------------- symbols + today's last scan ----------------

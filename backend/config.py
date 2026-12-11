@@ -24,7 +24,9 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5200")
 
 # ---- Login security (set strong values via env in production) ----
-AUTH_SECRET = os.getenv("AUTH_SECRET", "garuda-dev-secret-change-in-production")
+_DEV_SECRET = "garuda-dev-secret-change-in-production"
+AUTH_SECRET_FROM_ENV = bool(os.getenv("AUTH_SECRET"))
+AUTH_SECRET = os.getenv("AUTH_SECRET", "")   # resolved below, once DATA_DIR is known
 
 # /docs, /redoc and /openapi.json stay OFF unless GARUDA_DOCS=1 (no free map of the API).
 DOCS_OPEN = os.getenv("GARUDA_DOCS", "") == "1"
@@ -51,6 +53,27 @@ except Exception:
 def data_path(filename: str) -> str:
     """Absolute path for a data file inside the persistent data directory."""
     return str(DATA_DIR / filename)
+
+
+# Garuda Pro: if AUTH_SECRET is not set, do NOT fall back to the public dev
+# value (anyone could forge a login with it). Make a long random secret once and
+# keep it in the data folder, readable by the server only.
+LEGACY_SECRETS = [_DEV_SECRET]     # still accepted for READING old encrypted keys
+if not AUTH_SECRET:
+    _sf = DATA_DIR / ".auth_secret"
+    try:
+        if _sf.exists():
+            AUTH_SECRET = _sf.read_text(encoding="utf-8").strip()
+        if not AUTH_SECRET:
+            import secrets as _secrets
+            AUTH_SECRET = _secrets.token_urlsafe(48)
+            _sf.write_text(AUTH_SECRET, encoding="utf-8")
+            try:
+                os.chmod(_sf, 0o600)
+            except OSError:
+                pass
+    except Exception:
+        AUTH_SECRET = AUTH_SECRET or _DEV_SECRET
 
 
 # Garuda's own daily Kite token file (same env name + default as the old app;

@@ -23,13 +23,20 @@ import os
 import tempfile
 from pathlib import Path
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 import config
 
 PREFIX = "enc1:"
-_fernet = Fernet(base64.urlsafe_b64encode(
-    hashlib.sha256(("garuda-pro/secure-store/v1:" + config.AUTH_SECRET).encode()).digest()))
+def _key(secret: str) -> Fernet:
+    return Fernet(base64.urlsafe_b64encode(
+        hashlib.sha256(("garuda-pro/secure-store/v1:" + secret).encode()).digest()))
+
+
+# write with the current secret; still READ values sealed under the old public
+# dev default (servers that never set AUTH_SECRET), re-sealed on the next save
+_fernet = MultiFernet([_key(config.AUTH_SECRET)] +
+                      [_key(s) for s in getattr(config, "LEGACY_SECRETS", []) if s != config.AUTH_SECRET])
 
 
 def seal(value: str) -> str:
@@ -103,3 +110,20 @@ def migrate_json(path, fields) -> None:
                 for r in d.values() for f in fields)
     if plain:
         write_text_atomic(p, json.dumps(seal_rows(d, fields), indent=1))
+        return
+    # sealed under an older secret? open with any known key, seal with the current one
+    try:
+        fresh = seal_rows(unseal_rows(json.loads(json.dumps(d)), fields), fields)
+        if any(isinstance(r, dict) and r.get(f) and not _opens_with_primary(r[f])
+               for r in d.values() for f in fields):
+            write_text_atomic(p, json.dumps(fresh, indent=1))
+    except Exception:
+        pass
+
+
+def _opens_with_primary(v: str) -> bool:
+    try:
+        _fernet._fernets[0].decrypt(str(v)[len(PREFIX):].encode())
+        return True
+    except Exception:
+        return False

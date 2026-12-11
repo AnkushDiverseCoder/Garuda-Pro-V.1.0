@@ -17,8 +17,18 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/" replace />
 }
 
+/* While the server answers "is this browser still signed in?" (a split second) */
+function Starting() {
+  return (
+    <div className="grid min-h-dvh place-items-center" role="status" aria-label="Opening Garuda Pro">
+      <span className="flex size-14 animate-pulse items-center justify-center rounded-full bg-hero"><img src="/namam.svg" alt="" className="size-8" /></span>
+    </div>
+  )
+}
+
 export default function App() {
-  const { user } = useAuth()
+  const { user, ready } = useAuth()
+  if (!ready) return <Starting />
   return (
     <Routes>
       <Route path="/" element={user ? <Navigate to="/app/dashboard" replace /> : <Login />} />

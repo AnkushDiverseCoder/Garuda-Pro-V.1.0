@@ -85,3 +85,6 @@ backend/custom_stocks.json
 __pycache__/
 *.pyc
 backend/.garuda-store
+backend/.auth_secret
+backend/sessions.json
+backend/users.json.bak

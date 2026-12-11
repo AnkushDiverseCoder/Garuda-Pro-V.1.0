@@ -22,3 +22,6 @@ backend/user_kite.json
 backend/ai_users.json
 backend/email.json
 backend/.garuda-store
+backend/.auth_secret
+backend/sessions.json
+backend/users.json.bak

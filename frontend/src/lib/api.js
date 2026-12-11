@@ -1,35 +1,86 @@
 /*
-  Request layer (ported from Garuda Investment's lib/api.js).
-  - attaches the login token (Authorization: Bearer …) to every call
-  - a 401 means the session expired → clear it and go back to the login page
-  - a stopped backend never crashes the UI → returns { _offline: true }
+  Request layer (ported from Garuda Investment's lib/api.js, sign-in hardened).
+  - the 15-minute ACCESS token lives only in this module's memory — never in
+    localStorage, so a script injected into a page cannot read a saved token;
+  - the long-lived REFRESH token is an HttpOnly cookie the browser sends only to
+    /api/auth/* — page code (including ours) cannot read it at all;
+  - a 401 → ask /api/auth/refresh once (shared by every call that failed at the
+    same moment) and retry; if that fails too, the session is over → login page;
+  - a stopped backend never crashes the UI → returns { _offline: true }.
 */
+
+let accessToken = null
+let refreshTimer = null
+let refreshing = null
+let onSignedOut = () => {}
+
+/* AuthContext tells us what to do when the session ends. */
+export function onSessionEnd(fn) { onSignedOut = fn }
+export const hasAccessToken = () => !!accessToken
+
+/* Keep a token; renew it a minute before it runs out (only while the tab is open). */
+export function setSession(token, expiresIn = 900) {
+  accessToken = token || null
+  clearTimeout(refreshTimer)
+  if (token) refreshTimer = setTimeout(() => { refreshSession() }, Math.max(30, expiresIn - 60) * 1000)
+}
+
+/* One refresh at a time; every caller waits for the same answer. */
+export function refreshSession() {
+  if (!refreshing) {
+    refreshing = (async () => {
+      try {
+        const r = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+        const d = await r.json().catch(() => ({}))
+        if (r.ok && d.access_token) { setSession(d.access_token, d.expires_in); return d.user }
+        if (r.status === 401 || r.status === 403) setSession(null)
+        return r.status === 401 || r.status === 403 ? null : undefined   // undefined = server unreachable
+      } catch {
+        return undefined
+      } finally {
+        setTimeout(() => { refreshing = null }, 0)
+      }
+    })()
+  }
+  return refreshing
+}
+
+/* Sign out on the server (ends this session, clears the cookie). */
+export async function endSession() {
+  setSession(null)
+  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }) } catch { /* ignore */ }
+}
 
 /* Public auth endpoints answer 401/429 as a NORMAL result (wrong recovery key,
    too many attempts) — they must not be mistaken for an expired session. */
 const PASSTHRU = ['/api/auth/admin-recover']
 
+async function send(path, options) {
+  return fetch(path, {
+    cache: 'no-store',
+    credentials: 'same-origin',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(options.headers || {}),
+    },
+  })
+}
+
 export async function req(path, options = {}) {
   try {
-    const token = localStorage.getItem('garuda_token')
-    const r = await fetch(path, {
-      cache: 'no-store',
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
-      },
-    })
+    let r = await send(path, options)
     if (PASSTHRU.some((p) => path.startsWith(p))) {
       const body = await r.json().catch(() => null)
       return body || { _error: `HTTP ${r.status}` }
     }
     if (r.status === 401) {
-      localStorage.removeItem('garuda_token')
-      localStorage.removeItem('garuda_user')
-      if (window.location.pathname !== '/') window.location.assign('/')
-      return { _error: 'auth' }
+      const user = await refreshSession()
+      if (user) r = await send(path, options)
+      else if (user === null) { onSignedOut(); return { _error: 'auth' } }
+      else return { _offline: true }
+      if (r.status === 401) { onSignedOut(); return { _error: 'auth' } }
     }
     if (!r.ok) return { _error: `HTTP ${r.status}` }
     return await r.json()
@@ -41,8 +92,8 @@ export async function req(path, options = {}) {
 /* Download a file (e.g. an Excel export) with the login token attached. */
 export async function downloadFile(path, filename) {
   try {
-    const token = localStorage.getItem('garuda_token')
-    const r = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    let r = await fetch(path, { headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {} })
+    if (r.status === 401 && await refreshSession()) r = await fetch(path, { headers: { Authorization: `Bearer ${accessToken}` } })
     if (!r.ok) return false
     const blob = await r.blob()
     const url = URL.createObjectURL(blob)
@@ -75,6 +126,7 @@ const post = (path, body) => req(path, { method: 'POST', body: JSON.stringify(bo
 export const api = {
   health: () => req('/api/health'),
   me: () => req('/api/auth/me'),
+  logoutAll: () => post('/api/auth/logout-all'),
   recoveryAvailable: () => req('/api/auth/recovery-available'),
   adminRecover: (recovery_key, new_password) => post('/api/auth/admin-recover', { recovery_key, new_password }),
   changePassword: (old_password, new_password) => post('/api/auth/change-password', { old_password, new_password }),
