@@ -88,3 +88,5 @@ backend/.garuda-store
 backend/.auth_secret
 backend/sessions.json
 backend/users.json.bak
+backend/participant_oi.json
+backend/fii_dii_history.json

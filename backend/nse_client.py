@@ -58,6 +58,23 @@ def _fetch(url: str):
     return None
 
 
+def fetch_text(url: str):
+    """GET a plain file (CSV) from NSE's archive. Returns (status, text);
+    status 404 means "not published" (a holiday, or later today)."""
+    for attempt in range(2):
+        try:
+            r = _get_session().get(url, timeout=15)
+            if r.status_code == 200:
+                return 200, r.content.decode("utf-8", "replace")
+            if r.status_code == 404:
+                return 404, ""
+        except Exception:
+            pass
+        global _session
+        _session = None
+    return 0, ""
+
+
 def _cached(key: str, ttl: int, loader):
     now = time.time()
     if key in _cache and now - _cache[key][0] < ttl:

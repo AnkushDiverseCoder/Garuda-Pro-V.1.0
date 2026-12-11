@@ -34,6 +34,9 @@ Endpoints:
     GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
     GET  /api/markets/heatmap?sector=   -> one sector's stocks by day change
     GET  /api/markets/sector-leaders    -> a sector's strongest stocks + trade size
+    GET  /api/markets/fii-dii           -> FII/DII/Pro/Retail views, cash, full split, 20-day trend
+    GET  /api/markets/results           -> upcoming result dates (+ live price when connected)
+    GET  /api/markets/results/company   -> past results, quarters, result-day moves
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
     GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
     GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
@@ -70,6 +73,8 @@ import kite_client as kite
 import dashboard_data
 import sector_leaders
 import sector_rotation
+import fii_flows
+import results_cal
 from sectors import SECTORS
 import market_hours
 import presence
@@ -523,6 +528,36 @@ def markets_heatmap(sector: str):
     if not kite.is_connected().get("connected"):
         return {"sector": sector, "stocks": [], "error": _NOT_CONNECTED}
     return {"sector": sector, "stocks": kite.sector_heatmap(symbols)}
+
+
+@app.get("/api/markets/fii-dii")
+def markets_fii_dii():
+    """FII / DII / Pro / Retail & HNI: today's cash figures, the full derivatives
+    split, each group's market view, and the last 20 days (NSE public files —
+    works without Zerodha)."""
+    try:
+        return fii_flows.overview()
+    except Exception as e:
+        return {"error": f"Could not read NSE's FII/DII files: {e}"}
+
+
+@app.get("/api/markets/results")
+def markets_results():
+    """Upcoming result dates (and other board meetings), with F&O flag, industry
+    and — when Zerodha is connected — live price."""
+    try:
+        return results_cal.calendar()
+    except Exception as e:
+        return {"error": f"Could not read NSE's result calendar: {e}"}
+
+
+@app.get("/api/markets/results/company")
+def markets_results_company(symbol: str):
+    """One company: past result dates, last quarters, and its moves on result days."""
+    try:
+        return results_cal.company(symbol)
+    except Exception as e:
+        return {"error": f"Could not read {symbol}: {e}"}
 
 
 @app.get("/api/markets/sector-leaders")

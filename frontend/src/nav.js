@@ -16,8 +16,8 @@ export const NAV = [
   { label: 'Overview', icon: LayoutDashboard, to: '/app/dashboard' },
   { label: 'Markets', icon: Building2, children: [
     { label: 'Sectors', to: '/app/markets/sectors', note: 'Where is the money flowing? Sector ladder, heat map and the strongest stocks, with what to do.' },
-    { label: 'FII / DII Activity', to: '/app/markets/fii-dii', note: 'Daily buy/sell activity of foreign and domestic institutions.' },
-    { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming quarterly result dates for stocks.' },
+    { label: 'FII / DII Activity', to: '/app/markets/fii-dii', note: 'What FII, DII, Pro and Retail are doing — and their view on the market.' },
+    { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming result dates, with the typical move on result day.' },
   ] },
   { label: 'Scanner', icon: Radar, children: [
     { label: 'Nifty50 Scan', children: [

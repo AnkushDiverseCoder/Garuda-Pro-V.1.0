@@ -42,7 +42,7 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | 7 | Timed plays | BTST / STBT, Akhilesh Scan | ⬜ |
 | 8 | Scan History | History list, open, PDF, delete | ⬜ |
 | 9 | Markets I | **Sectors** (Heat Map + Sector Rotation merged, owner 11 Dec) | ✅ done 11 Dec 2026 (live numbers to be checked on the live site) |
-| 10 | Markets II | FII / DII + Result Calendar (Sector/Stock History DROPPED by owner) | ⬜ |
+| 10 | Markets II | FII / DII + Result Calendar (Sector/Stock History DROPPED by owner) | ✅ done 11 Dec 2026 (result-day moves + live prices to be checked with Zerodha on the live site) |
 | 11 | Analysis I | Stock Trend, Index Trend, Support & Resistance, Institutional S/R | ⬜ |
 | 12 | Analysis II | Option Chain, OI Analysis | ⬜ |
 | 13 | Analysis III | Fundamental Scan, Near the Highs | ⬜ |
@@ -495,6 +495,7 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 11 Dec 2026 | 10 Markets II | FII / DII: market view per group (FII, DII, Pro, Retail & HNI — NSE has no separate HNI), cash buy/sell/net with own daily record, full F&O split (open positions + day's trading, change vs previous day), 20-day buy-share trend. Result Calendar: grouped Today/Tomorrow/This week/Next week/Later, F&O + lot, industry, dividend, other meetings switch, live price (Zerodha), company panel with result-day moves (Zerodha), last quarters only when NSE's figures are recent (NSE's feed stops at Dec 2024 → note + NSE link), past result dates. New backend: fii_flows.py, results_cal.py. | Markets II commit | ⬜ waiting |
 | 11 Dec 2026 | 1+ | Zerodha login opens in a new tab and the Garuda tab turns connected by itself; paste box takes the whole Zerodha address; Redirect URL shown with Copy. Dashboard on LIVE Zerodha data (old logic: indices + NIFTY IT, Nifty 500 breadth, Nifty 100 movers, PCR); live area locked and a Connect Zerodha banner on every page until connected | Live dashboard commit | ✅ "Yes, save and push" |
 | 11 Dec 2026 | 1 | Settings: Zerodha one-click login, AI key + team balance with ₹300 warning, My account password, Team table with online dot | Settings commit | ✅ "Looks good, save it" |
 | 11 Dec 2026 | 0 | Foundation: 11 core backend modules (unchanged), Kite/setup/symbols/last-scan endpoints, shared hooks, SetupBanner, KiteGate, TvLink/TvWatchlist, PdfButton, SymbolPicker, full 50-page menu with sub-menus | Cycle 0 commit | ✅ "All good, close it" |

@@ -6,11 +6,13 @@ import Dashboard from './pages/Dashboard.jsx'
 import UiKit from './pages/UiKit.jsx'
 import Settings from './pages/Settings.jsx'
 import Sectors from './pages/Sectors.jsx'
+import FiiDii from './pages/FiiDii.jsx'
+import Results from './pages/Results.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
-const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors']
+const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -40,6 +42,8 @@ export default function App() {
         <Route path="ui" element={<UiKit embedded />} />
         <Route path="settings" element={<Settings />} />
         <Route path="markets/sectors" element={<Sectors />} />
+        <Route path="markets/fii-dii" element={<FiiDii />} />
+        <Route path="markets/results" element={<Results />} />
         {/* old Garuda addresses → the merged Sectors page */}
         <Route path="markets/heatmap" element={<Navigate to="/app/markets/sectors" replace />} />
         <Route path="markets/sector-rotation" element={<Navigate to="/app/markets/sectors" replace />} />
