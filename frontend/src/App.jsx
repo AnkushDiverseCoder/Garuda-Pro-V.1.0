@@ -5,11 +5,12 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import UiKit from './pages/UiKit.jsx'
 import Settings from './pages/Settings.jsx'
+import Sectors from './pages/Sectors.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
-const BUILT = ['/app/dashboard', '/app/settings']
+const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -28,6 +29,10 @@ export default function App() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="ui" element={<UiKit embedded />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="markets/sectors" element={<Sectors />} />
+        {/* old Garuda addresses → the merged Sectors page */}
+        <Route path="markets/heatmap" element={<Navigate to="/app/markets/sectors" replace />} />
+        <Route path="markets/sector-rotation" element={<Navigate to="/app/markets/sectors" replace />} />
         {/* every page not moved over yet: the shared coming-soon template with
             the old menu's note. A cycle replaces its entries with real pages. */}
         {[...leaves(), ...HIDDEN].filter((p) => !BUILT.includes(p.to)).map((p) => (

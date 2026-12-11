@@ -15,9 +15,7 @@ import {
 export const NAV = [
   { label: 'Overview', icon: LayoutDashboard, to: '/app/dashboard' },
   { label: 'Markets', icon: Building2, children: [
-    { label: 'Heat Map', to: '/app/markets/heatmap', note: 'Colour-coded grid of a sector’s stocks by performance, with a sector selector.' },
-    { label: 'Sector Rotation', to: '/app/markets/sector-rotation', note: 'Where is the money flowing? Sector ladder, strength-vs-NIFTY lines, breadth and rotation alerts.' },
-    { label: 'Sector History', to: '/app/markets/sector-history', note: '10 years of sector returns — and what each one cost to hold.' },
+    { label: 'Sectors', to: '/app/markets/sectors', note: 'Where is the money flowing? Sector ladder, heat map and the strongest stocks, with what to do.' },
     { label: 'FII / DII Activity', to: '/app/markets/fii-dii', note: 'Daily buy/sell activity of foreign and domestic institutions.' },
     { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming quarterly result dates for stocks.' },
   ] },

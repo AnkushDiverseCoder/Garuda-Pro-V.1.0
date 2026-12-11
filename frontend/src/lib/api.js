@@ -104,6 +104,10 @@ export const api = {
   setupStatus: () => req('/api/setup/status'),
   dashIndices: () => req('/api/dashboard/indices'),
   adminStorage: () => req('/api/admin/storage'),
+  sectorRotation: () => req('/api/markets/sector-rotation'),
+  sectorHeatmap: (sector) => req(`/api/markets/heatmap?sector=${encodeURIComponent(sector)}`),
+  sectorLeaders: (sector, capital = 0, riskPct = 1) =>
+    req(`/api/markets/sector-leaders?sector=${encodeURIComponent(sector)}&capital=${Number(capital) || 0}&risk_pct=${Number(riskPct) || 1}`),
   dashSummary: () => req('/api/dashboard/summary'),
   symbols: () => req('/api/symbols'),
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),

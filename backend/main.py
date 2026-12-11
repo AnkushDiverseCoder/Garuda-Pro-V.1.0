@@ -28,6 +28,9 @@ Endpoints:
     GET  /kite/callback                 -> Kite redirect lands here (public page)
     GET  /api/dashboard/indices         -> live index tiles + market phase
     GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
+    GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
+    GET  /api/markets/heatmap?sector=   -> one sector's stocks by day change
+    GET  /api/markets/sector-leaders    -> a sector's strongest stocks + trade size
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
     GET  /api/symbols                   -> every NSE equity symbol (needs Kite)
     GET  /api/scanner/last  POST /api/scanner/last/clear  -> today's last scan
@@ -62,6 +65,9 @@ import auth
 import config
 import kite_client as kite
 import dashboard_data
+import sector_leaders
+import sector_rotation
+from sectors import SECTORS
 import market_hours
 import presence
 import scan_cache
@@ -390,6 +396,44 @@ def dashboard_summary():
         return {"connected": True, "market": dashboard_data.market()}
     except Exception as e:
         return {"connected": True, "market": None, "error": f"Could not read the market: {e}"}
+
+
+# ---------------- Markets → Sectors (old Garuda logic, unchanged) ----------------
+_NOT_CONNECTED = "Not connected to Zerodha Kite — open Settings and connect first."
+
+
+@app.get("/api/markets/sector-rotation")
+def markets_sector_rotation():
+    """Every Nifty sector ranked vs NIFTY 50: returns, strength line, run age,
+    breadth, money flow and rotation alerts (server-cached 4 minutes)."""
+    if not kite.is_connected().get("connected"):
+        return {"error": _NOT_CONNECTED}
+    try:
+        return sector_rotation.snapshot()
+    except Exception as e:
+        return {"error": f"Could not build the sector rotation view: {e}"}
+
+
+@app.get("/api/markets/heatmap")
+def markets_heatmap(sector: str):
+    """Today's % change of every stock in one sector."""
+    symbols = SECTORS.get(sector)
+    if not symbols:
+        return {"sector": sector, "stocks": [], "error": "Unknown sector"}
+    if not kite.is_connected().get("connected"):
+        return {"sector": sector, "stocks": [], "error": _NOT_CONNECTED}
+    return {"sector": sector, "stocks": kite.sector_heatmap(symbols)}
+
+
+@app.get("/api/markets/sector-leaders")
+def markets_sector_leaders(sector: str, capital: float = 0, risk_pct: float = 1.0):
+    """Which stocks to look at inside a sector, and what to do — rule-based, no AI cost."""
+    if not kite.is_connected().get("connected"):
+        return {"error": _NOT_CONNECTED}
+    try:
+        return sector_leaders.leaders(sector, capital, risk_pct)
+    except Exception as e:
+        return {"error": f"Could not scan {sector}: {e}"}
 
 
 # ---------------- "Is my access set up?" — drives the setup banner ----------------

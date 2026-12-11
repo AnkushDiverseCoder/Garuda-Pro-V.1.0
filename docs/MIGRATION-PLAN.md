@@ -41,8 +41,8 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | 6 | AI option scans | Nifty50 Selling/Buying, Stock Selling/Buying, Bank Nifty, usage meter | ⬜ |
 | 7 | Timed plays | BTST / STBT, Akhilesh Scan | ⬜ |
 | 8 | Scan History | History list, open, PDF, delete | ⬜ |
-| 9 | Markets I | Heat Map, FII / DII, Result Calendar | ⬜ |
-| 10 | Markets II | Sector Rotation, Sector History (+ Stock History) | ⬜ |
+| 9 | Markets I | **Sectors** (Heat Map + Sector Rotation merged, owner 11 Dec) | ✅ done 11 Dec 2026 (live numbers to be checked on the live site) |
+| 10 | Markets II | FII / DII + Result Calendar (Sector/Stock History DROPPED by owner) | ⬜ |
 | 11 | Analysis I | Stock Trend, Index Trend, Support & Resistance, Institutional S/R | ⬜ |
 | 12 | Analysis II | Option Chain, OI Analysis | ⬜ |
 | 13 | Analysis III | Fundamental Scan, Near the Highs | ⬜ |
