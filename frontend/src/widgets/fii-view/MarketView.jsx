@@ -41,8 +41,8 @@ function VBars({ bars }) {
 
 /* "What each group sees in the market" — the banner on top of FII / DII.
    One plain headline + a card per group (FII, DII, Pro, Retail & HNI). */
-export function MarketView({ className }) {
-  const { parties, headline, asOf, state } = useFiiDii()
+export function MarketView({ date = '', className }) {
+  const { parties, headline, asOf, state } = useFiiDii(date)
   if (!parties.length) return state === 'loading' ? <Skeleton className={cn('h-72 w-full rounded-3xl', className)} /> : null
   return (
     <Card className={cn(SHELL, className)}>

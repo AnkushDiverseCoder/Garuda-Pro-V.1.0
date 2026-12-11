@@ -15,8 +15,8 @@ const LINES = [
 
 /* Last 20 days: what share of each group's index-futures positions are buys.
    Above the dashed 50 line = more buys than sells. */
-export function PositionTrend({ className }) {
-  const { trend, state } = useFiiDii()
+export function PositionTrend({ date = '', className }) {
+  const { trend, state } = useFiiDii(date)
   const [hidden, setHidden] = useState({ Pro: true })
   if (trend.length < 2) return state === 'loading' ? <Skeleton className={cn('h-72 w-full rounded-3xl', className)} /> : null
   const W = 720, H = 220, L = 34, R = 10, T = 10, B = 26

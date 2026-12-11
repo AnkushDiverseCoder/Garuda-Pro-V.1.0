@@ -157,7 +157,7 @@ export const api = {
   dashIndices: () => req('/api/dashboard/indices'),
   adminStorage: () => req('/api/admin/storage'),
   sectorRotation: () => req('/api/markets/sector-rotation'),
-  fiiDii: () => req('/api/markets/fii-dii'),
+  fiiDii: (date = '') => req(`/api/markets/fii-dii${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   resultCalendar: () => req('/api/markets/results'),
   resultCompany: (symbol) => req(`/api/markets/results/company?symbol=${encodeURIComponent(symbol)}`),
   sectorHeatmap: (sector) => req(`/api/markets/heatmap?sector=${encodeURIComponent(sector)}`),

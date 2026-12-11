@@ -11,15 +11,18 @@ import { useShared } from './useShared'
 */
 
 /* FII / DII / Pro / Retail & HNI: views, cash, full split, trend.
-   NSE publishes once a day, so every 10 minutes is plenty. */
-export function useFiiDii() {
-  const r = useShared('fii-dii', api.fiiDii, { pollMs: 600_000 })
+   `date` (YYYY-MM-DD) = that day; '' = latest. Every widget on the page passes
+   the same date, so they share ONE request. Only the latest day is re-checked
+   (every 10 minutes); a past day never changes. */
+export function useFiiDii(date = '') {
+  const r = useShared(`fii-dii:${date || 'latest'}`, () => api.fiiDii(date), { pollMs: date ? 0 : 600_000 })
   const d = r.data || {}
   return {
     state: r.state, error: r.error, reload: r.reload,
     parties: d.parties || [], headline: d.headline || '', cash: d.cash || null,
     asOf: d.as_of || '', prevDate: d.prev_date || '', trend: d.trend || [],
     cashTrend: d.cash_trend || [], cashSince: d.cash_since || '', notes: d.notes || [],
+    isLatest: d.latest !== false, earliest: d.earliest || '2020-01-01', today: d.today || '',
   }
 }
 

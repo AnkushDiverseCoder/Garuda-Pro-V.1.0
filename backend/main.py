@@ -34,7 +34,7 @@ Endpoints:
     GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
     GET  /api/markets/heatmap?sector=   -> one sector's stocks by day change
     GET  /api/markets/sector-leaders    -> a sector's strongest stocks + trade size
-    GET  /api/markets/fii-dii           -> FII/DII/Pro/Retail views, cash, full split, 20-day trend
+    GET  /api/markets/fii-dii?date=     -> FII/DII/Pro/Retail views, cash, full split, 20-day trend (any date)
     GET  /api/markets/results           -> upcoming result dates (+ live price when connected)
     GET  /api/markets/results/company   -> past results, quarters, result-day moves
     GET  /api/setup/status              -> is Kite / Claude set up for this user?
@@ -533,12 +533,12 @@ def markets_heatmap(sector: str):
 
 
 @app.get("/api/markets/fii-dii")
-def markets_fii_dii():
+def markets_fii_dii(date: str = ""):
     """FII / DII / Pro / Retail & HNI: today's cash figures, the full derivatives
     split, each group's market view, and the last 20 days (NSE public files —
     works without Zerodha)."""
     try:
-        return fii_flows.overview()
+        return fii_flows.overview(date.strip())
     except Exception as e:
         return {"error": f"Could not read NSE's FII/DII files: {e}"}
 

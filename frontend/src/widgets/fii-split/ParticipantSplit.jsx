@@ -8,8 +8,8 @@ import { useFiiDii } from '@/hooks/useFlows'
 /* The full split: for each group, long / short / net in every instrument,
    with the change since the day before. Two views: open positions, or that
    day's trading. Numbers are contracts (NSE does not give rupees here). */
-export function ParticipantSplit({ className }) {
-  const { parties, asOf, prevDate, state } = useFiiDii()
+export function ParticipantSplit({ date = '', className }) {
+  const { parties, asOf, prevDate, state } = useFiiDii(date)
   const [who, setWho] = useState('FII')
   const [mode, setMode] = useState('oi')
   if (!parties.length) return state === 'loading' ? <Skeleton className={cn('h-96 w-full rounded-3xl', className)} /> : null

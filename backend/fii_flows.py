@@ -35,7 +35,8 @@ _CASH_URL = "https://www.nseindia.com/api/fiidiiTradeReact"
 
 _DISK = Path(config.data_path("participant_oi.json"))      # date -> {oi, vol} (past days never change)
 _CASH_HIST = Path(config.data_path("fii_dii_history.json"))  # date -> {fii, dii}
-_KEEP_DAYS = 120
+_KEEP_DAYS = 600          # ~2.5 years of trading days on disk (about 1 MB)
+EARLIEST = datetime.date(2020, 1, 1)   # how far back the date picker may go
 
 PARTIES = [("FII", "FII", "Foreign investors"),
            ("DII", "DII", "Mutual funds, insurers, banks"),
@@ -47,7 +48,7 @@ _COLS = ["fut_idx_long", "fut_idx_short", "fut_stk_long", "fut_stk_short",
          "opt_stk_call_long", "opt_stk_put_long", "opt_stk_call_short", "opt_stk_put_short",
          "total_long", "total_short"]
 
-_mem = {"days": None}
+_mem: dict = {}
 
 
 # ---------- disk ----------
@@ -84,8 +85,8 @@ def _parse(text: str) -> dict | None:
     return out if len(out) >= 4 else None
 
 
-def _trading_days(n: int) -> list[datetime.date]:
-    d = mh.now_ist().date()
+def _trading_days(n: int, end: datetime.date | None = None) -> list[datetime.date]:
+    d = end or mh.now_ist().date()
     days = []
     while len(days) < n:
         if d.weekday() < 5:
@@ -94,15 +95,18 @@ def _trading_days(n: int) -> list[datetime.date]:
     return days
 
 
-def _load_days(n: int = 22) -> list[dict]:
-    """The last n published trading days, newest first: [{date, oi, vol}]."""
-    if _mem["days"] and time.time() - _mem["days"][0] < 900:
-        return _mem["days"][1]
+def _load_days(n: int = 22, end: datetime.date | None = None) -> list[dict]:
+    """The n published trading days up to `end` (default today), newest first:
+    [{date, oi, vol}]. Past days never change, so they are kept on disk."""
+    key_mem = (end or "latest", n)
+    hit = _mem.get(key_mem)
+    if hit and (end or time.time() - hit[0] < 900):
+        return hit[1]
     disk = _read(_DISK, {})
     today = mh.now_ist().date()
     changed = False
     days = []
-    for d in _trading_days(n + 8):          # extra room for holidays
+    for d in _trading_days(n + 8, end):     # extra room for holidays
         key = d.isoformat()
         rec = disk.get(key)
         if rec is None:
@@ -126,7 +130,9 @@ def _load_days(n: int = 22) -> list[dict]:
         keep = sorted(disk)[-_KEEP_DAYS:]
         _write(_DISK, {k: disk[k] for k in keep})
     if days:
-        _mem["days"] = (time.time(), days)
+        if len(_mem) > 40:                   # keep the memory small
+            _mem.clear()
+        _mem[key_mem] = (time.time(), days)
     return days
 
 
@@ -264,13 +270,48 @@ def _cash_today() -> dict | None:
 
 
 # ---------- public ----------
-def overview() -> dict:
-    cash = _cash_today()
-    days = _load_days(20)
+def _cash_on(iso: str) -> dict | None:
+    """A past day's cash figure from Garuda's own record (NSE keeps only today's)."""
+    row = _read(_CASH_HIST, {}).get(iso)
+    if not row:
+        return None
+    try:
+        label = datetime.date.fromisoformat(iso).strftime("%d-%b-%Y")
+    except ValueError:
+        label = iso
+    return {"date": label, "iso": iso, "fii": row.get("fii"), "dii": row.get("dii")}
+
+
+def overview(date: str = "") -> dict:
+    """Everything for the page. `date` (YYYY-MM-DD) = show that day; empty = latest.
+    A weekend / holiday shows the trading day before it (and says so)."""
+    today = mh.now_ist().date()
+    end = None
+    if date:
+        try:
+            end = datetime.date.fromisoformat(date)
+        except ValueError:
+            return {"error": "That date is not valid."}
+        if end > today:
+            return {"error": "That date is in the future."}
+        if end < EARLIEST:
+            return {"error": f"Dates before {EARLIEST.strftime('%d %b %Y')} are not offered."}
+        if end == today:
+            end = None
+    cash_live = _cash_today()          # also keeps the daily record going
+    days = _load_days(20, end)
+    if end and not days:
+        return {"error": "NSE has no F&O files for that date or the days before it."}
+    if end:
+        cash = _cash_on(days[0]["date"]) if days else None
+    else:
+        cash = cash_live
     if not days and not cash:
         return {"error": "Could not reach NSE right now. Please try again in a few minutes."}
     res = {"cash": cash, "parties": [], "headline": "", "as_of": "", "trend": [], "cash_trend": [],
-           "notes": ["NSE does not publish HNI separately — 'Retail & HNI' is NSE's 'Client' group."]}
+           "notes": ["NSE does not publish HNI separately — 'Retail & HNI' is NSE's 'Client' group."],
+           "requested": date or "", "latest": end is None, "earliest": EARLIEST.isoformat(),
+           "today": today.isoformat()}
     if days:
         cur, prev = days[0], (days[1] if len(days) > 1 else None)
         res["as_of"] = cur["date"]
@@ -294,6 +335,7 @@ def overview() -> dict:
                             "fut_net": oi["fut_idx_long"] - oi["fut_idx_short"]}
             res["trend"].append(row)
     hist = _read(_CASH_HIST, {})
-    res["cash_trend"] = [{"date": k, **hist[k]} for k in sorted(hist)[-30:]]
+    upto = res["as_of"] or today.isoformat()
+    res["cash_trend"] = [{"date": k, **hist[k]} for k in sorted(hist) if k <= upto][-30:]
     res["cash_since"] = min(hist) if hist else ""
     return res

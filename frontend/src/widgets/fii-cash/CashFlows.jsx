@@ -48,9 +48,20 @@ function CashBars({ rows }) {
 
 /* Today's cash market: what FII and DII bought and sold (₹ crore), and the
    daily record the server has kept so far. */
-export function CashFlows({ className }) {
-  const { cash, cashTrend, cashSince, state } = useFiiDii()
-  if (!cash) return state === 'loading' ? <Skeleton className={cn('h-64 w-full rounded-3xl', className)} /> : null
+export function CashFlows({ date = '', className }) {
+  const { cash, cashTrend, cashSince, state, asOf } = useFiiDii(date)
+  if (!cash) {
+    if (state === 'loading') return <Skeleton className={cn('h-64 w-full rounded-3xl', className)} />
+    if (!asOf) return null
+    return (
+      <Card className={cn('p-4 sm:p-6', className)}>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Landmark className="size-5" />Cash market</h3>
+        <p className="mt-3 rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
+          No cash figure for {niceDate(asOf, { day: '2-digit', month: 'short', year: 'numeric' })}. NSE shows only today’s cash buying and selling, so Garuda keeps its own daily record{cashSince ? ` — it starts on ${niceDate(cashSince, { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}. The F&amp;O figures on this page are available for every date.
+        </p>
+      </Card>
+    )
+  }
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
