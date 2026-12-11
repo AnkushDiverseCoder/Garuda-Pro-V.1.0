@@ -54,6 +54,7 @@ import base64
 import hmac
 import json
 import mimetypes
+import re
 import os
 import time
 import urllib.parse
@@ -719,6 +720,40 @@ except Exception:
     pass
 
 
+def _data_mount() -> dict:
+    """How /data is attached to this container (Linux/Docker only).
+      named     — a Dokploy/Docker named volume: KEPT across redeploys ✔
+      bind      — a folder on the server: KEPT ✔
+      anonymous — Docker made a throw-away volume from the Dockerfile's VOLUME
+                  line: a NEW EMPTY one on every redeploy ✘ (passwords go back
+                  to GARUDA_ADMIN_PW, saved keys vanish)
+      none      — not a separate mount at all: lost with the container ✘
+      unknown   — not Linux / can't tell"""
+    target = str(config.DATA_DIR)
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as f:
+            rows = [ln.split() for ln in f]
+    except OSError:
+        return {"kind": "unknown", "detail": ""}
+    hit = next((r for r in rows if len(r) > 4 and r[4] == target), None)
+    if not hit:
+        return {"kind": "none", "detail": ""}
+    root = hit[3]
+    m = re.search(r"/volumes/([^/]+)/_data", root)
+    if m:
+        name = m.group(1)
+        kind = "anonymous" if re.fullmatch(r"[0-9a-f]{64}", name) else "named"
+        return {"kind": kind, "detail": name if kind == "named" else name[:12]}
+    return {"kind": "bind", "detail": root}
+
+
+_MOUNT = _data_mount()
+if _MOUNT["kind"] in ("anonymous", "none"):
+    print(f"[garuda] WARNING: {config.DATA_DIR} is a {_MOUNT['kind']} mount — saved data "
+          "(passwords, keys) will be LOST on the next redeploy. Add a named volume "
+          "for /data in Dokploy (Advanced → Volumes).", flush=True)
+
+
 @app.get("/api/admin/storage")
 def admin_storage():
     """Where saved data lives and since when. If 'since' resets after every
@@ -731,7 +766,9 @@ def admin_storage():
             "volume": bool(os.getenv("GARUDA_DATA_DIR")),
             "encrypted": True,
             "strong_secret": config.AUTH_SECRET != "garuda-dev-secret-change-in-production" and len(config.AUTH_SECRET) >= 24,
-            "secret_from_env": config.AUTH_SECRET_FROM_ENV}
+            "secret_from_env": config.AUTH_SECRET_FROM_ENV,
+            "mount": _MOUNT["kind"], "mount_detail": _MOUNT["detail"],
+            "kept": _MOUNT["kind"] in ("named", "bind", "unknown")}
 
 
 # ---------------- symbols + today's last scan ----------------

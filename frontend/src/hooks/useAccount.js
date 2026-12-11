@@ -11,6 +11,7 @@ export function useChangePassword() {
 }
 
 /* Admin: are saved keys encrypted, and is the data folder kept between deploys? */
-export function useStorageCheck() {
-  return useRequest(() => api.adminStorage(), [])
+/* Admin only: is /data kept between redeploys? (`enabled` false for others) */
+export function useStorageCheck(enabled = true) {
+  return useRequest(() => api.adminStorage(), [], { enabled })
 }
