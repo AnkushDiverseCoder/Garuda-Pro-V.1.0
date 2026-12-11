@@ -12,6 +12,15 @@ Ported from Garuda Investment's option_chain.py (same maths), plus Sensex:
                       readouts (today's flow, where positions were built)
   D  support / resistance from options: the 3 biggest call walls and put walls,
                       distance from spot and whether each grew or shrank today
+Added 11 Dec 2026 (owner: "add all six"):
+  futures     near-month price, premium/discount to spot, OI change, build-up
+  trail       total call/put OI + PCR through the day (oi_trail.py)
+  wall shift  today's biggest call/put wall vs yesterday's
+  premium     ATM IV vs the underlying's real 20-day movement (+ VIX's place
+              in its 1-year range for indices): cheap / fair / costly
+  volume      the most-traded strikes today
+  scorecard   six direction checks, each bullish / bearish / neutral, and the
+              verdict from their count
 Yesterday's OI per contract comes from Kite's daily candles, fetched once a
 day and kept on disk (oi_baseline.json). No AI cost.
 """
@@ -26,6 +35,7 @@ from pathlib import Path
 import config
 import kite_client as kc
 import market_hours as mh
+import oi_trail
 import option_data
 
 _BASELINE = Path(config.data_path("oi_baseline.json"))
@@ -144,7 +154,143 @@ def _fmt_oi(n):
     return f"{n / 1e7:.2f} Cr" if a >= 1e7 else f"{n / 1e5:.1f} L" if a >= 1e5 else f"{n:,}"
 
 
+# ---------------------------------------------------------------- futures
+def _future(t):
+    """Nearest live futures contract of the underlying (or None)."""
+    today = datetime.date.today()
+    futs = [r for r in option_data._rows(t["seg"]) if r.get("name") == t["name"]
+            and r.get("instrument_type") == "FUT" and r["expiry"] >= today]
+    return min(futs, key=lambda r: r["expiry"]) if futs else None
+
+
+def _future_view(t, spot, base):
+    f = _future(t)
+    if not f:
+        return None
+    key = f"{t['seg']}:{f['tradingsymbol']}"
+    try:
+        d = (kc.get_kite().quote([key]) or {}).get(key) or {}
+    except Exception:
+        return None
+    ltp, prev = d.get("last_price"), (d.get("ohlc") or {}).get("close")
+    if not ltp:
+        return None
+    oi = d.get("oi") or 0
+    prev_oi = base.get(f["tradingsymbol"])
+    chg_pct = round((ltp - prev) / prev * 100, 2) if prev else None
+    oi_chg = oi - prev_oi if prev_oi is not None else None
+    oi_chg_pct = round(oi_chg / prev_oi * 100, 2) if oi_chg is not None and prev_oi else None
+    prem = round(ltp - spot, 2)
+    return {"symbol": f["tradingsymbol"], "expiry": str(f["expiry"]), "ltp": ltp, "chg": round(ltp - prev, 2) if prev else None,
+            "chg_pct": chg_pct, "oi": oi, "oi_chg": oi_chg, "oi_chg_pct": oi_chg_pct,
+            "premium": prem, "premium_pct": round(prem / spot * 100, 3) if spot else None,
+            "buildup": _buildup(chg_pct, oi_chg_pct), "_row": f}
+
+
+# ---------------------------------------------------------------- premium: cheap or costly?
+_vol_cache: dict = {}
+
+
+def _hv20(t) -> dict:
+    """The underlying's real 20-day movement (annualised %), now and its
+    1-year range; plus India VIX's 1-year range. Cached for the day."""
+    key = (t["name"], mh.today_ist().isoformat())
+    if key in _vol_cache:
+        return _vol_cache[key]
+    out = {}
+    try:
+        tok = kc.get_token(t["spot"].split(":", 1)[1])
+        to = datetime.date.today()
+        c = kc.get_kite().historical_data(tok, to - datetime.timedelta(days=400), to, "day") if tok else []
+        closes = [x["close"] for x in c if x.get("close")]
+        rets = [math.log(b / a) for a, b in zip(closes, closes[1:]) if a and b]
+        hv = []
+        for i in range(20, len(rets) + 1):
+            w = rets[i - 20:i]
+            m = sum(w) / 20
+            hv.append(math.sqrt(sum((x - m) ** 2 for x in w) / 19) * math.sqrt(252) * 100)
+        if hv:
+            yr = hv[-252:]
+            out.update(hv=round(hv[-1], 1), hv_low=round(min(yr), 1), hv_high=round(max(yr), 1))
+    except Exception:
+        pass
+    try:
+        out["vix_high"], out["vix_low"] = option_data._vix_range()
+    except Exception:
+        pass
+    _vol_cache.clear()
+    _vol_cache[key] = out
+    return out
+
+
+def _premium_view(t, atm_iv, vix):
+    v = _hv20(t)
+    hv = v.get("hv")
+    ratio = round(atm_iv / hv, 2) if atm_iv and hv else None
+    vix_rank = None
+    if t["kind"] == "index" and vix and v.get("vix_high") and v.get("vix_low") and v["vix_high"] > v["vix_low"]:
+        vix_rank = round((vix - v["vix_low"]) / (v["vix_high"] - v["vix_low"]) * 100)
+    if ratio is None:
+        level, text = None, "Not enough price history to judge the option premium."
+    elif ratio >= 1.25:
+        level, text = "costly", f"Options price a move {ratio}x bigger than the real recent movement — premium is COSTLY: better for sellers, hard for buyers."
+    elif ratio <= 0.9:
+        level, text = "cheap", f"Options price a smaller move ({ratio}x) than the real recent movement — premium is CHEAP: better for buyers, thin for sellers."
+    else:
+        level, text = "fair", f"Options price about the real recent movement ({ratio}x) — premium is FAIR."
+    if vix_rank is not None:
+        text += f" India VIX is at {vix_rank}% of its 1-year range ({v['vix_low']}–{v['vix_high']})."
+    return {"atm_iv": atm_iv, "hv20": hv, "hv_low": v.get("hv_low"), "hv_high": v.get("hv_high"),
+            "ratio": ratio, "vix_rank": vix_rank, "vix_low": v.get("vix_low"), "vix_high": v.get("vix_high"),
+            "level": level, "text": text}
+
+
+# ---------------------------------------------------------------- trail point (poller)
+def trail_point(u: str, expiry: str = ""):
+    """Cheap snapshot for the intraday trail: totals only, no history calls."""
+    t = _resolve(u)
+    opts = _opts(t)
+    today = datetime.date.today()
+    exps = sorted({r["expiry"] for r in opts if r["expiry"] >= today})
+    if not exps:
+        return None
+    exp = exps[0]
+    if expiry:
+        try:
+            e = datetime.date.fromisoformat(expiry)
+            exp = e if e in exps else exp
+        except ValueError:
+            pass
+    k = kc.get_kite()
+    f = _future(t)
+    fkey = f"{t['seg']}:{f['tradingsymbol']}" if f else None
+    q0 = k.quote([t["spot"]] + ([fkey] if fkey else []))
+    spot = (q0.get(t["spot"]) or {}).get("last_price")
+    if not spot:
+        return None
+    rows = [r for r in opts if r["expiry"] == exp]
+    strikes = sorted({r["strike"] for r in rows})
+    i = strikes.index(min(strikes, key=lambda s: abs(s - spot)))
+    keep = set(strikes[max(0, i - BAND[t["kind"]]): i + BAND[t["kind"]] + 1])
+    syms = [f"{t['seg']}:{r['tradingsymbol']}" for r in rows if r["strike"] in keep]
+    q = {}
+    for j in range(0, len(syms), 200):
+        q.update(k.quote(syms[j:j + 200]))
+    ce = sum((q.get(s) or {}).get("oi") or 0 for s in syms if s.endswith("CE"))
+    pe = sum((q.get(s) or {}).get("oi") or 0 for s in syms if s.endswith("PE"))
+    oi_trail.record(t["name"], str(exp), {"spot": round(spot, 2), "ce": ce, "pe": pe,
+                                          "pcr": round(pe / ce, 2) if ce else None,
+                                          "fut": (q0.get(fkey) or {}).get("last_price") if fkey else None})
+    return (t["name"], str(exp))
+
+
+def start_trail():
+    oi_trail.start(trail_point)
+
+
 # ---------------------------------------------------------------- the page
+MEAN_FULL = {"LB": "Long build-up", "SB": "Short build-up", "SC": "Short covering", "LU": "Long unwinding"}
+
 def chain(u: str, expiry: str = "") -> dict:
     t = _resolve(u)
     opts = _opts(t)
@@ -184,7 +330,8 @@ def chain(u: str, expiry: str = "") -> dict:
             q.update(k.quote(syms[j:j + 200]))
         except Exception:
             pass
-    fetched = _fill_baseline(sel)
+    fut_row = _future(t)
+    fetched = _fill_baseline(sel + ([fut_row] if fut_row else []))
     base = _load_baseline()["oi"]
 
     dte = (exp - today).days
@@ -300,15 +447,87 @@ def chain(u: str, expiry: str = "") -> dict:
             tone, w = "neutral", "Fresh positions were spread on both sides of the price."
         read.append({"tone": tone, "title": "Where today's positions were built",
                      "text": f"Above {spot:g}: {'+' if above >= 0 else '−'}{_fmt_oi(abs(above))} OI. Below {spot:g}: {'+' if below >= 0 else '−'}{_fmt_oi(abs(below))} OI. {w}"})
-    score = 0.0
-    if pcr is not None:
-        score += 1 if pcr > 1.1 else -1 if pcr < 0.9 else 0
-    if max_pain:
-        score += 0.5 if spot < max_pain else -0.5 if spot > max_pain else 0
-    score += 0.5 if pe_net > ce_net else -0.5 if ce_net > pe_net else 0
-    verdict = "Bullish lean" if score >= 1 else "Bearish lean" if score <= -1 else "Neutral / range"
+    # ---- wall shift: today's biggest walls vs yesterday's (from yesterday's OI)
+    def prev_oi(s_, side):
+        l = s_.get(side) or {}
+        return (l.get("oi") - l["oi_chg"]) if l.get("oi_chg") is not None and l.get("oi") is not None else None
+    prev_atm = min((s_["strike"] for s_ in out), key=lambda k: abs(k - prev_spot), default=atm)
 
-    MEAN = {"LB": "Long build-up", "SB": "Short build-up", "SC": "Short covering", "LU": "Long unwinding"}
+    def prev_wall(side):
+        c = [(prev_oi(s_, side), s_["strike"]) for s_ in out
+             if prev_oi(s_, side) and (s_["strike"] >= prev_atm if side == "CE" else s_["strike"] <= prev_atm)]
+        return max(c)[1] if c else None
+    shift = {"resistance_now": resistance[0]["strike"] if resistance else None, "resistance_prev": prev_wall("CE"),
+             "support_now": support[0]["strike"] if support else None, "support_prev": prev_wall("PE")}
+    moves = []
+    for side, word in (("resistance", "Resistance"), ("support", "Support")):
+        n, p_ = shift[f"{side}_now"], shift[f"{side}_prev"]
+        shift[f"{side}_move"] = None if n is None or p_ is None else "up" if n > p_ else "down" if n < p_ else "same"
+        if shift[f"{side}_move"] in ("up", "down"):
+            moves.append(f"{word} moved {shift[side + '_move']} from {p_:g} to {n:g}")
+        elif shift[f"{side}_move"] == "same":
+            moves.append(f"{word} unchanged at {n:g}")
+    shift["text"] = "; ".join(moves) + "." if moves else "Yesterday's walls are not known yet."
+
+    # ---- most-traded strikes today
+    def top_vol(side):
+        return [{"strike": s_["strike"], "vol": leg(s_, side, "vol"), "oi_chg": leg(s_, side, "oi_chg"), "buildup": leg(s_, side, "buildup")}
+                for s_ in sorted(out, key=lambda s_: -(leg(s_, side, "vol") or 0))[:3] if leg(s_, side, "vol")]
+    volume = {"CE": top_vol("CE"), "PE": top_vol("PE")}
+
+    # ---- futures, premium, intraday trail
+    fut = _future_view(t, spot, base)
+    if fut:
+        fut.pop("_row", None)
+    premium = _premium_view(t, picture["atm_iv"], vq.get("last_price"))
+    trail_pt = {"spot": round(spot, 2), "ce": ce_oi, "pe": pe_oi, "pcr": pcr, "fut": fut and fut["ltp"]}
+    oi_trail.record(t["name"], str(exp), trail_pt)
+    oi_trail.follow(t["name"], str(exp))
+    trail = oi_trail.series(t["name"], str(exp))
+
+    # ---- scorecard: six direction checks
+    def row(name, lean, why):
+        return {"name": name, "lean": lean, "why": why}
+    card = []
+    card.append(row("PCR level", None if pcr is None else "bull" if pcr > 1.1 else "bear" if pcr < 0.9 else "neutral",
+                    "—" if pcr is None else f"PCR {pcr}: " + ("more puts written (support trusted)" if pcr > 1.1 else "more calls written (resistance trusted)" if pcr < 0.9 else "balanced")))
+    if len(trail) >= 2 and trail[0].get("pcr") is not None and trail[-1].get("pcr") is not None:
+        d0, d1 = trail[0]["pcr"], trail[-1]["pcr"]
+        card.append(row("PCR since morning", "bull" if d1 - d0 >= 0.1 else "bear" if d1 - d0 <= -0.1 else "neutral",
+                        f"PCR {d0} at {trail[0]['t']} → {d1} now"))
+    else:
+        card.append(row("PCR since morning", None, "The day's trail builds from 9:15 — not enough points yet."))
+    if ce_add or pe_add or ce_shed or pe_shed:
+        clear = abs(pe_net - ce_net) > 0.1 * max(abs(pe_net), abs(ce_net), 1)   # need a clear 10% gap
+        card.append(row("Today's OI flow", "neutral" if not clear else "bull" if pe_net > ce_net else "bear",
+                        f"Puts net {'+' if pe_net >= 0 else '−'}{_fmt_oi(abs(pe_net))}, calls net {'+' if ce_net >= 0 else '−'}{_fmt_oi(abs(ce_net))}"))
+    else:
+        card.append(row("Today's OI flow", None, "Yesterday's OI not known yet."))
+    if fut and fut.get("buildup"):
+        b = fut["buildup"]
+        card.append(row("Futures", "bull" if b in ("LB", "SC") else "bear",
+                        f"{MEAN_FULL[b]} in futures (price {fut['chg_pct']:+}%, OI {fut['oi_chg_pct']:+}%)"))
+    else:
+        card.append(row("Futures", "neutral" if fut else None, "No clear futures build-up today." if fut else "Futures not available."))
+    sm, rm = shift.get("support_move"), shift.get("resistance_move")
+    if sm is None and rm is None:
+        card.append(row("Wall shift", None, shift["text"]))
+    else:
+        ups = (sm == "up") + (rm == "up")
+        downs = (sm == "down") + (rm == "down")
+        card.append(row("Wall shift", "bull" if ups > downs else "bear" if downs > ups else "neutral", shift["text"]))
+    if max_pain:
+        gap = (max_pain - spot) / spot * 100
+        card.append(row("Price vs max pain", "bull" if gap > 0.3 else "bear" if gap < -0.3 else "neutral",
+                        f"Max pain {max_pain:g} is {abs(max_pain - spot):g} pts {'above' if max_pain > spot else 'below'} spot — expiry tends to drift toward it"))
+    bulls = sum(r_["lean"] == "bull" for r_ in card)
+    bears = sum(r_["lean"] == "bear" for r_ in card)
+    counted = sum(r_["lean"] is not None for r_ in card)
+    verdict = "Bullish lean" if bulls - bears >= 2 else "Bearish lean" if bears - bulls >= 2 else "Neutral / range"
+    scorecard = {"rows": card, "bull": bulls, "bear": bears, "counted": counted,
+                 "summary": f"{bulls} bullish · {bears} bearish of {counted} checks"}
+
+    MEAN = MEAN_FULL
     movers = []
     for side in ("CE", "PE"):
         legs = sorted(((abs(leg(s, side, "oi_chg")), s["strike"], s[side]) for s in out
@@ -322,6 +541,8 @@ def chain(u: str, expiry: str = "") -> dict:
         "expiry": str(exp), "dte": dte, "expiries": [str(e) for e in exps], "atm": atm, "lot_size": lot,
         "picture": picture, "rows": out, "resistance": resistance, "support": support,
         "buildup_count": count, "readouts": read, "verdict": verdict, "movers": movers,
+        "scorecard": scorecard, "futures": fut, "wall_shift": shift, "volume": volume,
+        "premium": premium, "trail": trail,
         "oi_change_ready": any(leg(s, side, "oi_chg") is not None for s in out for side in ("CE", "PE")),
         "baseline_fetched_now": fetched,
     }

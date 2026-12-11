@@ -985,6 +985,7 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
 def _start_result_checker():
     """The evening result checker runs by itself (15:45 IST, weekdays)."""
     scan_results.start_auto()
+    option_chain.start_trail()      # Option Chain intraday OI trail (market hours only)
 
 
 @app.post("/api/admin/history/check")
