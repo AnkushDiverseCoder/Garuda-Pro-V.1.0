@@ -47,6 +47,8 @@ Endpoints:
     GET  /api/history/list?month=       -> every team member's saved scans
     GET  /api/history/item?id=          -> one saved report
     POST /api/admin/history/delete      -> Admin removes saved scans
+    GET  /api/admin/history/range       -> Admin Scan Analysis: scans in a date range (full)
+    GET  /api/admin/history/ledger.xlsx -> the same as an Excel ledger
 
   Settings (Garuda Pro):
     GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
@@ -90,6 +92,7 @@ import scan_cache
 import history
 import option_scan
 import option_data
+import scan_ledger
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -869,7 +872,8 @@ def history_list(month: str = ""):
         r["meta"]["headline"] = card.get("headline") or ""
         out.append(r)
     months = sorted({(r.get("created_at") or "")[:7] for r in history.list_items(None) if r.get("created_at")}, reverse=True)
-    return {"items": out, "months": months, "members": sorted(set(names.values()))}
+    return {"items": out, "months": months, "members": sorted(set(names.values())),
+            "people": sorted(({"id": k, "name": v} for k, v in names.items()), key=lambda x: x["name"])}
 
 
 @app.get("/api/history/item")
@@ -882,6 +886,43 @@ def history_item(id: str):
 
 class IdsBody(BaseModel):
     ids: list[str]
+
+
+def _range_args(start: str, end: str):
+    import datetime as _dt
+    try:
+        a, b = _dt.date.fromisoformat(start), _dt.date.fromisoformat(end)
+    except ValueError:
+        return None
+    return (a.isoformat(), b.isoformat()) if a <= b else (b.isoformat(), a.isoformat())
+
+
+@app.get("/api/admin/history/range")
+def admin_history_range(start: str, end: str, side: str = "", target: str = "", member: str = ""):
+    """Admin Scan Analysis: every saved option scan in a date range (full reports)."""
+    rng = _range_args(start, end)
+    if not rng:
+        return JSONResponse({"error": "Please pick a valid From and To date."}, status_code=400)
+    names = _user_names()
+    items = [{**r, "user_name": names.get(r.get("user_id"), r.get("user_id") or "—")}
+             for r in scan_ledger.select(*rng, side, target, member)]
+    return {"items": items, "summary": scan_ledger.summary([scan_ledger.row(r, names) for r in items]),
+            "start": rng[0], "end": rng[1]}
+
+
+@app.get("/api/admin/history/ledger.xlsx")
+def admin_history_ledger(start: str, end: str, side: str = "", target: str = "", member: str = ""):
+    """The same selection as an Excel ledger (one row per scan + a summary sheet)."""
+    rng = _range_args(start, end)
+    if not rng:
+        return JSONResponse({"error": "Please pick a valid From and To date."}, status_code=400)
+    names = _user_names()
+    rows = [scan_ledger.row(r, names) for r in scan_ledger.select(*rng, side, target, member)]
+    title = f"Garuda Pro — Option scans {rng[0]} to {rng[1]}"
+    data = scan_ledger.workbook(rows, title)
+    from fastapi.responses import Response
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="Garuda_Scan_Ledger_{rng[0]}_to_{rng[1]}.xlsx"'})
 
 
 @app.post("/api/admin/history/delete")

@@ -24,8 +24,9 @@ const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString
    (header, decision, trade ticket, filters, market picture, gap, risk, the
    full analysis). `result` = a scan payload or a saved Scan History item.
    Shows a PDF button that prints exactly this layout on A4; `autoPrint`
-   opens the PDF once as soon as the report is on screen. */
-export function OptionReport({ result, className, actions, autoPrint = false }) {
+   opens the PDF once as soon as the report is on screen; `showAnalysis`
+   false leaves out Claude's full written text. */
+export function OptionReport({ result, className, actions, autoPrint = false, showAnalysis = true }) {
   const ref = useRef(null)
   const printed = useRef(false)
   const side = result?.side || result?.meta?.side || 'buying'
@@ -176,7 +177,7 @@ export function OptionReport({ result, className, actions, autoPrint = false }) 
       </div>
 
       {/* ---- full analysis ---- */}
-      {report && (
+      {report && showAnalysis && (
         <section className="rounded-2xl border border-border/60 bg-card p-4 shadow-soft sm:p-5">
           <details open={!card}>
             <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground [&_svg]:size-4">

@@ -173,6 +173,8 @@ export const api = {
   historyList: (month = '') => req(`/api/history/list${month ? `?month=${month}` : ''}`),
   historyItem: (id) => req(`/api/history/item?id=${encodeURIComponent(id)}`),
   historyDelete: (ids) => post('/api/admin/history/delete', { ids }),
+  historyRange: (q) => req(`/api/admin/history/range?${new URLSearchParams(q)}`),
+  historyLedgerPath: (q) => `/api/admin/history/ledger.xlsx?${new URLSearchParams(q)}`,
   lastScan: (key) => req('/api/scanner/last?key=' + encodeURIComponent(key)),
   clearLastScan: (key) => req('/api/scanner/last/clear?key=' + encodeURIComponent(key), { method: 'POST' }),
 }

@@ -1,5 +1,5 @@
-import { useCallback } from 'react'
-import { api } from '@/lib/api'
+import { useCallback, useState } from 'react'
+import { api, downloadFile } from '@/lib/api'
 import { useRequest } from './useRequest'
 
 /* Scan History for the whole team. `month` = 'YYYY-MM' ('' = every month). */
@@ -14,7 +14,7 @@ export function useHistoryList(month) {
   const fetchItem = useCallback((id) => api.historyItem(id), [])
   return {
     fetchItem,
-    items: r.data?.items || [], months: r.data?.months || [], members: r.data?.members || [],
+    items: r.data?.items || [], months: r.data?.months || [], members: r.data?.members || [], people: r.data?.people || [],
     state: r.state, error: r.error, reload: r.reload, remove,
   }
 }
@@ -22,4 +22,25 @@ export function useHistoryList(month) {
 /* One saved report (full text + layout data). */
 export function useHistoryItem(id) {
   return useRequest(() => api.historyItem(id), [id], { enabled: !!id })
+}
+
+/* Admin Scan Analysis: every saved option scan in a date range, the Excel
+   ledger of the same selection. q = { start, end, side, target, member }. */
+export function useScanAnalysis() {
+  const [q, setQ] = useState(null)
+  const [data, setData] = useState(null)
+  const [state, setState] = useState('idle')
+  const [error, setError] = useState('')
+  const search = useCallback(async (query) => {
+    setQ(query); setState('loading'); setError('')
+    const r = await api.historyRange(query)
+    if (!r || r._offline) { setState('error'); setError('The Garuda server is not reachable.'); return }
+    if (r._error || r.error) { setState('error'); setError(r._error || r.error); return }
+    setData(r); setState('ok')
+  }, [])
+  const excel = useCallback(async () => {
+    if (!q) return false
+    return downloadFile(api.historyLedgerPath(q), `Garuda_Scan_Ledger_${data?.start || q.start}_to_${data?.end || q.end}.xlsx`)
+  }, [q, data])
+  return { query: q, data, items: data?.items || [], summary: data?.summary || null, state, error, search, excel }
 }
