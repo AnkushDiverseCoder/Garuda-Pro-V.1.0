@@ -33,7 +33,7 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | Cycle | Area | Pages | Status |
 |---|---|---|---|
 | 0 | Foundation | Shared backend core + shared frontend helpers (no new page) | ✅ done 11 Dec 2026 |
-| 1 | Connection & accounts | Settings: 4 tabs (Zerodha · AI · My account · Team) | ✅ done 11 Dec 2026 (real Zerodha login checked on the live site) |
+| 1 | Connection & accounts | Settings: 4 tabs (Zerodha · AI · My account · Team) | ✅ done 11 Dec 2026 (real Zerodha login still to be checked on the live site) |
 | 2 | Live dashboard | Dashboard (dummy hooks → live), index ticker | ⬜ |
 | 3 | Scanner template | **ScannerPage template + useScan hook** + Breakout Scan | ⬜ |
 | 4 | Standard scans | Pullback, Golden Crossover, 5 EMA | ⬜ |
