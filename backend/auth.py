@@ -266,6 +266,30 @@ def admin_set_password(uid: str, new: str):
 
 
 @_locked
+def recover_admin(new: str):
+    """'Forgot admin password' (the GARUDA_ADMIN_PW value is the key).
+    Finds the Admin by ROLE, not by the name "admin" — the old Garuda
+    Investment app let the Admin rename their login, and a users.json brought
+    over from it may have no "admin" row. If there is no Admin at all, one is
+    created as "admin". Returns (ok, message, login_id)."""
+    if not new or len(new) < MIN_PW_LEN:
+        return False, f"Password must be at least {MIN_PW_LEN} characters.", ""
+    rows = _read()
+    u = _find(rows, "admin")
+    if not u or u.get("role") != "admin":
+        u = next((r for r in rows if r.get("role") == "admin"), None)
+    if not u:
+        u = {"id": "admin", "role": "admin", "name": "Administrator",
+             "created_at": mh.now_ist().isoformat(timespec="seconds")}
+        rows.append(u)
+    u.update(_make_secret(new), active=True, must_change=False, sv=int(u.get("sv", 0)) + 1,
+             changed_at=mh.now_ist().isoformat(timespec="seconds"))
+    _write(rows)
+    end_all_sessions(u["id"])
+    return True, f"Admin password reset. Your Admin login ID is '{u['id']}'.", u["id"]
+
+
+@_locked
 def set_active(uid: str, active: bool):
     rows = _read()
     u = _find(rows, uid)

@@ -288,11 +288,12 @@ def admin_recover(request: Request, body: RecoverBody):
     _recover_tries.setdefault(ip, []).append(time.time())
     if not hmac.compare_digest((body.recovery_key or "").strip(), config.ADMIN_PW):
         return JSONResponse({"error": "Recovery key is incorrect."}, status_code=401)
-    ok, msg = auth.admin_set_password("admin", body.new_password)
+    ok, msg, login_id = auth.recover_admin(body.new_password)
     if not ok:
         return JSONResponse({"error": msg}, status_code=400)
     _recover_tries.pop(ip, None)
-    return {"ok": True, "message": "Admin password reset. Please sign in with the new password."}
+    return {"ok": True, "login_id": login_id,
+            "message": f"{msg} Please sign in with it and the new password."}
 
 
 class PwBody(BaseModel):
