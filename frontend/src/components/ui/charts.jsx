@@ -83,15 +83,20 @@ function monotonePath(pts) {
 }
 
 /* Multi-line growth chart. data = [{label, ...keys}],
-   series = [{ name, key, tone, area? }]. Hover / touch shows any year. */
-export function GrowthChart({ data, series, height = 250, fmtY = (v) => Math.round(v), className }) {
+   series = [{ name, key, tone, area? }]. Hover / touch shows any point.
+   `zero={false}` fits the y-axis to the data (for lines that never go near 0,
+   like an index starting at 100); `hint` replaces the small help text. */
+export function GrowthChart({ data, series, height = 250, fmtY = (v) => Math.round(v), zero = true, hint = '· touch or hover for any year', className }) {
   const [hover, setHover] = useState(null)
   const wrapRef = useRef(null)
   if (!data || data.length < 2) return null
   const W = 660, H = height, padL = 62, padR = 18, padT = 18, padB = 30
-  const maxV = Math.max(1, ...data.flatMap((d) => series.map((s) => d[s.key] || 0))) * 1.08
+  const vals = data.flatMap((d) => series.map((s) => d[s.key])).filter((v) => v != null)
+  const top = Math.max(1, ...vals), low = Math.min(...vals)
+  const minV = zero ? 0 : low - (top - low) * 0.08
+  const maxV = zero ? top * 1.08 : top + (top - low) * 0.08 + (top === low ? 1 : 0)
   const x = (i) => padL + (i / (data.length - 1)) * (W - padL - padR)
-  const y = (v) => padT + (1 - v / maxV) * (H - padT - padB)
+  const y = (v) => padT + (1 - (v - minV) / (maxV - minV)) * (H - padT - padB)
   const uid = series.map((s) => s.key).join('-') + data.length
   const pick = (clientX) => {
     const el = wrapRef.current
@@ -119,7 +124,7 @@ export function GrowthChart({ data, series, height = 250, fmtY = (v) => Math.rou
           ))}
         </defs>
         {Array.from({ length: 5 }).map((_, i) => {
-          const v = (maxV * i) / 4, yy = y(v)
+          const v = minV + ((maxV - minV) * i) / 4, yy = y(v)
           return (
             <g key={i}>
               <line x1={padL} x2={W - padR} y1={yy} y2={yy} className="stroke-border" strokeWidth="0.8" strokeDasharray="3 5" />
@@ -133,7 +138,7 @@ export function GrowthChart({ data, series, height = 250, fmtY = (v) => Math.rou
         {series.map((s, si) => {
           if (!s.area) return null
           const line = monotonePath(data.map((d, i) => ({ x: x(i), y: y(d[s.key] || 0) })))
-          return <path key={'a' + si} d={`${line} L${x(data.length - 1).toFixed(1)} ${y(0).toFixed(1)} L${x(0).toFixed(1)} ${y(0).toFixed(1)} Z`} fill={`url(#g-${uid}-${si})`} />
+          return <path key={'a' + si} d={`${line} L${x(data.length - 1).toFixed(1)} ${y(minV).toFixed(1)} L${x(0).toFixed(1)} ${y(minV).toFixed(1)} Z`} fill={`url(#g-${uid}-${si})`} />
         })}
         {series.map((s, si) => (
           <path key={'l' + si} d={monotonePath(data.map((d, i) => ({ x: x(i), y: y(d[s.key] || 0) })))} fill="none"
@@ -168,7 +173,7 @@ export function GrowthChart({ data, series, height = 250, fmtY = (v) => Math.rou
             <i className={cn('h-[3px] w-3.5 rounded', toneBg(s.tone))} />{s.name}
           </span>
         ))}
-        <span className="text-[11px] text-muted-foreground/80">· touch or hover for any year</span>
+        {hint && <span className="text-[11px] text-muted-foreground/80">{hint}</span>}
       </div>
     </div>
   )

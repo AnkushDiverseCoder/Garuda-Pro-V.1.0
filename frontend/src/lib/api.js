@@ -153,6 +153,9 @@ export const api = {
   kiteSettings: () => req('/api/kite/settings'),
   kiteSetSettings: (b) => post('/api/kite/settings', b),
   kiteConnect: (request_token) => post('/api/kite/connect', { request_token }),
+  // My Zerodha — the logged-in user's OWN account only
+  portfolioSummary: () => req('/api/portfolio/summary'),
+  portfolioTrend: () => req('/api/portfolio/trend'),
   setupStatus: () => req('/api/setup/status'),
   dashIndices: () => req('/api/dashboard/indices'),
   dashScans: () => req('/api/dashboard/scans'),

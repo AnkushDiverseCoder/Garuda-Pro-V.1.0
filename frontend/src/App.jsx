@@ -17,12 +17,13 @@ import TradeJournal from './pages/TradeJournal.jsx'
 import Panchang from './pages/Panchang.jsx'
 import Calculator from './pages/Calculator.jsx'
 import StockScreener from './pages/StockScreener.jsx'
+import MyZerodha from './pages/MyZerodha.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
 const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results',
-  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator', '/app/scanner/stock-screener']
+  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator', '/app/scanner/stock-screener', '/app/zerodha']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -49,6 +50,7 @@ export default function App() {
       <Route path="/app" element={<Protected><AppShell /></Protected>}>
         <Route index element={<Navigate to="/app/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="zerodha" element={<MyZerodha />} />
         <Route path="ui" element={<UiKit embedded />} />
         <Route path="settings" element={<Settings />} />
         <Route path="markets/sectors" element={<Sectors />} />

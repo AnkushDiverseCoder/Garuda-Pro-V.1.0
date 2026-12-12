@@ -1,6 +1,6 @@
 import {
   Building2, Calculator, History, LayoutDashboard,
-  LineChart, MoonStar, NotebookPen, Radar, Settings,
+  LineChart, MoonStar, NotebookPen, Radar, Settings, Wallet,
 } from 'lucide-react'
 
 /*
@@ -21,6 +21,8 @@ import {
 */
 export const NAV = [
   { label: 'Overview', icon: LayoutDashboard, to: '/app/dashboard' },
+  // owner, 12 Dec 2026 — each user sees only their OWN Zerodha account
+  { label: 'My Zerodha', icon: Wallet, to: '/app/zerodha', note: 'Your own Zerodha holdings, mutual funds, SIPs and cash — charts, future value and a health check. Only you can see it.' },
   { label: 'Markets', icon: Building2, children: [
     { label: 'Sectors', to: '/app/markets/sectors', note: 'Where is the money flowing? Sector ladder, heat map and the strongest stocks, with what to do.' },
     { label: 'FII / DII Activity', to: '/app/markets/fii-dii', note: 'What FII, DII, Pro and Retail are doing — and their view on the market.' },

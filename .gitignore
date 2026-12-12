@@ -15,6 +15,10 @@ backend/user_kite.json
 backend/etf_positions.json
 # saved Smart Invest plans - user data, never committed
 backend/calc_plans.json
+# My Zerodha daily history (encrypted, per user) + company-size cache - never committed
+backend/portfolio_history.json
+backend/portfolio_history.json.bak
+backend/portfolio_caps.json
 
 # env / secrets (Kite keys go here later — never commit)
 .env

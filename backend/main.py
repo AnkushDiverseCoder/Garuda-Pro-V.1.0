@@ -29,6 +29,7 @@ Endpoints:
     GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
     POST /api/kite/settings | /api/kite/connect
     GET  /kite/callback                 -> Kite redirect lands here (public page)
+    GET  /api/portfolio/summary|trend   -> My Zerodha: the user's OWN holdings, MF, SIPs (see portfolio.py)
     /api/journal…                       -> Trade Journal (see journal_api.py)
     /api/panchang/…                     -> Panchang (see panchang_api.py)
     /api/calc/…                         -> Calculator: saved plans, lot size, previous day, margin (see calc_api.py)
@@ -88,6 +89,7 @@ from pydantic import BaseModel
 import auth
 import config
 import kite_client as kite
+import portfolio
 import dashboard_data
 import sector_leaders
 import sector_rotation
@@ -402,6 +404,17 @@ def health():
 @app.get("/api/kite/status")
 def kite_status():
     return kite.is_connected()
+
+
+# ---- My Zerodha (owner, 12 Dec 2026): the logged-in user's OWN account only ----
+@app.get("/api/portfolio/summary")
+def portfolio_summary():
+    return portfolio.summary()
+
+
+@app.get("/api/portfolio/trend")
+def portfolio_trend():
+    return portfolio.trend()
 
 
 # ---- one-click Zerodha login (Garuda Pro) ----
