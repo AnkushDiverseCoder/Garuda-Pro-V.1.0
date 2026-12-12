@@ -107,6 +107,8 @@ import journal
 import journal_api
 import panchang_api
 import calc_api
+import screener_api
+import screener_data
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -994,6 +996,7 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
 app.include_router(journal_api.router)   # Trade Journal (journal_api.py)
 app.include_router(panchang_api.router)  # Panchang (panchang_api.py)
 app.include_router(calc_api.router)  # Calculator (calc_api.py)
+app.include_router(screener_api.router)  # Stock Screener (screener_api.py)
 
 
 @app.on_event("startup")
@@ -1002,6 +1005,7 @@ def _start_result_checker():
     scan_results.start_auto()
     journal.init()                  # Trade Journal tables (+ one-time copy of the old journal)
     option_chain.start_trail()      # Option Chain intraday OI trail (market hours only)
+    screener_data.start_auto()      # Stock Screener: nightly table of every NSE stock
 
 
 @app.post("/api/admin/history/check")

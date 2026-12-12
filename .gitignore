@@ -91,3 +91,7 @@ backend/users.json.bak
 backend/participant_oi.json
 backend/fii_dii_history.json
 backend/*.bak
+# Stock Screener data + saved screens - regenerated / user data, never committed
+backend/screener_snapshot.json
+backend/screener_indices.json
+backend/screener_screens.json

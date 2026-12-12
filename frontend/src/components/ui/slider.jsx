@@ -23,3 +23,18 @@ export const Slider = forwardRef(function Slider({ className, showValue = true, 
     </div>
   )
 })
+
+/* Two-knob range slider (min – max) in the same look. value = [lo, hi]. */
+export const RangeSlider = forwardRef(function RangeSlider({ className, ...props }, ref) {
+  return (
+    <S.Root ref={ref} className={cn('relative flex h-5 w-full touch-none select-none items-center', className)} {...props}>
+      <S.Track className="relative h-1.5 w-full grow rounded-full bg-muted">
+        <S.Range className="absolute h-full rounded-full bg-ink" />
+      </S.Track>
+      {[0, 1].map((i) => (
+        <S.Thumb key={i} aria-label={i ? 'Maximum' : 'Minimum'}
+          className="block size-4 rounded-full border-2 border-ink bg-card shadow-soft transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40" />
+      ))}
+    </S.Root>
+  )
+})

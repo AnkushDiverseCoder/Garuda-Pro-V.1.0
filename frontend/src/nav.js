@@ -27,6 +27,7 @@ export const NAV = [
     { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming result dates, with the typical move on result day.' },
   ] },
   { label: 'Scanner', icon: Radar, children: [
+    { label: 'Stock Screener', to: '/app/scanner/stock-screener', note: 'Filter every NSE stock by price, returns, volume and technical indicators — Tickertape style, with saved and shared screens.' },
     { label: 'Options Buying (Intraday)', to: '/app/scanner/options/buying', note: 'Call Buy, Put Buy or Long Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
     { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
   ] },

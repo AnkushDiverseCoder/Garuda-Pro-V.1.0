@@ -16,12 +16,13 @@ import OptionChain from './pages/OptionChain.jsx'
 import TradeJournal from './pages/TradeJournal.jsx'
 import Panchang from './pages/Panchang.jsx'
 import Calculator from './pages/Calculator.jsx'
+import StockScreener from './pages/StockScreener.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
 const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results',
-  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator']
+  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator', '/app/scanner/stock-screener']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="journal" element={<TradeJournal />} />
         <Route path="panchang" element={<Panchang />} />
         <Route path="calculator" element={<Calculator />} />
+        <Route path="scanner/stock-screener" element={<StockScreener />} />
         {/* old Garuda scanner addresses → the two new pages (owner, 11 Dec) */}
         <Route path="scanner/nifty50/buying" element={<Navigate to="/app/scanner/options/buying" replace />} />
         <Route path="scanner/nifty50/selling" element={<Navigate to="/app/scanner/options/selling" replace />} />
