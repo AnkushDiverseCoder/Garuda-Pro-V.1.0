@@ -26,6 +26,7 @@ export function usePortfolio() {
     cash: d?.cash || null, positions: d?.positions || [], orders: d?.orders || [],
     ordersCount: d?.orders_count || 0, allocation: d?.allocation || { kind: [], sector: [], size: [] },
     history: d?.history || [], health: d?.health || [], notes: d?.notes || [],
+    raw: d?.raw || null,     // exactly what Zerodha sent
   }
 }
 

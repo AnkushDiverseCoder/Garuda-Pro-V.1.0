@@ -34,7 +34,7 @@ export function ZerodhaHoldings({ className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Stock holdings <span className="text-sm font-normal text-muted-foreground">({stocks.length})</span></h3>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Holdings <span className="text-sm font-normal text-muted-foreground">({stocks.length})</span></h3>
         <SearchInput wrapperClassName="ml-auto w-full sm:w-64" className="bg-muted" placeholder="Search stock or sector" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <Table>
@@ -50,7 +50,7 @@ export function ZerodhaHoldings({ className }) {
         <TBody>
           {rows.map((s) => (
             <TR key={s.symbol}>
-              <TD><b>{s.symbol}</b><div className="max-w-56 truncate text-[11px] text-muted-foreground">{s.sector} · {s.size}{s.pledged ? ` · ${s.pledged} pledged` : ''}{s.t1_qty ? ` · T1 ${s.t1_qty}` : ''}</div></TD>
+              <TD><b>{s.symbol}</b><div className="max-w-56 truncate text-[11px] text-muted-foreground">{s.sector} · {s.size}{s.pledged ? ` · ${s.pledged} pledged` : ''}{s.mtf_qty ? ` · ${s.mtf_qty} MTF` : ''}{s.t1_qty ? ` · T1 ${s.t1_qty}` : ''}</div></TD>
               <TD className="text-right tabular-nums">{s.qty}</TD>
               <TD className="text-right tabular-nums">{s.avg.toFixed(2)}</TD>
               <TD className="text-right tabular-nums">{s.ltp.toFixed(2)}</TD>
@@ -67,7 +67,7 @@ export function ZerodhaHoldings({ className }) {
           ))}
         </TBody>
       </Table>
-      <p className="mt-2 text-xs text-muted-foreground">Weight = share of your total (stocks + funds). “From 52w high” and “200-day avg” fill in once one year of prices is read.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Qty = free + pledged + MTF + T1, the same as Zerodha. P&amp;L is Zerodha’s own figure. Weight = share of your total (holdings + funds). “From 52w high” and “200-day avg” fill in once one year of prices is read.</p>
     </Card>
   )
 }

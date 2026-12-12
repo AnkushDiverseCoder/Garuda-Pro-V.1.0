@@ -6,7 +6,7 @@ import { usePortfolio, usePortfolioTrend } from '@/hooks/usePortfolio'
 import { pdfFileName } from '@/lib/pdf'
 import {
   ZerodhaAllocation, ZerodhaFunds, ZerodhaFuture, ZerodhaHealth, ZerodhaHoldings,
-  ZerodhaMovers, ZerodhaSummary, ZerodhaToday, ZerodhaValue,
+  ZerodhaMovers, ZerodhaRaw, ZerodhaSummary, ZerodhaToday, ZerodhaValue,
 } from '@/widgets'
 
 /* My Zerodha (owner, 12 Dec 2026) — layout only. The logged-in user's OWN
@@ -32,6 +32,9 @@ function Body() {
       {(p.state === 'error' || p.state === 'offline') && <Alert tone="danger" title={p.error} />}
       {p.notes.map((n) => <Alert key={n} tone="warning" title={n} />)}
       <div ref={ref} className="space-y-4 lg:space-y-5 2xl:space-y-6">
+        {/* owner, 12 Dec 2026: Zerodha's own data first, exactly, then our analytics */}
+        <ZerodhaRaw />
+        <h2 className="pt-2 text-xl font-semibold tracking-tight">Garuda’s analysis of this data</h2>
         <ZerodhaSummary />
         <div className="grid gap-4 lg:gap-5 2xl:gap-6 [&>*]:min-w-0 xl:grid-cols-2">
           <ZerodhaValue />

@@ -21,7 +21,7 @@ export function ZerodhaSummary({ className }) {
     <div className={cn('grid gap-4 lg:grid-cols-12 lg:gap-5 2xl:gap-6', className)}>
       <Card tone="dark" className="relative overflow-hidden p-5 sm:p-6 lg:col-span-5 min-[1800px]:col-span-4">
         <p className="text-xs uppercase tracking-wide opacity-70">{user || 'Your account'}{brokerId ? ` · ${brokerId}` : ''}</p>
-        <p className="mt-3 text-sm opacity-80">Current value (stocks + mutual funds)</p>
+        <p className="mt-3 text-sm opacity-80">Current value (holdings + mutual funds)</p>
         <p className="text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{rupees(t.value)}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <MoveChip value={t.pnl}>{rupees(t.pnl)} ({t.pnl_pct > 0 ? '+' : ''}{t.pnl_pct.toFixed(2)}%)</MoveChip>
@@ -29,25 +29,25 @@ export function ZerodhaSummary({ className }) {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <MoveChip value={t.day_pnl}>{rupees(t.day_pnl)} ({t.day_pct > 0 ? '+' : ''}{t.day_pct.toFixed(2)}%)</MoveChip>
-          <span className="opacity-70">today (stocks)</span>
+          <span className="opacity-70">today (holdings)</span>
         </div>
         <div className="mt-5 flex h-2 overflow-hidden rounded-full bg-white/15" aria-hidden>
           <div className="bg-primary" style={{ width: `${t.value ? (t.stocks_value / t.value) * 100 : 0}%` }} />
           <div className="bg-coral" style={{ width: `${t.value ? (t.mf_value / t.value) * 100 : 0}%` }} />
         </div>
         <div className="mt-2 flex flex-wrap gap-4 text-xs opacity-80">
-          <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" />Stocks {rupees(t.stocks_value, { short: true })}</span>
+          <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" />Holdings {rupees(t.stocks_value, { short: true })}</span>
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-coral" />Mutual funds {rupees(t.mf_value, { short: true })}</span>
         </div>
         <p className="mt-4 text-[11px] opacity-60">Live from your Zerodha account · {asOf}</p>
       </Card>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7 lg:gap-5 2xl:gap-6 min-[1800px]:col-span-8 min-[1800px]:grid-cols-4">
         <Tile icon={<PiggyBank />} label="Invested" value={rupees(t.invested)}
-          sub={`Stocks ${rupees(t.stocks_invested, { short: true })} · Funds ${rupees(t.mf_invested, { short: true })}`} />
-        <Tile icon={<Wallet />} label="Cash available" value={rupees(t.cash)} sub="Equity margin you can use today" />
-        <Tile icon={<Banknote />} label="Net worth in Zerodha" value={rupees(t.net_worth)} sub="Holdings + mutual funds + cash" />
+          sub={`Holdings ${rupees(t.stocks_invested, { short: true })} · Funds ${rupees(t.mf_invested, { short: true })}`} />
+        <Tile icon={<Wallet />} label="Cash in Zerodha" value={rupees(t.cash)} sub={`Trading margin ${rupees(t.margin, { short: true })} (cash + ${rupees(t.pledge_margin, { short: true })} from pledged holdings)`} />
+        <Tile icon={<Banknote />} label="Net worth in Zerodha" value={rupees(t.net_worth)} sub={t.mtf_loan ? `Holdings + funds + cash − ${rupees(t.mtf_loan, { short: true })} MTF funding` : 'Holdings + mutual funds + cash'} />
         <Tile icon={<Repeat />} label="Monthly SIP" value={rupees(t.monthly_sip)}
-          sub={`${t.count_stocks} stocks · ${t.count_funds} funds`} />
+          sub={`${t.count_stocks} holdings · ${t.count_funds} funds`} />
       </div>
     </div>
   )

@@ -33,9 +33,9 @@ export function ZerodhaAllocation({ className }) {
     <Card className={cn('p-4 sm:p-6', className)}>
       <h3 className="flex items-center gap-2 pb-3 text-lg font-semibold"><PieChart className="size-5" />Where your money is</h3>
       <div className="grid gap-3 md:grid-cols-3">
-        <Ring title="Stocks · Funds · Cash" rows={a.kind} total={kindTotal} />
-        <Ring title="Company size (stocks)" rows={a.size} total={t.stocks_value} />
-        <Ring title="Sector (stocks)" rows={a.sector} total={t.stocks_value} />
+        <Ring title="Shares · ETFs &amp; bonds · Funds · Cash" rows={a.kind} total={kindTotal} />
+        <Ring title="Company size (holdings)" rows={a.size} total={t.stocks_value} />
+        <Ring title="Sector (holdings)" rows={a.sector} total={t.stocks_value} />
       </div>
       {a.sector.length > 0 && (
         <div className="mt-5 grid gap-x-8 gap-y-2 lg:grid-cols-2 min-[1800px]:grid-cols-3">

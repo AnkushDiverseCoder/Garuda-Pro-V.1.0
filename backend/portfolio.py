@@ -106,13 +106,20 @@ def _is_etf(sym: str) -> bool:
     return s.endswith("BEES") or "ETF" in s or s.startswith(("SGB", "GOLD", "SILVER", "LIQUID"))
 
 
-def _classify(sym: str, n500: dict, mid: set) -> tuple[str, str]:
-    """(sector, size) for one stock symbol."""
+def _classify(sym: str, n500: dict, mid: set, isin: str = "") -> tuple[str, str]:
+    """(sector, size) for one holding. The ISIN tells what it really is:
+    INE… = a company share, INF… = an ETF / fund unit, IN0…–IN9… = a
+    government bond (G-Sec / state development loan / SGB)."""
     base = sym.upper().split("-")[0]
+    isin = (isin or "").upper()
+    if isin[:3] == "INF":
+        return "ETF / Funds", "ETF / Bonds"
+    if isin[:2] == "IN" and isin[2:3].isdigit():
+        return "Government bonds", "ETF / Bonds"
     if _is_etf(base):
-        return "ETF / Gold / Bonds", "ETF / Others"
+        return "ETF / Funds", "ETF / Bonds"
     info = n500.get(base) or {}
-    sector = info.get("industry") or "Other (not in Nifty 500)"
+    sector = info.get("industry") or "Sector not known (outside Nifty 500)"
     if base in _LARGE:
         size = "Large"
     elif base in mid:
@@ -120,7 +127,7 @@ def _classify(sym: str, n500: dict, mid: set) -> tuple[str, str]:
     elif info:
         size = "Small"
     else:
-        size = "Micro / Unlisted in Nifty 500"
+        size = "Small (outside Nifty 500)"
     return sector, size
 
 
@@ -142,6 +149,17 @@ def _monthly(amount: float, freq: str) -> float:
     if f.startswith("year") or f.startswith("annual"):
         return amount / 12
     return amount
+
+
+def _plain(v):
+    """Kite rows as JSON — dates become text, nothing else is changed."""
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    if isinstance(v, (datetime.date, datetime.datetime)):
+        return v.isoformat(sep=" ") if isinstance(v, datetime.datetime) else v.isoformat()
+    return v
 
 
 def _safe(fn, default):
@@ -180,26 +198,38 @@ def summary() -> dict:
     mid = _safe(_midcaps, set())
 
     # ---- stocks ----
+    # Zerodha's own way (checked against Kite's holdings summary, 12 Dec 2026):
+    #   shares held = quantity (free) + t1_quantity (not yet delivered)
+    #                 + collateral_quantity (PLEDGED — not inside `quantity`)
+    #                 + mtf.quantity (bought with Zerodha's margin funding)
+    #   P&L        = Zerodha's own `pnl` field  (= (last − average) × shares)
+    #   today      = day_change (₹ per share) × shares
     stocks = []
     for h in raw:
-        qty = int(_f(h.get("quantity")) + _f(h.get("t1_quantity")))
+        mtf = h.get("mtf") or {}
+        free, t1 = int(_f(h.get("quantity"))), int(_f(h.get("t1_quantity")))
+        pledged, mtf_q = int(_f(h.get("collateral_quantity"))), int(_f(mtf.get("quantity")))
+        qty = free + t1 + pledged + mtf_q
         if qty <= 0:
             continue
         avg, ltp, close = _f(h.get("average_price")), _f(h.get("last_price")), _f(h.get("close_price"))
         sym = h.get("tradingsymbol", "")
-        sector, size = _classify(sym, n500, mid)
-        inv, val = avg * qty, ltp * qty
+        sector, size = _classify(sym, n500, mid, h.get("isin", ""))
+        val = ltp * qty
+        pnl = _f(h.get("pnl")) if h.get("pnl") is not None else (ltp - avg) * qty
+        inv = val - pnl
+        dchg = _f(h.get("day_change")) if h.get("day_change") is not None else (ltp - close)
+        dpct = _f(h.get("day_change_percentage")) if h.get("day_change_percentage") is not None else ((ltp - close) / close * 100 if close else 0.0)
         stocks.append({
             "symbol": sym, "exchange": h.get("exchange", "NSE"), "isin": h.get("isin", ""),
             "token": h.get("instrument_token"),
             "company": (n500.get(sym.upper()) or {}).get("company") or sym,
-            "qty": qty, "t1_qty": int(_f(h.get("t1_quantity"))),
-            "pledged": int(_f(h.get("collateral_quantity"))),
+            "qty": qty, "free_qty": free, "t1_qty": t1, "pledged": pledged, "mtf_qty": mtf_q,
+            "mtf_value": round(_f(mtf.get("value")), 2), "mtf_margin": round(_f(mtf.get("initial_margin")), 2),
             "avg": round(avg, 2), "ltp": round(ltp, 2), "prev_close": round(close, 2),
             "invested": round(inv, 2), "value": round(val, 2),
-            "pnl": round(val - inv, 2), "pnl_pct": round((val - inv) / inv * 100, 2) if inv else 0.0,
-            "day_change": round((ltp - close) * qty, 2) if close else 0.0,
-            "day_pct": round((ltp - close) / close * 100, 2) if close else 0.0,
+            "pnl": round(pnl, 2), "pnl_pct": round(pnl / inv * 100, 2) if inv else 0.0,
+            "day_change": round(dchg * qty, 2), "day_pct": round(dpct, 2),
             "sector": sector, "size": size,
         })
 
@@ -236,10 +266,13 @@ def summary() -> dict:
     # ---- cash ----
     eq = margins.get("equity") or {}
     av = eq.get("available") or {}
+    # `net` = cash + margin from PLEDGED holdings — it is trading margin, not
+    # money: adding it to holdings would count the pledged shares twice.
     cash = {
-        "available": round(_f(eq.get("net")), 2),
-        "cash": round(_f(av.get("cash")), 2),
+        "cash": round(_f(av.get("live_balance") if av.get("live_balance") is not None else av.get("cash")), 2),
+        "opening": round(_f(av.get("opening_balance")), 2),
         "collateral": round(_f(av.get("collateral")), 2),
+        "margin": round(_f(eq.get("net")), 2),
         "used": round(_f((eq.get("utilised") or {}).get("debits")), 2),
         "commodity": round(_f((margins.get("commodity") or {}).get("net")), 2),
     }
@@ -272,6 +305,8 @@ def summary() -> dict:
     f_val = sum(f["value"] for f in funds)
     day = sum(s["day_change"] for s in stocks)
     total_val = s_val + f_val
+    # MTF: Zerodha paid part of the price — that part is a loan, not your money
+    mtf_loan = sum(max(s["mtf_value"] - s["mtf_margin"], 0) for s in stocks)
     for s in stocks:
         s["weight"] = round(s["value"] / total_val * 100, 2) if total_val else 0.0
     for f in funds:
@@ -285,8 +320,9 @@ def summary() -> dict:
         "mf_invested": round(f_inv, 2), "mf_value": round(f_val, 2),
         "day_pnl": round(day, 2),
         "day_pct": round(day / (s_val - day) * 100, 2) if (s_val - day) else 0.0,
-        "cash": cash["available"],
-        "net_worth": round(total_val + max(cash["available"], 0), 2),
+        "cash": cash["cash"], "margin": cash["margin"], "pledge_margin": cash["collateral"],
+        "mtf_loan": round(mtf_loan, 2),
+        "net_worth": round(total_val + max(cash["cash"], 0) - mtf_loan, 2),
         "monthly_sip": round(sum(s["monthly"] for s in sips), 2),
         "positions_pnl": round(sum(p["pnl"] for p in positions), 2),
         "count_stocks": len(stocks), "count_funds": len(funds),
@@ -301,11 +337,13 @@ def summary() -> dict:
                         "pct": round(v / s_val * 100, 2) if s_val else 0} for k_, v in g.items()),
                       key=lambda x: -x["value"])
 
+    eq_val = sum(x["value"] for x in stocks if x["size"] != "ETF / Bonds")
     allocation = {
         "kind": [x for x in (
-            {"name": "Stocks", "value": round(s_val, 2)},
+            {"name": "Shares", "value": round(eq_val, 2)},
+            {"name": "ETFs & bonds", "value": round(s_val - eq_val, 2)},
             {"name": "Mutual funds", "value": round(f_val, 2)},
-            {"name": "Cash", "value": round(max(cash["available"], 0), 2)},
+            {"name": "Cash", "value": round(max(cash["cash"], 0), 2)},
         ) if x["value"] > 0],
         "sector": group("sector"),
         "size": group("size"),
@@ -322,6 +360,10 @@ def summary() -> dict:
         "totals": totals, "stocks": stocks, "funds": funds, "sips": sips, "cash": cash,
         "positions": positions, "orders": order_rows[:40], "orders_count": len(order_rows),
         "allocation": allocation, "history": hist,
+        # EXACTLY what Zerodha sent (owner, 12 Dec 2026: "first display all the
+        # data from the Zerodha fetch exactly, then your analytics")
+        "raw": {"holdings": _plain(raw), "mf_holdings": _plain(mf_raw), "sips": _plain(sips_raw),
+                "margins": _plain(margins), "positions": _plain(pos.get("net") or [])},
         "health": _health(stocks, funds, allocation, totals),
         "notes": notes,
     }
@@ -331,17 +373,19 @@ def _health(stocks, funds, allocation, totals) -> list[dict]:
     """Plain warnings (tone: warn | info | good). Trend-based ones come from trend()."""
     out = []
     tv = totals["value"]
-    big = [s for s in stocks if s["weight"] > 15]
+    # ETFs, liquid funds and government bonds are not "one company" risk
+    shares = [s for s in stocks if s["size"] != "ETF / Bonds"]
+    big = [s for s in shares if s["weight"] > 15]
     if big:
         out.append({"tone": "warn", "title": "One stock is a big part of your money",
                     "text": ", ".join(f"{s['symbol']} {s['weight']:.0f}%" for s in big) +
                             " — more than 15% of your portfolio in one company."})
     for sec in allocation["sector"]:
         pct = sec["value"] / tv * 100 if tv else 0
-        if pct > 30 and not sec["name"].startswith("ETF"):
+        if pct > 30 and sec["name"] not in ("ETF / Funds", "Government bonds"):
             out.append({"tone": "warn", "title": "One sector is heavy",
                         "text": f"{sec['name']} is {pct:.0f}% of your portfolio (more than 30%)."})
-    losers = [s for s in stocks if s["pnl_pct"] <= -20]
+    losers = [s for s in shares if s["pnl_pct"] <= -20]
     if losers:
         out.append({"tone": "warn", "title": "Stocks 20% or more below your buy price",
                     "text": ", ".join(f"{s['symbol']} {s['pnl_pct']:.0f}%" for s in sorted(losers, key=lambda x: x["pnl_pct"]))})
@@ -349,21 +393,31 @@ def _health(stocks, funds, allocation, totals) -> list[dict]:
     if pledged:
         out.append({"tone": "info", "title": "Pledged shares",
                     "text": ", ".join(f"{s['symbol']} {s['pledged']}" for s in pledged) + " are pledged as margin."})
+    mtf = [s for s in stocks if s["mtf_qty"] > 0]
+    if mtf:
+        out.append({"tone": "warn", "title": "Bought with borrowed money (MTF)",
+                    "text": ", ".join(f"{s['symbol']} {s['mtf_qty']}" for s in mtf) +
+                            f" — about ₹{totals['mtf_loan']:,.0f} is Zerodha's funding, which carries daily interest."})
     t1 = [s for s in stocks if s["t1_qty"] > 0]
     if t1:
         out.append({"tone": "info", "title": "Shares not yet delivered (T1)",
                     "text": ", ".join(f"{s['symbol']} {s['t1_qty']}" for s in t1)})
-    tiny = [s for s in stocks if tv and s["weight"] < 1]
+    tiny = [s for s in shares if tv and s["weight"] < 1]
     if len(tiny) >= 5:
         out.append({"tone": "info", "title": "Many very small holdings",
                     "text": f"{len(tiny)} stocks are each less than 1% of your portfolio — they barely move your total."})
-    if stocks:
-        top5 = sum(sorted((s["weight"] for s in stocks), reverse=True)[:5])
-        out.append({"tone": "info", "title": "Top 5 stocks",
-                    "text": f"Your 5 largest stocks are {top5:.0f}% of your portfolio."})
-    if not big and not losers and stocks:
+    if shares:
+        top5 = sum(sorted((s["weight"] for s in shares), reverse=True)[:5])
+        out.append({"tone": "info", "title": "Top 5 shares",
+                    "text": f"Your {min(5, len(shares))} largest company shares are {top5:.0f}% of your portfolio."})
+    etf = [s for s in stocks if s["size"] == "ETF / Bonds"]
+    if etf:
+        ev = sum(s["value"] for s in etf)
+        out.append({"tone": "info", "title": "ETFs and bonds",
+                    "text": ", ".join(s["symbol"] for s in etf) + f" — {ev / tv * 100:.0f}% of your portfolio (not counted as company risk)."})
+    if not big and not losers and shares:
         out.append({"tone": "good", "title": "No single stock is too big",
-                    "text": "Every stock is 15% or less of your portfolio."})
+                    "text": "Every company share is 15% or less of your portfolio."})
     return out
 
 
@@ -392,12 +446,15 @@ def trend() -> dict:
     raw = _safe(k.holdings, None)
     if raw is None:
         return {"error": "Zerodha did not return your holdings just now."}
-    held = [h for h in raw if _f(h.get("quantity")) + _f(h.get("t1_quantity")) > 0 and h.get("instrument_token")]
+    def _shares(h):
+        return (_f(h.get("quantity")) + _f(h.get("t1_quantity")) + _f(h.get("collateral_quantity"))
+                + _f((h.get("mtf") or {}).get("quantity")))
+    held = [h for h in raw if _shares(h) > 0 and h.get("instrument_token")]
 
     per, missing, series, full = {}, [], {}, set()
     for h in held:
         sym, tok = h["tradingsymbol"], h["instrument_token"]
-        qty = _f(h.get("quantity")) + _f(h.get("t1_quantity"))
+        qty = _shares(h)
         try:
             rows = _year(tok)
         except Exception:
