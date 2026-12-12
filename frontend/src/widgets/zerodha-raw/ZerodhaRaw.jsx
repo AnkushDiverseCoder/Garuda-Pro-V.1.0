@@ -24,13 +24,16 @@ export function ZerodhaRaw({ className }) {
   const { raw, state, asOf } = usePortfolio()
   const [json, setJson] = useState(false)
   if (!raw) return state === 'loading' ? <Skeleton className={cn('h-96 w-full rounded-3xl', className)} /> : null
-  const H = raw.holdings || [], M = raw.mf_holdings || [], P = raw.positions || []
+  const H = raw.holdings || [], M = raw.mf_holdings || [], P = raw.positions || [], S = raw.sips || []
+  const A = raw.amfi_nav || {}
+  const nav = (m) => A[m.tradingsymbol]?.nav ?? m.last_price
   const eq = raw.margins?.equity || {}, av = eq.available || {}, ut = eq.utilised || {}
   const value = H.reduce((s, h) => s + (h.last_price || 0) * shares(h), 0)
   const pnl = H.reduce((s, h) => s + (h.pnl || 0), 0)
   const day = H.reduce((s, h) => s + (h.day_change || 0) * shares(h), 0)
   const mfInv = M.reduce((s, m) => s + (m.average_price || 0) * (m.quantity || 0), 0)
-  const mfVal = M.reduce((s, m) => s + (m.last_price || 0) * (m.quantity || 0), 0)
+  const mfVal = M.reduce((s, m) => s + (nav(m) || 0) * (m.quantity || 0), 0)
+  const mfValZ = M.reduce((s, m) => s + (m.last_price || 0) * (m.quantity || 0), 0)
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -78,26 +81,50 @@ export function ZerodhaRaw({ className }) {
         <p className="text-xs text-muted-foreground">MTF (bought with Zerodha’s funding): {H.filter((h) => h.mtf?.quantity).map((h) => `${h.tradingsymbol} ${h.mtf.quantity} @ ${n(h.mtf.average_price)}, value ${rupees(h.mtf.value)}, your margin ${rupees(h.mtf.initial_margin)}`).join(' · ')}</p>
       )}
 
-      <Head note="Coin → Mutual funds (Zerodha sends units, average NAV and NAV; the totals are units × NAV)">Mutual funds</Head>
+      <Head note="Coin → Mutual funds. Zerodha sends units, average NAV and a NAV that can be a day or more old, so the value uses the latest official NAV from AMFI (shown beside Zerodha’s).">Mutual funds</Head>
       <div className="grid gap-3 sm:grid-cols-3">
         <Box label="Invested" value={rupees(mfInv, { d: 2 })} />
-        <Box label="Current value" value={rupees(mfVal, { d: 2 })} />
+        <Box label="Current value (latest NAV)" value={rupees(mfVal, { d: 2 })} />
         <Box label="P&L" value={`${rupees(mfVal - mfInv, { d: 2 })} (${mfInv ? (((mfVal - mfInv) / mfInv) * 100).toFixed(2) : '0.00'}%)`} className={tone(mfVal - mfInv)} />
       </div>
       {M.length ? (
         <Table>
-          <THead><TR>{['Fund', 'Folio', 'ISIN', 'Units', 'Avg. NAV', 'NAV', 'NAV date'].map((h, i) => <TH key={h} className={cn(i > 2 && 'text-right')}>{h}</TH>)}</TR></THead>
+          <THead><TR>{['Fund', 'Folio', 'ISIN', 'Units', 'Avg. NAV', 'NAV (Zerodha)', 'Latest NAV (AMFI)', 'NAV date', 'Invested', 'Cur. value', 'P&L'].map((h, i) => <TH key={h} className={cn(i > 2 && 'text-right')}>{h}</TH>)}</TR></THead>
           <TBody>
             {M.map((m) => (
               <TR key={m.tradingsymbol + m.folio}>
                 <TD className="font-semibold">{m.fund}</TD><TD>{m.folio}</TD><TD className="text-xs">{m.tradingsymbol}</TD>
                 <TD className="text-right tabular-nums">{q(m.quantity)}</TD><TD className="text-right tabular-nums">{n(m.average_price, 4)}</TD>
-                <TD className="text-right tabular-nums">{n(m.last_price, 4)}</TD><TD className="text-right">{m.last_price_date || '—'}</TD>
+                <TD className="text-right tabular-nums">{n(m.last_price, 4)}</TD>
+                <TD className="text-right tabular-nums font-semibold">{A[m.tradingsymbol] ? n(A[m.tradingsymbol].nav, 4) : '—'}</TD>
+                <TD className="text-right">{A[m.tradingsymbol]?.date || m.last_price_date || '—'}</TD>
+                <TD className="text-right tabular-nums">{n(m.average_price * m.quantity)}</TD>
+                <TD className="text-right tabular-nums">{n(nav(m) * m.quantity)}</TD>
+                <TD className={cn('text-right tabular-nums', tone(nav(m) - m.average_price))}>{n((nav(m) - m.average_price) * m.quantity)}</TD>
               </TR>
             ))}
           </TBody>
         </Table>
       ) : <p className="text-sm text-muted-foreground">No mutual funds.</p>}
+      {M.length > 0 && Math.abs(mfValZ - mfVal) >= 1 && (
+        <p className="text-xs text-muted-foreground">With Zerodha’s own (older) NAV the value would be {rupees(mfValZ, { d: 2 })}.</p>
+      )}
+
+      <Head note="Coin → SIPs, every SIP Zerodha returns, with its status">SIPs</Head>
+      {S.length ? (
+        <Table>
+          <THead><TR>{['Fund', 'Status', 'Amount', 'Frequency', 'Next instalment', 'Paid'].map((h, i) => <TH key={h} className={cn(i > 1 && 'text-right')}>{h}</TH>)}</TR></THead>
+          <TBody>
+            {S.map((s, i) => (
+              <TR key={s.sip_id || i}>
+                <TD className="font-semibold">{s.fund || s.tradingsymbol}</TD><TD>{s.status}</TD>
+                <TD className="text-right tabular-nums">{n(s.instalment_amount)}</TD><TD className="text-right">{s.frequency}</TD>
+                <TD className="text-right">{String(s.next_instalment || '—').slice(0, 10)}</TD><TD className="text-right tabular-nums">{s.completed_instalments ?? '—'}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      ) : <p className="text-sm text-muted-foreground">Zerodha returned no SIPs.</p>}
 
       <Head note="Kite → Funds → Equity">Funds</Head>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 min-[1800px]:grid-cols-7">

@@ -29,10 +29,10 @@ export function ZerodhaFuture({ className }) {
         </div>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Monthly SIP added</span>
+        <span className="text-muted-foreground">{t.monthly_sip > 0 ? 'Monthly SIP added' : 'Add every month (try an amount)'}</span>
         <Input type="number" min="0" step="500" value={Math.round(monthly)} onChange={(e) => setSip(Math.max(0, Number(e.target.value) || 0))}
           className="h-8 w-32 tabular-nums" aria-label="Monthly SIP amount" />
-        {sip != null && <button type="button" className="text-xs underline" onClick={() => setSip(null)}>use my real SIPs ({rupees(t.monthly_sip)})</button>}
+        {sip != null && <button type="button" className="text-xs underline" onClick={() => setSip(null)}>{t.monthly_sip > 0 ? `use my running SIPs (${rupees(t.monthly_sip)})` : 'reset to ₹0'}</button>}
       </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl bg-muted/60 p-3"><p className="text-xs text-muted-foreground">You put in (by {years}y)</p><p className="text-lg font-bold tabular-nums">{rupees(end.invested, { short: true })}</p></div>
@@ -42,7 +42,7 @@ export function ZerodhaFuture({ className }) {
       </div>
       <GrowthChart data={rows} height={250} fmtY={(v) => rupees(v, { short: true })}
         series={[{ name: 'Good 15%', key: 'r15', tone: 'primary' }, { name: 'Normal 12%', key: 'r12', tone: 'coral', area: true }, { name: 'Careful 8%', key: 'r8', tone: 'sand' }, { name: 'Money put in', key: 'invested', tone: 'ink' }]} />
-      <p className="mt-2 text-xs text-muted-foreground">Starts from today’s value {rupees(t.value, { short: true })}. A projection, not a promise — real returns go up and down.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Starts from today’s value {rupees(t.value, { short: true })}{monthly > 0 ? ` and adds ${rupees(monthly)} every month` : ' with nothing added each month'}. A projection, not a promise — real returns go up and down.</p>
     </Card>
   )
 }

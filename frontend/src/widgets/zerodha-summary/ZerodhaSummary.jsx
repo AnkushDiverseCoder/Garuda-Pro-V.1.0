@@ -46,8 +46,9 @@ export function ZerodhaSummary({ className }) {
           sub={`Holdings ${rupees(t.stocks_invested, { short: true })} · Funds ${rupees(t.mf_invested, { short: true })}`} />
         <Tile icon={<Wallet />} label="Cash in Zerodha" value={rupees(t.cash)} sub={`Trading margin ${rupees(t.margin, { short: true })} (cash + ${rupees(t.pledge_margin, { short: true })} from pledged holdings)`} />
         <Tile icon={<Banknote />} label="Net worth in Zerodha" value={rupees(t.net_worth)} sub={t.mtf_loan ? `Holdings + funds + cash − ${rupees(t.mtf_loan, { short: true })} MTF funding` : 'Holdings + mutual funds + cash'} />
-        <Tile icon={<Repeat />} label="Monthly SIP" value={rupees(t.monthly_sip)}
-          sub={`${t.count_stocks} holdings · ${t.count_funds} funds`} />
+        {t.monthly_sip > 0
+          ? <Tile icon={<Repeat />} label="Monthly SIP" value={rupees(t.monthly_sip)} sub={`${t.count_stocks} holdings · ${t.count_funds} funds`} />
+          : <Tile icon={<Repeat />} label="Mutual funds" value={rupees(t.mf_value)} sub={`${t.count_funds} funds · no running SIP`} />}
       </div>
     </div>
   )

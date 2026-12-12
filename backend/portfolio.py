@@ -131,6 +131,44 @@ def _classify(sym: str, n500: dict, mid: set, isin: str = "") -> tuple[str, str]
     return sector, size
 
 
+# ---- latest mutual-fund NAV, from AMFI's official daily list ----
+# Zerodha's mf_holdings `last_price` can be a day or more old (and its date is
+# blank), so Coin and this page disagreed. AMFI publishes every scheme's NAV
+# with its date in one public file; it is matched to the fund by ISIN.
+_AMFI_URL = "https://portal.amfiindia.com/spages/NAVAll.txt"
+_amfi = {"ts": 0.0, "map": {}}
+_amfi_lock = threading.Lock()
+
+
+def _amfi_navs() -> dict:
+    """{isin: (nav, 'YYYY-MM-DD')} — re-read at most every 2 hours."""
+    with _amfi_lock:
+        if _amfi["map"] and time.time() - _amfi["ts"] < 2 * 3600:
+            return _amfi["map"]
+        try:
+            import requests
+            r = requests.get(_AMFI_URL, timeout=25, headers={"User-Agent": "Mozilla/5.0"})
+            m = {}
+            if r.status_code == 200:
+                for line in r.text.splitlines():
+                    parts = line.split(";")
+                    if len(parts) < 6:
+                        continue
+                    try:
+                        nav = float(parts[-2])
+                        d = datetime.datetime.strptime(parts[-1].strip(), "%d-%b-%Y").date().isoformat()
+                    except Exception:
+                        continue
+                    for isin in (parts[1].strip(), parts[2].strip()):
+                        if isin.startswith("INF"):
+                            m[isin] = (nav, d)
+            if m:
+                _amfi.update(ts=time.time(), map=m)
+        except Exception:
+            pass
+        return _amfi["map"]
+
+
 def _f(v) -> float:
     try:
         return float(v or 0)
@@ -235,24 +273,36 @@ def summary() -> dict:
 
     # ---- mutual funds ----
     funds = []
+    amfi = _safe(_amfi_navs, {}) if mf_raw else {}
     for m in mf_raw:
         units = _f(m.get("quantity"))
         if units <= 0:
             continue
         avg, nav = _f(m.get("average_price")), _f(m.get("last_price"))
+        z_nav, nav_date, src = nav, str(m.get("last_price_date") or "")[:10], "Zerodha"
+        latest = amfi.get(m.get("tradingsymbol", ""))
+        if latest and (not nav_date or latest[1] >= nav_date):
+            nav, nav_date, src = latest[0], latest[1], "AMFI"
         inv, val = avg * units, nav * units
         funds.append({
             "symbol": m.get("tradingsymbol", ""), "fund": m.get("fund") or m.get("tradingsymbol", ""),
             "folio": m.get("folio") or "", "units": round(units, 3), "avg_nav": round(avg, 4),
-            "nav": round(nav, 4), "nav_date": str(m.get("last_price_date") or "")[:10],
+            "nav": round(nav, 4), "nav_date": nav_date, "nav_source": src, "zerodha_nav": round(z_nav, 4),
             "invested": round(inv, 2), "value": round(val, 2), "pnl": round(val - inv, 2),
             "pnl_pct": round((val - inv) / inv * 100, 2) if inv else 0.0,
         })
 
+    # Only SIPs that are really running count: Zerodha also returns old
+    # cancelled / paused / finished SIPs (owner, 12 Dec 2026: "there is no
+    # SIP but it is visible"). Running = status ACTIVE with a next date ahead.
+    today_iso = market_hours.today_ist().isoformat()
     sips = []
     for s in sips_raw:
         amt = _f(s.get("instalment_amount"))
         status = (s.get("status") or "").upper()
+        nxt = str(s.get("next_instalment") or "")[:10]
+        if status == "ACTIVE" and (not nxt or nxt < today_iso):
+            status = "ACTIVE (no upcoming date)"
         sips.append({
             "id": s.get("sip_id") or "", "fund": s.get("fund") or s.get("tradingsymbol", ""),
             "status": status, "amount": amt, "frequency": s.get("frequency") or "monthly",
@@ -261,7 +311,8 @@ def summary() -> dict:
             "done": int(_f(s.get("completed_instalments"))),
             "instalment_day": s.get("instalment_day"),
         })
-    sips.sort(key=lambda s: (s["status"] != "ACTIVE", s["next"] or "9999"))
+    sips = [x for x in sips if x["status"] == "ACTIVE"]
+    sips.sort(key=lambda s: s["next"] or "9999")
 
     # ---- cash ----
     eq = margins.get("equity") or {}
@@ -363,7 +414,9 @@ def summary() -> dict:
         # EXACTLY what Zerodha sent (owner, 12 Dec 2026: "first display all the
         # data from the Zerodha fetch exactly, then your analytics")
         "raw": {"holdings": _plain(raw), "mf_holdings": _plain(mf_raw), "sips": _plain(sips_raw),
-                "margins": _plain(margins), "positions": _plain(pos.get("net") or [])},
+                "margins": _plain(margins), "positions": _plain(pos.get("net") or []),
+                # not from Zerodha: AMFI's latest official NAV per fund (by ISIN)
+                "amfi_nav": {f["symbol"]: {"nav": f["nav"], "date": f["nav_date"]} for f in funds if f["nav_source"] == "AMFI"}},
         "health": _health(stocks, funds, allocation, totals),
         "notes": notes,
     }

@@ -26,7 +26,7 @@ export function ZerodhaFunds({ className }) {
           <TBody>
             {funds.map((f) => (
               <TR key={f.symbol + f.folio}>
-                <TD><div className="max-w-80 truncate font-semibold">{f.fund}</div><div className="text-[11px] text-muted-foreground">{f.folio ? `Folio ${f.folio} · ` : ''}{f.nav_date ? `NAV of ${nice(f.nav_date)} · ` : ''}{f.weight.toFixed(1)}% of total</div></TD>
+                <TD><div className="max-w-80 truncate font-semibold">{f.fund}</div><div className="text-[11px] text-muted-foreground">{f.folio ? `Folio ${f.folio} · ` : ''}{f.nav_date ? `NAV of ${nice(f.nav_date)}${f.nav_source === 'AMFI' ? ' (AMFI)' : ''} · ` : ''}{f.weight.toFixed(1)}% of total</div></TD>
                 <TD className="text-right tabular-nums">{f.units.toFixed(3)}</TD>
                 <TD className="text-right tabular-nums">{f.avg_nav.toFixed(2)}</TD>
                 <TD className="text-right tabular-nums">{f.nav.toFixed(2)}</TD>
@@ -40,7 +40,8 @@ export function ZerodhaFunds({ className }) {
         </Table>
       ) : <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">No mutual funds in Zerodha Coin.</p>}
 
-      <h4 className="mt-6 flex items-center gap-2 pb-2 font-semibold"><CalendarClock className="size-4" />SIPs <span className="text-sm font-normal text-muted-foreground">· {active.length} active · {rupees(t.monthly_sip)} a month</span></h4>
+      {active.length > 0 && (<>
+      <h4 className="mt-6 flex items-center gap-2 pb-2 font-semibold"><CalendarClock className="size-4" />Running SIPs <span className="text-sm font-normal text-muted-foreground">· {active.length} · {rupees(t.monthly_sip)} a month</span></h4>
       {sips.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4">
           {sips.map((s) => (
@@ -54,7 +55,8 @@ export function ZerodhaFunds({ className }) {
             </div>
           ))}
         </div>
-      ) : <p className="text-sm text-muted-foreground">No SIPs in Zerodha Coin.</p>}
+      ) : null}
+      </>)}
     </Card>
   )
 }
