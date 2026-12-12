@@ -4,6 +4,7 @@ import { MoonPhase } from '@/components/common'
 
 const NAME = { panchak: 'Panchak', amavasya: 'Amavasya', trayodashi: 'Trayodashi' }
 const MOON = { panchak: 22, amavasya: 30, trayodashi: 13 }
+const TINT = { panchak: 'border-coral/30 bg-coral-soft/50', amavasya: 'border-sand bg-sand-soft/70', trayodashi: 'border-primary/30 bg-primary-soft/60' }
 
 function Days({ card }) {
   const days = (card?.days || []).filter((x) => x.status !== 'closed' || x.holiday)
@@ -30,7 +31,7 @@ export function PanchangNow({ kind, data, onOpen, className }) {
   const c = data?.current, n = data?.next, s = data?.study
   const card = c || n
   return (
-    <section className={cn('flex min-w-0 flex-col rounded-2xl border p-4 shadow-soft sm:p-5', c ? 'border-coral/50 bg-coral-soft' : 'border-border/60 bg-card', className)}>
+    <section className={cn('flex min-w-0 flex-col rounded-2xl border p-4 shadow-soft sm:p-5', c ? 'border-coral bg-coral-soft ring-2 ring-coral/40' : TINT[kind], className)}>
       <div className="flex items-center gap-3">
         <MoonPhase no={MOON[kind]} size={34} />
         <div className="min-w-0 flex-1">

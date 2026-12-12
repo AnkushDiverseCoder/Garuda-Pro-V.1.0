@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, BookOpen, Gauge, ListChecks, NotebookPen, ShieldAlert, Sigma, Ticket } from 'lucide-react'
+import { Activity, BookOpen, Calculator, Gauge, ListChecks, NotebookPen, ShieldAlert, Sigma, Ticket } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { printElement, renderMarkdown } from '@/lib/pdf'
 import { Badge, Button } from '@/components/ui'
@@ -72,6 +72,9 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
             {actions}
             {logId && card?.trade?.legs?.length > 0 && (
               <Button asChild size="sm" variant="soft"><Link to={`/app/journal?scan=${encodeURIComponent(logId)}`}><NotebookPen />Log this trade</Link></Button>
+            )}
+            {card?.trade?.entry_premium != null && card?.trade?.stop_loss != null && (
+              <Button asChild size="sm" variant="soft"><Link to={`/app/calculator?${new URLSearchParams({ t: 'size', entry: card.trade.entry_premium, sl: card.trade.stop_loss, tgt: card.trade.target ?? '', lot: card.trade.lot_size || result.meta?.lot_size || '', symbol: label || '' })}`}><Calculator />Size this trade</Link></Button>
             )}
             <PdfButton title={title} getElement={() => ref.current} variant="default" />
           </div>

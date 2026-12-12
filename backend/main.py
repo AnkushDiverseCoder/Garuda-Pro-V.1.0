@@ -31,6 +31,7 @@ Endpoints:
     GET  /kite/callback                 -> Kite redirect lands here (public page)
     /api/journal…                       -> Trade Journal (see journal_api.py)
     /api/panchang/…                     -> Panchang (see panchang_api.py)
+    /api/calc/…                         -> Calculator: saved plans, lot size, previous day, margin (see calc_api.py)
     GET  /api/option-chain/underlyings  -> indices + every F&O stock
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
@@ -105,6 +106,7 @@ import option_chain
 import journal
 import journal_api
 import panchang_api
+import calc_api
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -991,6 +993,7 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
 
 app.include_router(journal_api.router)   # Trade Journal (journal_api.py)
 app.include_router(panchang_api.router)  # Panchang (panchang_api.py)
+app.include_router(calc_api.router)  # Calculator (calc_api.py)
 
 
 @app.on_event("startup")

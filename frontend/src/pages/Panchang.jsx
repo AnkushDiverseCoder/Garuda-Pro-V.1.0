@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
 import { Alert, Button, Input, Select, Skeleton, Tabs, TabsList, TabsTrigger } from '@/components/ui'
 import { usePanchangDay, usePanchangList, usePanchangLocations, usePanchangMonth, usePanchangPlace, usePanchangSpotlight } from '@/hooks/usePanchang'
-import { PanchangCalendar, PanchangList, PanchangNow, PanchangToday } from '@/widgets'
+import { PanchangCalendar, PanchangList, PanchangNow, PanchangTiles, PanchangToday } from '@/widgets'
 
 /* Panchang (owner approved plan A–D, 12 Dec 2026): A today's panchang with
    the day's timings against market hours, B month calendar + Amavasya /
@@ -46,7 +46,7 @@ export default function Panchang() {
           <h1 className="text-2xl font-semibold tracking-tight">Panchang</h1>
           <p className="text-sm text-muted-foreground">Tithi, nakshatra and the day's timings for your city, with Amavasya, Trayodashi and Panchak — and what they have meant for Nifty.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-sand-soft/70 p-2">
           <span className="relative">
             <MapPin className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
             <Select value={place} onChange={(e) => setPlace(e.target.value)} aria-label="City" className="w-48 [&_select]:pl-9">
@@ -74,6 +74,12 @@ export default function Panchang() {
       </Tabs>
 
       {err && <Alert tone="danger" title={err} />}
+
+      {tab === 'today' && day.data && (
+        <PanchangTiles day={day.data} market={(month.data?.days || []).find((x) => x.date === date)?.market}
+          spots={{ panchak: spot.panchak.data, amavasya: spot.amavasya.data, trayodashi: spot.trayodashi.data }}
+          onOpen={(k) => setP({ tab: k })} />
+      )}
 
       {(tab === 'today' || tab === 'calendar') && (
         day.state === 'loading' && !day.data ? <Skeleton className="h-80 w-full rounded-2xl" />

@@ -14,7 +14,7 @@ export function PanchangList({ kind, list, year, onYear, loading, className }) {
   const nextIdx = items.findIndex((r) => (kind === 'panchak' ? dt(r.end).d : r.date) >= today)
   return (
     <section className={cn('min-w-0 rounded-2xl border border-border/60 bg-card p-4 shadow-soft sm:p-5', className)}>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-sand-soft/70 p-2 pl-3">
         <h3 className="text-lg font-bold">{NAME[kind]} {year}</h3>
         <span className="text-xs text-muted-foreground">{items.length} {kind === 'panchak' ? 'periods' : 'dates'}{kind === 'panchak' ? ' · same everywhere in India' : ` · for ${list?.place || ''}`}</span>
         <span className="ml-auto inline-flex gap-1">
@@ -22,7 +22,7 @@ export function PanchangList({ kind, list, year, onYear, loading, className }) {
           <Button size="icon-sm" variant="outline" onClick={() => onYear?.(year + 1)} aria-label="Next year"><ChevronRight /></Button>
         </span>
       </div>
-      {list?.study && <p className="mb-3 flex gap-2 rounded-xl bg-sand-soft px-3 py-2 text-xs"><LineChart className="mt-0.5 size-3.5 shrink-0" /><span><b>Your Nifty study:</b> {list.study.text}</span></p>}
+      {list?.study && <p className="mb-3 flex gap-2 rounded-xl bg-primary-soft/60 px-3 py-2 text-xs"><LineChart className="mt-0.5 size-3.5 shrink-0" /><span><b>Your Nifty study:</b> {list.study.text}</span></p>}
       {loading && !items.length ? <Skeleton className="h-64 w-full rounded-xl" /> : (
         <Table>
           <THead><tr><TH className="w-8" /><TH>{kind === 'panchak' ? 'Starts' : 'Date'}</TH><TH>{kind === 'panchak' ? 'Ends' : 'Runs from'}</TH><TH>{kind === 'panchak' ? 'Type' : 'Runs till'}</TH>{kind === 'trayodashi' && <TH>Paksha</TH>}<TH /></tr></THead>
@@ -32,7 +32,7 @@ export function PanchangList({ kind, list, year, onYear, loading, className }) {
               const next = i === nextIdx
               const s = kind === 'panchak' ? dt(r.start) : null, e = kind === 'panchak' ? dt(r.end) : null
               return (
-                <TR key={i} className={cn(past && 'opacity-50', next && '[&>td]:bg-primary-soft')}>
+                <TR key={i} className={cn('[&>td:first-child]:border-l-4', kind === 'panchak' ? '[&>td:first-child]:border-l-coral' : kind === 'amavasya' ? '[&>td:first-child]:border-l-ink' : r.paksha === 'Shukla' ? '[&>td:first-child]:border-l-primary' : '[&>td:first-child]:border-l-sand', past && 'opacity-50', next && '[&>td]:bg-primary-soft')}>
                   <TD><MoonPhase no={kind === 'amavasya' ? 30 : kind === 'panchak' ? 22 : r.paksha === 'Shukla' ? 13 : 28} size={16} /></TD>
                   {kind === 'panchak' ? (
                     <><TD><b>{s.label}</b> <span className="text-muted-foreground">{s.hm}</span></TD><TD><b>{e.label}</b> <span className="text-muted-foreground">{e.hm}</span></TD><TD>{r.type}</TD></>

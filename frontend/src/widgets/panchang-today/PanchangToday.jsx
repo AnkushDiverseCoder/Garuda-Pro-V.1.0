@@ -19,15 +19,15 @@ function DayLine({ d }) {
   const x = (m) => `${Math.max(0, Math.min(100, ((m - a) / (b - a)) * 100))}%`
   const w = ([s, e]) => `${Math.max(0, ((Math.min(e, b) - Math.max(s, a)) / (b - a)) * 100)}%`
   const parts = [
-    ['Rahu Kaal', d.rahu_kaal, 'bg-coral', 'avoid new work'],
-    ['Yamaganda', d.yamaganda, 'bg-coral/55', 'avoid'],
-    ['Gulika Kaal', d.gulika, 'bg-sand', 'avoid'],
-    ['Abhijit Muhurat', d.abhijit, 'bg-primary', 'good time'],
-  ].map(([k, v, c, n]) => ({ k, v, c, n, s: span(v) })).filter((p) => p.s)
+    ['Rahu Kaal', d.rahu_kaal, 'bg-coral', 'avoid new work', 'bg-coral-soft border-l-coral'],
+    ['Yamaganda', d.yamaganda, 'bg-coral/55', 'avoid', 'bg-coral-soft/60 border-l-coral/55'],
+    ['Gulika Kaal', d.gulika, 'bg-sand', 'avoid', 'bg-sand-soft border-l-sand'],
+    ['Abhijit Muhurat', d.abhijit, 'bg-primary', 'good time', 'bg-primary-soft border-l-primary'],
+  ].map(([k, v, c, n, t]) => ({ k, v, c, n, t, s: span(v) })).filter((p) => p.s)
   const inMarket = (s) => s && s[0] < MKT[1] && s[1] > MKT[0]
   return (
     <div>
-      <div className="relative h-12 rounded-xl bg-muted/60">
+      <div className="relative h-12 rounded-xl bg-gradient-to-r from-warning-soft via-sand-soft/70 to-coral-soft/70">
         <div className="absolute inset-y-0 rounded-xl border-2 border-dashed border-ink/50 bg-card/60" style={{ left: x(MKT[0]), width: w(MKT) }}>
           <span className="absolute -top-5 left-0 whitespace-nowrap text-[10px] font-semibold">Market 9:15–3:30</span>
         </div>
@@ -38,16 +38,14 @@ function DayLine({ d }) {
       <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>Sunrise {d.sunrise}</span><span>Sunset {d.sunset}</span></div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         {parts.map((p) => (
-          <div key={p.k} className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2 text-sm">
-            <i className={cn('h-4 w-1.5 shrink-0 rounded', p.c)} />
+          <div key={p.k} className={cn('flex items-center gap-2.5 rounded-xl border-l-4 px-3 py-2 text-sm', p.t)}>
             <span className="min-w-0 flex-1"><b>{p.k}</b> <span className="text-muted-foreground">· {p.n}</span></span>
             <span className="font-semibold tabular-nums">{p.v}</span>
             {inMarket(p.s) && <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-ink-foreground">in market</span>}
           </div>
         ))}
         {d.brahma_muhurat && (
-          <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2 text-sm">
-            <i className="h-4 w-1.5 shrink-0 rounded bg-primary/50" />
+          <div className="flex items-center gap-2.5 rounded-xl border-l-4 border-l-primary/50 bg-primary-soft/50 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1"><b>Brahma Muhurat</b> <span className="text-muted-foreground">· before sunrise</span></span>
             <span className="font-semibold tabular-nums">{d.brahma_muhurat}</span>
           </div>
@@ -106,7 +104,7 @@ export function PanchangToday({ day: d, isToday = true, className }) {
         <DayLine d={d} />
         <div className="mt-4 grid grid-cols-2 gap-2">
           {els.slice(4).map(([icon, k, v, n]) => (
-            <div key={k} className="min-w-0 rounded-xl border border-border/60 bg-sand-soft/40 px-3 py-2">
+            <div key={k} className={cn('min-w-0 rounded-xl px-3 py-2', k === 'Sunrise' ? 'bg-warning-soft' : 'bg-coral-soft/60')}>
               <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground [&_svg]:size-3.5">{icon}{k}</p>
               <p className="truncate font-semibold">{v}</p>
               <p className="truncate text-[11px] text-muted-foreground">{n}</p>
