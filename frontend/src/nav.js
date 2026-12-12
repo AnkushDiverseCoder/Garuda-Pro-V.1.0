@@ -27,7 +27,6 @@ export const NAV = [
     { label: 'Stock Result Calendar', to: '/app/markets/results', note: 'Upcoming result dates, with the typical move on result day.' },
   ] },
   { label: 'Scanner', icon: Radar, children: [
-    { label: 'Stock Screener', to: '/app/scanner/stock-screener', note: 'Filter every NSE stock by price, returns, volume and technical indicators — Tickertape style, with saved and shared screens.' },
     { label: 'Options Buying (Intraday)', to: '/app/scanner/options/buying', note: 'Call Buy, Put Buy or Long Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
     { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
   ] },
@@ -42,7 +41,9 @@ export const NAV = [
   { label: 'Settings', icon: Settings, to: '/app/settings', note: 'Kite connection, user & feature assignment (Admin), backups, preferences.' },
 ]
 
-/* Routed pages that are not in the menu (opened from the account menu etc.) */
+/* Routed pages that are not in the menu (opened from the account menu etc.).
+   Stock Screener: ON HOLD by the owner (12 Dec 2026) — hidden from the menu,
+   page kept at /app/scanner/stock-screener; its nightly build is paused in main.py. */
 export const HIDDEN = [
   { label: 'My profile', to: '/app/profile', note: 'Your profile, sign-in history and messages to the Admin.' },
 ]

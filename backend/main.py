@@ -1005,7 +1005,7 @@ def _start_result_checker():
     scan_results.start_auto()
     journal.init()                  # Trade Journal tables (+ one-time copy of the old journal)
     option_chain.start_trail()      # Option Chain intraday OI trail (market hours only)
-    screener_data.start_auto()      # Stock Screener: nightly table of every NSE stock
+    # screener_data.start_auto()    # Stock Screener nightly build — PAUSED: screener on hold (owner, 12 Dec 2026)
 
 
 @app.post("/api/admin/history/check")
