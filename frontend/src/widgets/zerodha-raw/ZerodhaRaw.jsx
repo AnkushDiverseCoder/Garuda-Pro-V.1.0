@@ -34,6 +34,8 @@ export function ZerodhaRaw({ className }) {
   const mfInv = M.reduce((s, m) => s + (m.average_price || 0) * (m.quantity || 0), 0)
   const mfVal = M.reduce((s, m) => s + (nav(m) || 0) * (m.quantity || 0), 0)
   const mfValZ = M.reduce((s, m) => s + (m.last_price || 0) * (m.quantity || 0), 0)
+  const mfDayRows = M.filter((m) => A[m.tradingsymbol]?.day != null)
+  const mfDay = mfDayRows.reduce((s, m) => s + A[m.tradingsymbol].day, 0)
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -81,15 +83,16 @@ export function ZerodhaRaw({ className }) {
         <p className="text-xs text-muted-foreground">MTF (bought with Zerodha’s funding): {H.filter((h) => h.mtf?.quantity).map((h) => `${h.tradingsymbol} ${h.mtf.quantity} @ ${n(h.mtf.average_price)}, value ${rupees(h.mtf.value)}, your margin ${rupees(h.mtf.initial_margin)}`).join(' · ')}</p>
       )}
 
-      <Head note="Coin → Mutual funds. Zerodha sends units, average NAV and a NAV that can be a day or more old, so the value uses the latest official NAV from AMFI (shown beside Zerodha’s).">Mutual funds</Head>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <Head note="Coin → Mutual funds. Zerodha sends units, average NAV and a NAV that can be a day or more old, so the value uses the official AMFI NAV of the last working day — the same NAV Coin uses (shown beside Zerodha’s).">Mutual funds</Head>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Box label="Invested" value={rupees(mfInv, { d: 2 })} />
         <Box label="Current value (latest NAV)" value={rupees(mfVal, { d: 2 })} />
-        <Box label="P&L" value={`${rupees(mfVal - mfInv, { d: 2 })} (${mfInv ? (((mfVal - mfInv) / mfInv) * 100).toFixed(2) : '0.00'}%)`} className={tone(mfVal - mfInv)} />
+        <Box label="Total P&L" value={`${rupees(mfVal - mfInv, { d: 2 })} (${mfInv ? (((mfVal - mfInv) / mfInv) * 100).toFixed(2) : '0.00'}%)`} className={tone(mfVal - mfInv)} />
+        <Box label="Day’s P&L" value={mfDayRows.length ? `${rupees(mfDay, { d: 2 })} (${mfVal - mfDay ? ((mfDay / (mfVal - mfDay)) * 100).toFixed(2) : '0.00'}%)` : '—'} className={tone(mfDay)} />
       </div>
       {M.length ? (
         <Table>
-          <THead><TR>{['Fund', 'Folio', 'ISIN', 'Units', 'Avg. NAV', 'NAV (Zerodha)', 'Latest NAV (AMFI)', 'NAV date', 'Invested', 'Cur. value', 'P&L'].map((h, i) => <TH key={h} className={cn(i > 2 && 'text-right')}>{h}</TH>)}</TR></THead>
+          <THead><TR>{['Fund', 'Folio', 'ISIN', 'Units', 'Avg. NAV', 'NAV (Zerodha)', 'Latest NAV (AMFI)', 'NAV date', 'Prev. NAV', 'Invested', 'Cur. value', 'P&L', 'Day’s P&L'].map((h, i) => <TH key={h} className={cn(i > 2 && 'text-right')}>{h}</TH>)}</TR></THead>
           <TBody>
             {M.map((m) => (
               <TR key={m.tradingsymbol + m.folio}>
@@ -98,9 +101,11 @@ export function ZerodhaRaw({ className }) {
                 <TD className="text-right tabular-nums">{n(m.last_price, 4)}</TD>
                 <TD className="text-right tabular-nums font-semibold">{A[m.tradingsymbol] ? n(A[m.tradingsymbol].nav, 4) : '—'}</TD>
                 <TD className="text-right">{A[m.tradingsymbol]?.date || m.last_price_date || '—'}</TD>
+                <TD className="text-right tabular-nums">{A[m.tradingsymbol]?.prev != null ? n(A[m.tradingsymbol].prev, 4) : '—'}</TD>
                 <TD className="text-right tabular-nums">{n(m.average_price * m.quantity)}</TD>
                 <TD className="text-right tabular-nums">{n(nav(m) * m.quantity)}</TD>
                 <TD className={cn('text-right tabular-nums', tone(nav(m) - m.average_price))}>{n((nav(m) - m.average_price) * m.quantity)}</TD>
+                <TD className={cn('text-right tabular-nums', tone(A[m.tradingsymbol]?.day))}>{A[m.tradingsymbol]?.day != null ? n(A[m.tradingsymbol].day) : '—'}</TD>
               </TR>
             ))}
           </TBody>

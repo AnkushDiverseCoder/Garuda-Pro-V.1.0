@@ -17,7 +17,7 @@ export function ZerodhaFunds({ className }) {
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <h3 className="flex items-center gap-2 text-lg font-semibold"><Landmark className="size-5" />Mutual funds <span className="text-sm font-normal text-muted-foreground">({funds.length})</span></h3>
         {funds.length > 0 && (
-          <span className="ml-auto text-sm">Invested <b>{rupees(t.mf_invested)}</b> · Value <b>{rupees(t.mf_value)}</b> · <b className={tone(t.mf_value - t.mf_invested)}>{rupees(t.mf_value - t.mf_invested)}</b></span>
+          <span className="ml-auto text-sm">Invested <b>{rupees(t.mf_invested)}</b> · Value <b>{rupees(t.mf_value)}</b> · <b className={tone(t.mf_value - t.mf_invested)}>{rupees(t.mf_value - t.mf_invested)}</b>{t.mf_day_pnl != null && <> · today <b className={tone(t.mf_day_pnl)}>{rupees(t.mf_day_pnl)}</b></>}</span>
         )}
       </div>
       {funds.length ? (

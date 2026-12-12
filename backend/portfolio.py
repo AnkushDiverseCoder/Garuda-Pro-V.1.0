@@ -140,33 +140,76 @@ _amfi = {"ts": 0.0, "map": {}}
 _amfi_lock = threading.Lock()
 
 
+def _parse_navs(text: str) -> dict:
+    """AMFI's NAV files (latest list and date-wise history) → {isin: (nav, 'YYYY-MM-DD')}."""
+    m = {}
+    for line in text.splitlines():
+        parts = line.split(";")
+        if len(parts) < 6:
+            continue
+        try:
+            nav = float(parts[-2])
+            d = datetime.datetime.strptime(parts[-1].strip(), "%d-%b-%Y").date().isoformat()
+        except Exception:
+            continue
+        for x in parts[1:-2]:
+            x = x.strip()
+            if x.startswith("INF"):
+                m[x] = (nav, d)
+    return m
+
+
+def _get(url: str):
+    import requests
+    r = requests.get(url, timeout=40, headers={"User-Agent": "Mozilla/5.0"})
+    return r.text if r.status_code == 200 else ""
+
+
 def _amfi_navs() -> dict:
-    """{isin: (nav, 'YYYY-MM-DD')} — re-read at most every 2 hours."""
+    """{isin: (nav, 'YYYY-MM-DD')} — the latest list, re-read at most every 2 hours."""
     with _amfi_lock:
         if _amfi["map"] and time.time() - _amfi["ts"] < 2 * 3600:
             return _amfi["map"]
         try:
-            import requests
-            r = requests.get(_AMFI_URL, timeout=25, headers={"User-Agent": "Mozilla/5.0"})
-            m = {}
-            if r.status_code == 200:
-                for line in r.text.splitlines():
-                    parts = line.split(";")
-                    if len(parts) < 6:
-                        continue
-                    try:
-                        nav = float(parts[-2])
-                        d = datetime.datetime.strptime(parts[-1].strip(), "%d-%b-%Y").date().isoformat()
-                    except Exception:
-                        continue
-                    for isin in (parts[1].strip(), parts[2].strip()):
-                        if isin.startswith("INF"):
-                            m[isin] = (nav, d)
+            m = _parse_navs(_get(_AMFI_URL))
             if m:
                 _amfi.update(ts=time.time(), map=m)
         except Exception:
             pass
         return _amfi["map"]
+
+
+_AMFI_DAY_URL = "https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx?frmdt={d}&todt={d}"
+_amfi_days: dict = {}        # 'YYYY-MM-DD' -> {isin: (nav, date)}  (a past day never changes)
+
+
+def _amfi_day(iso: str) -> dict:
+    """Every scheme's NAV for ONE date (AMFI's date-wise file)."""
+    with _amfi_lock:
+        if iso in _amfi_days:
+            return _amfi_days[iso]
+    d = datetime.date.fromisoformat(iso).strftime("%d-%b-%Y")
+    try:
+        m = _parse_navs(_get(_AMFI_DAY_URL.format(d=d)))
+    except Exception:
+        m = {}
+    if m:
+        with _amfi_lock:
+            if len(_amfi_days) > 6:
+                _amfi_days.pop(next(iter(_amfi_days)))
+            _amfi_days[iso] = m
+    return m
+
+
+def _working_day(d: datetime.date) -> bool:
+    return d.weekday() < 5 and not market_hours.nse_holiday(d)
+
+
+def _prev_working(d: datetime.date) -> datetime.date:
+    d -= datetime.timedelta(days=1)
+    while not _working_day(d):
+        d -= datetime.timedelta(days=1)
+    return d
 
 
 def _f(v) -> float:
@@ -272,24 +315,49 @@ def summary() -> dict:
         })
 
     # ---- mutual funds ----
+    # Coin values every fund at the NAV of the LAST WORKING DAY. AMFI's latest
+    # list also carries weekend-dated NAVs for liquid funds (they accrue every
+    # calendar day), which Coin does not use until the next working day — so
+    # a fund whose latest NAV is dated after that day is read from AMFI's
+    # date-wise file for that day instead (owner, 12 Dec 2026: ₹24 off on
+    # three liquid funds). Day's P&L = units × (NAV that day − NAV the
+    # working day before), as Coin shows it.
     funds = []
     amfi = _safe(_amfi_navs, {}) if mf_raw else {}
+    held = [amfi.get(m.get("tradingsymbol", "")) for m in mf_raw]
+    dates = [datetime.date.fromisoformat(x[1]) for x in held if x]
+    ref = max(dates) if dates else None
+    while ref and not _working_day(ref):
+        ref -= datetime.timedelta(days=1)
+    ref_iso = ref.isoformat() if ref else ""
+    need_day = bool(ref) and any(x and x[1] > ref_iso for x in held)
+    day_ref = _safe(lambda: _amfi_day(ref_iso), {}) if need_day else {}
+    prev_iso = _prev_working(ref).isoformat() if ref else ""
+    day_prev = _safe(lambda: _amfi_day(prev_iso), {}) if ref else {}
     for m in mf_raw:
         units = _f(m.get("quantity"))
         if units <= 0:
             continue
         avg, nav = _f(m.get("average_price")), _f(m.get("last_price"))
+        sym = m.get("tradingsymbol", "")
         z_nav, nav_date, src = nav, str(m.get("last_price_date") or "")[:10], "Zerodha"
-        latest = amfi.get(m.get("tradingsymbol", ""))
+        latest = amfi.get(sym)
+        if latest and latest[1] > ref_iso and sym in day_ref:
+            latest = day_ref[sym]
         if latest and (not nav_date or latest[1] >= nav_date):
             nav, nav_date, src = latest[0], latest[1], "AMFI"
+        pv = day_prev.get(sym)
+        day_chg = (nav - pv[0]) * units if (pv and src == "AMFI" and pv[1] < nav_date) else None
         inv, val = avg * units, nav * units
         funds.append({
             "symbol": m.get("tradingsymbol", ""), "fund": m.get("fund") or m.get("tradingsymbol", ""),
             "folio": m.get("folio") or "", "units": round(units, 3), "avg_nav": round(avg, 4),
             "nav": round(nav, 4), "nav_date": nav_date, "nav_source": src, "zerodha_nav": round(z_nav, 4),
-            "invested": round(inv, 2), "value": round(val, 2), "pnl": round(val - inv, 2),
+            # full precision: Coin adds the funds up BEFORE rounding (rounding each
+            # fund first drifts a few paise from Coin's total)
+            "invested": inv, "value": val, "pnl": val - inv,
             "pnl_pct": round((val - inv) / inv * 100, 2) if inv else 0.0,
+            "day_change": day_chg, "prev_nav": round(pv[0], 4) if pv else None,
         })
 
     # Only SIPs that are really running count: Zerodha also returns old
@@ -369,6 +437,7 @@ def summary() -> dict:
         "pnl_pct": round((total_val - s_inv - f_inv) / (s_inv + f_inv) * 100, 2) if (s_inv + f_inv) else 0.0,
         "stocks_invested": round(s_inv, 2), "stocks_value": round(s_val, 2),
         "mf_invested": round(f_inv, 2), "mf_value": round(f_val, 2),
+        "mf_day_pnl": round(sum(f["day_change"] or 0 for f in funds), 2) if any(f["day_change"] is not None for f in funds) else None,
         "day_pnl": round(day, 2),
         "day_pct": round(day / (s_val - day) * 100, 2) if (s_val - day) else 0.0,
         "cash": cash["cash"], "margin": cash["margin"], "pledge_margin": cash["collateral"],
@@ -416,7 +485,7 @@ def summary() -> dict:
         "raw": {"holdings": _plain(raw), "mf_holdings": _plain(mf_raw), "sips": _plain(sips_raw),
                 "margins": _plain(margins), "positions": _plain(pos.get("net") or []),
                 # not from Zerodha: AMFI's latest official NAV per fund (by ISIN)
-                "amfi_nav": {f["symbol"]: {"nav": f["nav"], "date": f["nav_date"]} for f in funds if f["nav_source"] == "AMFI"}},
+                "amfi_nav": {f["symbol"]: {"nav": f["nav"], "date": f["nav_date"], "prev": f["prev_nav"], "day": f["day_change"]} for f in funds if f["nav_source"] == "AMFI"}},
         "health": _health(stocks, funds, allocation, totals),
         "notes": notes,
     }

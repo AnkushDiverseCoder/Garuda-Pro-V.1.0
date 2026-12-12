@@ -36,14 +36,12 @@ function Body() {
         <ZerodhaRaw />
         <h2 className="pt-2 text-xl font-semibold tracking-tight">Garuda’s analysis of this data</h2>
         <ZerodhaSummary />
-        <div className="grid gap-4 lg:gap-5 2xl:gap-6 [&>*]:min-w-0 xl:grid-cols-2">
-          <ZerodhaValue />
-          <ZerodhaFuture />
-        </div>
         <div className="grid gap-4 lg:gap-5 2xl:gap-6 [&>*]:min-w-0 xl:grid-cols-12">
-          <ZerodhaAllocation className="xl:col-span-8" />
-          <ZerodhaHealth className="xl:col-span-4" />
+          <ZerodhaValue className="xl:col-span-7" />
+          <ZerodhaHealth className="xl:col-span-5" />
         </div>
+        <ZerodhaFuture />
+        <ZerodhaAllocation />
         <ZerodhaHoldings />
         <div className="grid gap-4 lg:gap-5 2xl:gap-6 [&>*]:min-w-0 xl:grid-cols-12">
           <ZerodhaFunds className="xl:col-span-8" />
