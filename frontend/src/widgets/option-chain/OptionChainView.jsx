@@ -3,6 +3,7 @@ import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, Check, Gauge, Layers
 import { cn } from '@/lib/utils'
 import { Badge, Card, MoveChip } from '@/components/ui'
 import { PdfButton } from '@/components/common'
+import { pdfFileName, shortDay, shortName } from '@/lib/pdf'
 
 const n2 = (v, d = 2) => (v == null || v === '' ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d }))
 const oiTxt = (v) => {
@@ -294,7 +295,7 @@ export function OptionChainView({ data: d, className }) {
             <p className="mt-1 text-xs opacity-80">Expiry {d.expiry} · {d.dte} day{d.dte === 1 ? '' : 's'} left · lot {d.lot_size} · live Zerodha data at {String(d.as_of).slice(11, 16)}</p>
           </div>
           <span className={cn('rounded-full px-3 py-1 text-sm font-bold', verdictTone)} title={d.scorecard?.summary}>{d.verdict}{d.scorecard && <span className="ml-1.5 text-xs font-semibold opacity-90">· {d.scorecard.bull}↑ {d.scorecard.bear}↓</span>}</span>
-          <div className="no-print"><PdfButton title={title} getElement={() => ref.current} variant="default" /></div>
+          <div className="no-print"><PdfButton title={title} file={() => pdfFileName('Option Chain', shortName(d.label), d.expiry ? `Exp${shortDay(d.expiry).slice(0, 5)}` : '')} getElement={() => ref.current} variant="default" /></div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8 print:grid-cols-8">
           {[

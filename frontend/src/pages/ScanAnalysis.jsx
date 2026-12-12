@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Alert, Button } from '@/components/ui'
 import { useAuth } from '@/auth/AuthContext.jsx'
-import { printElement } from '@/lib/pdf'
+import { pdfFileName, printElement, shortDay } from '@/lib/pdf'
 import { useHistoryList, useScanAnalysis } from '@/hooks/useHistory'
 import { OptionReport, PackCover, ResultsReport, ScanAnalysis as Analysis } from '@/widgets'
 
@@ -20,7 +20,8 @@ export default function ScanAnalysis() {
   useEffect(() => {
     if (!pack || !ref.current) return
     const t = setTimeout(() => {
-      printElement(`${pack.results ? 'Scan results' : 'Scan reports'} ${a.data?.start} to ${a.data?.end}`, ref.current)
+      printElement(`${pack.results ? 'Scan results' : 'Scan reports'} ${a.data?.start} to ${a.data?.end}`, ref.current,
+        pdfFileName(pack.results ? 'Scan Results' : 'Scan Reports', a.data?.start ? `${shortDay(a.data.start)}-${shortDay(a.data.end)}` : ''))
       setPack(null)
     }, 600)
     return () => clearTimeout(t)

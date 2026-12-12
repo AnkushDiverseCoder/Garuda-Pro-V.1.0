@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, BookOpen, Calculator, Gauge, ListChecks, NotebookPen, ShieldAlert, Sigma, Ticket } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { printElement, renderMarkdown } from '@/lib/pdf'
+import { pdfFileName, printElement, renderMarkdown, shortName } from '@/lib/pdf'
 import { Badge, Button, MoveChip } from '@/components/ui'
 import { PdfButton } from '@/components/common'
 import { Figure, FilterList, LegChips, LegText, OiChart, Pairs, ProbBars, Section, SplitMeter, inr, legTone, num } from './parts'
@@ -13,6 +13,9 @@ const LEGS = {
 }
 const HEDGED = { 'CALL SELL': 'Bear Call Spread', 'PUT SELL': 'Bull Put Spread', 'SHORT STRADDLE': 'Iron Fly' }
 const SIDE_TITLE = { buying: 'Options Buying (Intraday)', selling: 'Options Selling (Intraday)' }
+const SIDE_FILE = { buying: 'Option Buying', selling: 'Option Selling' }
+/* "Option Selling_Nifty50_12Dec26_1830" — made at the moment of download */
+const fileName = (side, label) => pdfFileName(SIDE_FILE[side] || SIDE_FILE.buying, shortName(label))
 
 const when = (stamp) => {
   if (!stamp) return ''
@@ -40,9 +43,9 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
   useEffect(() => {
     if (autoPrint && result && ref.current && !printed.current) {
       printed.current = true
-      setTimeout(() => printElement(`${sideTitle} — ${name}`, ref.current), 400)
+      setTimeout(() => printElement(`${sideTitle} — ${name}`, ref.current, fileName(side, name)), 400)
     }
-  }, [autoPrint, result, sideTitle, name])
+  }, [autoPrint, result, sideTitle, name, side])
   if (!result) return null
 
   const label = result.label || result.title || chart?.underlying || ''
@@ -76,7 +79,7 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
             {card?.trade?.entry_premium != null && card?.trade?.stop_loss != null && (
               <Button asChild size="sm" variant="soft"><Link to={`/app/calculator?${new URLSearchParams({ t: 'size', entry: card.trade.entry_premium, sl: card.trade.stop_loss, tgt: card.trade.target ?? '', lot: card.trade.lot_size || result.meta?.lot_size || '', symbol: label || '' })}`}><Calculator />Size this trade</Link></Button>
             )}
-            <PdfButton title={title} getElement={() => ref.current} variant="default" />
+            <PdfButton title={title} file={() => fileName(side, label)} getElement={() => ref.current} variant="default" />
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
