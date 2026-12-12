@@ -29,6 +29,7 @@ export default {
         warning: { DEFAULT: v('warning'), soft: v('warning-soft') },
         danger: { DEFAULT: v('danger'), soft: v('danger-soft') },
         hero: { DEFAULT: v('hero'), foreground: v('hero-foreground'), glow: v('hero-glow'), muted: v('hero-muted') },
+        pulse: { blue: v('pulse-blue'), violet: v('pulse-violet'), teal: v('pulse-teal') },
       },
       borderRadius: { lg: '1rem', xl: '1.25rem', '2xl': '1.75rem', '3xl': '2.25rem', md: '0.75rem', sm: '0.5rem' },
       boxShadow: {

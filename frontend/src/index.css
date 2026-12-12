@@ -43,6 +43,11 @@
     --hero-foreground: 40 20% 96%;
     --hero-glow: 46 100% 61%;          /* yellow glow */
     --hero-muted: 0 0% 22%;            /* glassy grey circles on the dark card */
+
+    /* extra bubble colours the owner can pick on Market Pulse (12 Dec 2026) */
+    --pulse-blue: 212 88% 62%;
+    --pulse-violet: 262 70% 68%;
+    --pulse-teal: 174 58% 46%;
   }
 
   .dark {
@@ -81,6 +86,10 @@
     --hero-foreground: 40 20% 96%;
     --hero-glow: 46 100% 60%;
     --hero-muted: 30 4% 18%;
+
+    --pulse-blue: 212 85% 64%;
+    --pulse-violet: 262 65% 70%;
+    --pulse-teal: 174 55% 48%;
   }
 
   * { @apply border-border; }
