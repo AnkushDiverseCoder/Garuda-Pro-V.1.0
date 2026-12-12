@@ -29,6 +29,7 @@ Endpoints:
     GET  /api/kite/status | /api/kite/login-url | /api/kite/settings
     POST /api/kite/settings | /api/kite/connect
     GET  /kite/callback                 -> Kite redirect lands here (public page)
+    /api/journal…                       -> Trade Journal (see journal_api.py)
     GET  /api/option-chain/underlyings  -> indices + every F&O stock
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
@@ -100,6 +101,8 @@ import option_data
 import scan_ledger
 import scan_results
 import option_chain
+import journal
+import journal_api
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -981,10 +984,14 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
                     headers={"Content-Disposition": f'attachment; filename="Garuda_Scan_Ledger_{rng[0]}_to_{rng[1]}.xlsx"'})
 
 
+app.include_router(journal_api.router)   # Trade Journal (journal_api.py)
+
+
 @app.on_event("startup")
 def _start_result_checker():
     """The evening result checker runs by itself (15:45 IST, weekdays)."""
     scan_results.start_auto()
+    journal.init()                  # Trade Journal tables (+ one-time copy of the old journal)
     option_chain.start_trail()      # Option Chain intraday OI trail (market hours only)
 
 

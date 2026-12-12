@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { Activity, BookOpen, Gauge, ListChecks, ShieldAlert, Sigma, Ticket } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Activity, BookOpen, Gauge, ListChecks, NotebookPen, ShieldAlert, Sigma, Ticket } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { printElement, renderMarkdown } from '@/lib/pdf'
-import { Badge } from '@/components/ui'
+import { Badge, Button } from '@/components/ui'
 import { PdfButton } from '@/components/common'
 import { Figure, FilterList, LegChips, LegText, OiChart, Pairs, ProbBars, Section, SplitMeter, inr, legTone, num } from './parts'
 
@@ -55,6 +56,7 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
   const ch = chart?.change_pct
   const ranAt = result.run_at || result.created_at || result.as_of
   const ranBy = result.run_by_name || result.user_name
+  const logId = result.history_id || result.id   /* saved report → "Log this trade" in the journal */
 
   return (
     <article ref={ref} className={cn('space-y-4 lg:space-y-5', className)}>
@@ -68,6 +70,9 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
           </div>
           <div className="no-print flex flex-wrap gap-2">
             {actions}
+            {logId && card?.trade?.legs?.length > 0 && (
+              <Button asChild size="sm" variant="soft"><Link to={`/app/journal?scan=${encodeURIComponent(logId)}`}><NotebookPen />Log this trade</Link></Button>
+            )}
             <PdfButton title={title} getElement={() => ref.current} variant="default" />
           </div>
         </div>

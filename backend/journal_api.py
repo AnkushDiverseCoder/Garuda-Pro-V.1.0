@@ -1,0 +1,225 @@
+"""
+journal_api.py — the Trade Journal's web addresses (mounted by main.py).
+
+    GET    /api/journal                    -> trades + stats + lists (filters; Admin may pass ?user=)
+    POST   /api/journal/trades             -> add          PUT /api/journal/trades/{id} -> edit
+    POST   /api/journal/trades/{id}/close  -> close (all, or a part)
+    DELETE /api/journal/trades/{id}
+    POST   /api/journal/charges            -> Zerodha charges for legs (live, in the form)
+    POST   /api/journal/settings           -> my capital + risk % per trade
+    POST   /api/journal/import/zerodha     -> today's executed Zerodha trades (preview)
+    POST   /api/journal/import/file        -> a broker tradebook CSV / Excel (preview)
+    POST   /api/journal/import/apply       -> save the reviewed rows
+    GET    /api/journal/export.xlsx        -> Excel (trades + summary)
+    GET    /api/journal/from-scan/{id}     -> a new trade pre-filled from a scan report
+    GET    /api/admin/journal/team         -> every member's numbers (Admin)
+
+Each member works on their own trades only; the Admin can READ anyone's
+(?user=) but changes only their own.
+"""
+
+import datetime
+
+from fastapi import APIRouter, Body, Request
+from fastapi.responses import Response
+
+import auth
+import broker_import
+import charges
+import history
+import journal
+import kite_client as kite
+import market_hours as mh
+
+router = APIRouter()
+
+
+def _me(request: Request) -> dict:
+    return getattr(request.state, "user", None) or {}
+
+
+def _who(request: Request, user: str = "") -> str:
+    """Whose journal to read: your own, or anyone's for the Admin."""
+    me = _me(request)
+    if user and user != me.get("id") and me.get("role") == "admin":
+        return user
+    return me.get("id", "unknown")
+
+
+def _names() -> dict:
+    try:
+        return {u["id"]: u.get("name") or u["id"] for u in auth.list_users()}
+    except Exception:
+        return {}
+
+
+def _scan(hid: str):
+    """What the linked scan said, and how the evening checker scored it."""
+    r = history.get(hid)
+    if not r:
+        return {"id": hid, "missing": True}
+    m = r.get("meta") or {}
+    res = m.get("result") or {}
+    return {"id": hid, "title": r.get("title"), "name": r.get("scan_name"), "when": f"{r.get('date')} · {r.get('time')}",
+            "side": m.get("side"), "target": m.get("target"), "decision": m.get("decision") or (m.get("card") or {}).get("decision"),
+            "result": res.get("status"), "result_pnl": res.get("pnl_inr"), "result_how": res.get("how")}
+
+
+def _filters(start="", end="", status="", underlying="", strategy="", style="", q=""):
+    return {"start": start, "end": end, "status": status, "underlying": underlying, "strategy": strategy, "style": style, "q": q}
+
+
+@router.get("/api/journal")
+def journal_all(request: Request, start: str = "", end: str = "", status: str = "", underlying: str = "",
+                strategy: str = "", style: str = "", q: str = "", user: str = ""):
+    uid = _who(request, user)
+    trades = journal.list_trades(uid, _scan, **_filters(start, end, status, underlying, strategy, style, q))
+    return {"user": uid, "user_name": _names().get(uid, uid), "own": uid == _me(request).get("id"),
+            "trades": trades, "stats": journal.stats(uid, trades), "meta": journal.meta(uid)}
+
+
+def _err(e):
+    return {"error": str(e)}
+
+
+@router.post("/api/journal/trades")
+def journal_add(request: Request, payload: dict = Body(...)):
+    try:
+        return {"trade": journal.add(_me(request).get("id"), payload)}
+    except ValueError as e:
+        return _err(e)
+
+
+@router.put("/api/journal/trades/{tid}")
+def journal_edit(request: Request, tid: int, payload: dict = Body(...)):
+    try:
+        t = journal.update(_me(request).get("id"), tid, payload)
+    except ValueError as e:
+        return _err(e)
+    return {"trade": t} if t else {"error": "Trade not found."}
+
+
+@router.post("/api/journal/trades/{tid}/close")
+def journal_close(request: Request, tid: int, payload: dict = Body(...)):
+    part = payload.get("part")
+    try:
+        part = float(part) if part not in (None, "") else None
+        t = journal.close(_me(request).get("id"), tid, payload.get("exits") or [], payload.get("exit_at") or "", part)
+    except (ValueError, TypeError) as e:
+        return _err(e)
+    return {"trade": t} if t else {"error": "That trade is not open."}
+
+
+@router.delete("/api/journal/trades/{tid}")
+def journal_delete(request: Request, tid: int):
+    return {"ok": journal.delete(_me(request).get("id"), tid)}
+
+
+@router.post("/api/journal/charges")
+def journal_charges(payload: dict = Body(...)):
+    return charges.for_trade(payload.get("legs") or [], payload.get("style") or "Intraday", payload.get("underlying") or "")
+
+
+@router.post("/api/journal/settings")
+def journal_settings(request: Request, payload: dict = Body(...)):
+    return journal.set_settings(_me(request).get("id"), payload.get("capital"), payload.get("risk_pct"))
+
+
+def _preview(uid, trades, note):
+    trades = broker_import.annotate_against_open(trades, journal.open_single_legs(uid))
+    return {"preview": trades, "count": len(trades), "note": note}
+
+
+@router.post("/api/journal/import/zerodha")
+def journal_import_zerodha(request: Request):
+    uid = _me(request).get("id")
+    if not kite.is_connected().get("connected"):
+        return {"error": "Zerodha is not connected — open Settings and connect first."}
+    try:
+        raw = kite.get_kite().trades()
+    except Exception as e:
+        return {"error": f"Could not fetch trades from Zerodha: {e}"}
+    fills = broker_import.fills_from_kite(raw)
+    if not fills:
+        return {"preview": [], "count": 0, "note": "No executed trades in your Zerodha account today."}
+    trades = broker_import.net_to_trades(fills, source="Zerodha")
+    return _preview(uid, trades, f"{len(fills)} fills from Zerodha netted into {len(trades)} rows (today).")
+
+
+@router.post("/api/journal/import/file")
+def journal_import_file(request: Request, payload: dict = Body(...)):
+    parsed = broker_import.parse_upload(payload.get("filename") or "", payload.get("content_b64") or "")
+    if parsed.get("error") and not parsed.get("fills"):
+        return {"error": parsed["error"], "headers": parsed.get("headers", [])}
+    src = (payload.get("source") or "Tradebook").strip()
+    trades = broker_import.net_to_trades(parsed["fills"], source=src)
+    return _preview(_me(request).get("id"), trades, f"{len(parsed['fills'])} fills netted into {len(trades)} rows.")
+
+
+@router.post("/api/journal/import/apply")
+def journal_import_apply(request: Request, payload: dict = Body(...)):
+    return journal.apply_import(_me(request).get("id"), payload.get("rows") or [], payload.get("style") or "Intraday")
+
+
+@router.get("/api/journal/export.xlsx")
+def journal_export(request: Request, start: str = "", end: str = "", status: str = "", underlying: str = "",
+                   strategy: str = "", style: str = "", q: str = "", user: str = ""):
+    uid = _who(request, user)
+    trades = journal.list_trades(uid, **_filters(start, end, status, underlying, strategy, style, q))
+    name = _names().get(uid, uid)
+    span = f"{start or 'start'} to {end or mh.today_ist().isoformat()}"
+    data = journal.workbook(trades, journal.stats(uid, trades), f"Garuda Pro — Trade Journal · {name} · {span}")
+    safe = "".join(c for c in name if c.isalnum()) or "Member"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="Garuda_Trade_Journal_{safe}_{mh.today_ist().isoformat()}.xlsx"'})
+
+
+@router.get("/api/journal/from-scan/{hid}")
+def journal_from_scan(hid: str):
+    """A new trade filled in from a scan report (legs, quantity, stop, target)."""
+    r = history.get(hid)
+    if not r:
+        return {"error": "That scan report was not found."}
+    m = r.get("meta") or {}
+    tr = ((m.get("card") or {}).get("trade")) or {}
+    legs = []
+    lot = tr.get("lot_size") or m.get("lot_size") or 1
+    qty = tr.get("quantity") or ((tr.get("lots") or 1) * lot)
+    for l in tr.get("legs") or []:
+        if l.get("entry") is None:
+            continue
+        legs.append({"symbol": l.get("symbol") or f"{r.get('subject')} {l.get('strike')} {l.get('option_type')}",
+                     "instrument": l.get("option_type") or "CE", "strike": l.get("strike"),
+                     "expiry": tr.get("expiry") or m.get("expiry"), "side": l.get("action") or "BUY",
+                     "qty": qty, "entry": l.get("entry"), "exit": None})
+    if not legs:
+        return {"error": "This scan has no trade to log (NO TRADE)."}
+    risk = tr.get("max_loss")
+    if risk is None and tr.get("entry_premium") is not None and tr.get("stop_loss") is not None:
+        risk = round(abs(tr["entry_premium"] - tr["stop_loss"]) * qty, 2)
+    when = str(r.get("created_at") or "")[:16]
+    return {"prefill": {"underlying": r.get("subject") or m.get("target"), "segment": "F&O", "style": "Intraday",
+                        "strategy": str(m.get("decision") or (m.get("card") or {}).get("decision") or "").strip().capitalize(),
+                        "legs": legs, "entry_at": when or datetime.datetime.now().isoformat(timespec="minutes"),
+                        "stop_loss": tr.get("stop_loss"), "target": tr.get("target"), "risk_inr": risk,
+                        "scan_id": hid, "scan_followed": "followed", "source": "Scan"},
+            "scan": _scan(hid)}
+
+
+@router.get("/api/admin/journal/team")
+def journal_team(start: str = "", end: str = ""):
+    out = []
+    for u in auth.list_users():
+        trades = journal.list_trades(u["id"], start=start, end=end)
+        st = journal.stats(u["id"], trades)
+        last = max((t["entry_at"] or "" for t in trades), default="")
+        out.append({"id": u["id"], "name": u.get("name") or u["id"], "role": u.get("role"), "active": u.get("active", True),
+                    "trades": st["closed"], "open": st["open"], "win_rate": st["win_rate"], "net_pl": st["net_pl"],
+                    "profit_factor": st["profit_factor"], "expectancy": st["expectancy"], "max_drawdown": st["max_drawdown"],
+                    "avg_r": st["avg_r"], "mistakes_cost": st["mistakes_cost"], "risk_breaches": len(st["risk_breaches"]),
+                    "followed_scan": next((x for x in st["by_scan"] if x["name"] == "Followed the scan"), None),
+                    "curve": [p["cum"] for p in st["curve"]][-60:], "last_trade": last})
+    out.sort(key=lambda x: -(x["net_pl"] or 0))
+    tot = {"members": len(out), "trades": sum(x["trades"] for x in out), "net_pl": round(sum(x["net_pl"] for x in out), 2),
+           "mistakes_cost": round(sum(x["mistakes_cost"] for x in out), 2), "risk_breaches": sum(x["risk_breaches"] for x in out)}
+    return {"members": out, "total": tot}
