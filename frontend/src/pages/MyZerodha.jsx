@@ -40,7 +40,6 @@ function Body() {
           <ZerodhaValue className="xl:col-span-7" />
           <ZerodhaHealth className="xl:col-span-5" />
         </div>
-        <ZerodhaFuture />
         <ZerodhaAllocation />
         <ZerodhaHoldings />
         <div className="grid gap-4 lg:gap-5 2xl:gap-6 [&>*]:min-w-0 xl:grid-cols-12">
@@ -48,6 +47,7 @@ function Body() {
           <ZerodhaMovers className="xl:col-span-4" />
         </div>
         <ZerodhaToday />
+        <ZerodhaFuture />
       </div>
       <p className="text-xs text-muted-foreground">Prices refresh every minute while Zerodha is connected. Zerodha does not share buy dates or dividends, so yearly return (XIRR) is not shown.</p>
     </div>
