@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { CalendarClock, Hourglass, Percent, PiggyBank, ShoppingBag, Sparkles, Target } from 'lucide-react'
+import { CalendarClock, Hourglass, PiggyBank, Sparkles, Target } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, GrowthChart, Skeleton } from '@/components/ui'
 import { CalcField, CalcHero, CalcNote, CalcTable, CalcTick, CalcTile, TILE } from '@/components/common'
 import { usePortfolio, rupees } from '@/hooks/usePortfolio'
-import { futureCost, grow, lasts, lumpFor, monthFromNow, monthlyFor, rateFor, span, timeTo, todayMoney } from '@/lib/calc/goals'
+import { futureCost, grow, lasts, lumpFor, monthFromNow, monthlyFor, span, timeTo, todayMoney } from '@/lib/calc/goals'
 
 /* Money planner (owner, 12 Dec 2026): every question a person asks about the
    future of their money, starting from their own Zerodha value. All answers
@@ -14,8 +14,6 @@ const MODES = [
   { k: 'grow', l: 'What will I have?', icon: Sparkles },
   { k: 'monthly', l: 'Monthly for a goal', icon: Target },
   { k: 'when', l: 'When will I reach it?', icon: CalendarClock },
-  { k: 'rate', l: 'What return do I need?', icon: Percent },
-  { k: 'cost', l: 'Cost of a future goal', icon: ShoppingBag },
   { k: 'last', l: 'How long will it last?', icon: Hourglass },
 ]
 const GOALS = [[10e5, '10 L'], [25e5, '25 L'], [50e5, '50 L'], [1e7, '1 Cr'], [2e7, '2 Cr'], [5e7, '5 Cr']]
@@ -167,58 +165,6 @@ function WhenMode({ s, set, mine }) {
   )
 }
 
-function RateMode({ s, set, mine }) {
-  const months = Math.round(num(s.years) * 12)
-  const start = s.useMine ? mine : num(s.start)
-  const r = rateFor({ goal: num(s.goal), start, monthly: num(s.monthly), months, stepUp: num(s.stepUp) })
-  const say = r == null ? ['bad', 'More than 60% a year — not realistic. Give it more time or add more each month.']
-    : r <= 7 ? ['good', 'A fixed deposit or debt fund can usually give this.']
-      : r <= 12 ? ['good', 'Realistic for a long-term equity mutual fund (5 years or more).']
-        : r <= 16 ? ['warn', 'Needs a very good equity run — possible, not certain.']
-          : ['bad', 'Higher than most investors earn for long. Give it more time or add more each month.']
-  return (
-    <Two
-      inputs={<>
-        <Pick label="My goal" value={s.goal} onChange={(v) => set({ goal: v })} options={GOALS} suffix="₹" width="w-36" hint={`= ${short(num(s.goal))}`} />
-        {yearsPick(s.years, (v) => set({ years: v }), 'I want it in')}
-        <CalcField label="I can add every month" value={s.monthly} onChange={(v) => set({ monthly: v })} suffix="₹" />
-        <CalcField label="Raise it every year by" value={s.stepUp} onChange={(v) => set({ stepUp: v })} suffix="%" />
-        <StartPick s={s} set={set} mine={mine} />
-      </>}
-      results={<>
-        <CalcHero label="Return needed every year" value={r == null ? 'above 60%' : `${r.toFixed(1)}%`} note={`to turn ${short(start)} + ${rupees(num(s.monthly))} a month into ${short(num(s.goal))} in ${span(months)}`} />
-        <CalcNote tone={say[0]}>{say[1]}</CalcNote>
-      </>}
-    />
-  )
-}
-
-function CostMode({ s, set, mine }) {
-  const months = Math.round(num(s.years) * 12)
-  const later = futureCost({ today: num(s.cost), inflation: num(s.infl), months })
-  const start = s.useMine ? mine : num(s.start)
-  const r = monthlyFor({ goal: later, start, rate: num(s.rate), months, stepUp: num(s.stepUp) })
-  return (
-    <Two
-      inputs={<>
-        <CalcField label="What it costs today" value={s.cost} onChange={(v) => set({ cost: v })} suffix="₹" hint="A child’s education, a wedding, a house down-payment, a car…" />
-        {yearsPick(s.years, (v) => set({ years: v }), 'I need it in')}
-        <CalcField label="Its price rises every year by" value={s.infl} onChange={(v) => set({ infl: v })} suffix="%" hint="General inflation ≈ 6%; education ≈ 10%." />
-        <StartPick s={s} set={set} mine={mine} defaultOff />
-        {ratePick(s.rate, (v) => set({ rate: v }))}
-        <CalcField label="Raise the monthly amount every year by" value={s.stepUp} onChange={(v) => set({ stepUp: v })} suffix="%" />
-      </>}
-      results={<>
-        <CalcHero label={`It will cost in ${span(months)}`} value={rupees(later)} note={`${short(num(s.cost))} today, rising ${num(s.infl)}% a year`} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <CalcTile label="Invest every month" value={r.already ? '₹0' : rupees(r.monthly)} note={r.already ? 'what you set aside already covers it' : `for ${span(months)} at ${num(s.rate)}%`} tone={TILE.in} big />
-          <CalcTile label="Or one amount today" value={short(lumpFor({ goal: later, start, rate: num(s.rate), months }))} tone={TILE.plain} big />
-        </div>
-      </>}
-    />
-  )
-}
-
 function LastMode({ s, set, mine }) {
   const corpus = s.useMine ? mine : num(s.start)
   const r = lasts({ corpus, withdraw: num(s.withdraw), rate: num(s.rate), rise: num(s.rise) })
@@ -242,8 +188,8 @@ function LastMode({ s, set, mine }) {
 
 /* ---------------- shared bits ---------------- */
 
-function StartPick({ s, set, mine, label = 'Money I already have', defaultOff }) {
-  const on = s.useMine ?? !defaultOff
+function StartPick({ s, set, mine, label = 'Money I already have' }) {
+  const on = s.useMine
   return (
     <div className="space-y-2">
       <CalcTick checked={on} onChange={(v) => set({ useMine: v })} label={`${label}: my Zerodha value`} note={`${rupees(mine)} (holdings + mutual funds) — it keeps growing too.`} />
@@ -268,14 +214,13 @@ export function ZerodhaFuture({ className }) {
   const mine = t?.value || 0
   const defaults = useMemo(() => ({
     useMine: true, start: '0', monthly: String(Math.round(t?.monthly_sip || 0)), stepUp: '0', years: '10', rate: '12', infl: '6',
-    goal: '10000000', todayGoal: false, cost: '2000000', withdraw: '25000', rise: '6',
+    goal: '10000000', todayGoal: false, withdraw: '25000', rise: '6',
   }), [t?.monthly_sip])
   if (!t) return state === 'loading' ? <Skeleton className={cn('h-96 w-full rounded-3xl', className)} /> : null
   const s = { ...defaults, ...(st[mode] || {}) }
-  if (mode === 'cost' && st.cost?.useMine == null) s.useMine = false
-  if ((mode === 'when' || mode === 'rate') && !(st[mode]?.monthly)) s.monthly = String(Math.round(t.monthly_sip || 10000))
+  if (mode === 'when' && !(st[mode]?.monthly)) s.monthly = String(Math.round(t.monthly_sip || 10000))
   const set = (patch) => setSt((o) => ({ ...o, [mode]: { ...(o[mode] || {}), ...patch } }))
-  const Mode = { grow: GrowMode, monthly: MonthlyMode, when: WhenMode, rate: RateMode, cost: CostMode, last: LastMode }[mode]
+  const Mode = { grow: GrowMode, monthly: MonthlyMode, when: WhenMode, last: LastMode }[mode]
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">

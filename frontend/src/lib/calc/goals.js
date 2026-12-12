@@ -57,19 +57,6 @@ export function timeTo({ goal, start = 0, monthly = 0, rate, stepUp = 0 }) {
   return null
 }
 
-/* The yearly return needed to reach `goal` in `months`. null = above 60 %. */
-export function rateFor({ goal, start = 0, monthly = 0, months, stepUp = 0 }) {
-  const at = (r) => grow({ start, monthly, rate: r, months, stepUp }).value
-  if (at(0) >= goal) return 0
-  if (at(60) < goal) return null
-  let lo = 0, hi = 60
-  for (let k = 0; k < 60; k++) {
-    const mid = (lo + hi) / 2
-    if (at(mid) >= goal) hi = mid; else lo = mid
-  }
-  return hi
-}
-
 /* Living off the money: take `withdraw` a month (raised by `rise` % each
    year), the rest keeps earning `rate`. How long does it last? */
 export function lasts({ corpus, withdraw, rate, rise = 0 }) {
