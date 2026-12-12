@@ -46,16 +46,16 @@ Status: ⬜ not started · 🟨 in progress · 🟦 waiting for owner check · �
 | 11 | Analysis | **Option Chain** ✅ (A market picture, B chain, C OI build-up, D option S/R walls; Nifty50/BankNifty/Sensex + every F&O stock; whole team; price-based S/R left out). **My Analysis** = the owner's own technical + fundamental stock scanner (Nifty50 / Next 50 / 100 / 500…), new name — LAST stage, only after discussion. ~~Stock/Index Trend, OI Analysis, Support & Resistance, Institutional S/R, Fundamental Scan, Near the Highs~~ removed / folded into Option Chain | 🟨 Option Chain done · My Analysis last |
 | 12 | ~~Analysis II~~ | merged into Cycle 11 | ⏸️ |
 | 13 | ~~Analysis III~~ | REMOVED by owner 11 Dec | ⏸️ |
-| 14 | Panchang | Panchang page (+ dashboard Panchang goes live) — only after discussion with the owner | ⬜ (discuss first) |
+| 14 | Panchang | Panchang page (+ dashboard Panchang goes live) — owner 12 Dec: Panchang is NEEDED; plan proposed, waiting for his decision | ⬜ (discuss first) |
 | 15 | Trade Journal | Owner approved all 7 additions (12 Dec): log from a scan, multi-leg trades, Zerodha charges, risk in R + 2% limit, emotion & mistake tags, deeper stats, monthly PDF — plus Admin team view; F&O, equity, swing. Everything the old journal had (add/edit/close/part close/delete, Zerodha + tradebook import with review, Excel) | ✅ |
-| 16 | Planning tools | Calculator, Smart Invest — only after discussion with the owner | ⬜ (discuss first) |
+| 16 | Planning tools | Calculator — only after discussion with the owner (~~Smart Invest~~ REMOVED by owner 12 Dec) | ⬜ (discuss first) |
 | 17 | ~~Options Lab~~ | REMOVED by owner 11 Dec | ⏸️ |
 | 18 | ~~ETF plan~~ | REMOVED by owner 11 Dec | ⏸️ |
 | 19 | ~~Study~~ | REMOVED by owner 11 Dec | ⏸️ |
-| 20 | Manuals | Manuals page + PDFs | ⬜ |
-| 21 | Client Ledger I | Establishments, Heads & Banks (masters) | ⬜ |
-| 22 | Client Ledger II | Daily Entries, Bank Import, Reconciliation | ⬜ |
-| 23 | Client Ledger III | Compliance, Party Ledger, Aging, Trial Balance, Month End | ⬜ |
+| 20 | ~~Manuals~~ | REMOVED by owner 12 Dec | ⏸️ |
+| 21 | ~~Client Ledger I~~ | REMOVED by owner 12 Dec | ⏸️ |
+| 22 | ~~Client Ledger II~~ | REMOVED by owner 12 Dec | ⏸️ |
+| 23 | ~~Client Ledger III~~ | REMOVED by owner 12 Dec | ⏸️ |
 | — | Parked | Pages that were not in the old menu (section 6) | ⏸️ |
 | — | Never carried over | Common Market View, Dec Expiry Scanner, My Stock Desk, Momentum Watchlist (old-app pages; owner 11 Dec: not wanted in Pro) | ⏸️ |
 
@@ -513,6 +513,7 @@ The new app reads the **same file names** from the **same folder**. **Owner to c
 
 | Date | Cycle | What landed | Commit | Owner OK |
 |---|---|---|---|---|
+| 12 Dec 2026 | Menu + 8 Scan History | Menu: Smart Invest, Client Ledger (10 pages) and Manuals removed (Panchang kept — owner corrected). Scan History light Pro look: six tinted summary tiles (reports, trade calls, won, lost, hit ratio, net result), soft filter bar with Buying/Selling switch, rows grouped by day with the day's net, coloured edge per result, solid ▲ Won / ▼ Lost chips. Bug fixed: /api/history dropped the evening result, so the list never showed Won/Lost. Tested with sample scans (desktop + phone 375). | (pending) | waiting |
 | 12 Dec 2026 | 15 Trade Journal | Owner: "all 1 to 7, admin team view, 2% risk, F&O equity and swing trades too … prepare like pro". New store journal_pro.db (old journal.db copied once, read-only) with multi-leg trades; charges.py (Zerodha rates, auto, can be typed instead); risk from the stop or typed, R-multiple, capital + risk % per member with over-limit flag; emotion + 9 mistake tags → what each mistake cost; stats: profit factor, expectancy, drawdown, streaks, R, hold time, equity curve, daily P&L calendar, month / weekday / entry hour / strategy / instrument / style / scan-followed; Zerodha today + tradebook file import with a review screen (closes open trades FIFO); Excel; monthly PDF (overview + insights + register). Page /app/journal: Overview / Trades / Insights / Team (Admin: every member, open one read-only). "Log this trade" on saved option reports pre-fills legs, stop, target and links the scan's evening result. Tested on a test copy with sample trades (scan log, half close, import, team, PDF layout, Excel, phone 375). | 15da5f6 | ✅ "Yes, save and push" |
 | 12 Dec 2026 | 11 Option Chain + six | Owner: "add all six along with spot color fix". (1) Futures: near-month price, premium/discount, OI change, build-up. (2) OI & PCR through the day: new oi_trail.py records totals on every view + a 3-minute poller in market hours (3 indices + any contract viewed today), 7-day files. (3) Wall shift vs yesterday (biggest call/put wall from yesterday's OI). (4) Premium cheap/fair/costly: ATM IV ÷ real 20-day movement, + India VIX place in its 1-yr range for indices. (5) Conviction scorecard: PCR level, PCR since morning, today's OI flow (needs a clear 10% gap), futures, wall shift, price vs max pain → verdict when one side leads by 2+ (IV shown separately as it says cheap/costly, not up/down). (6) Most traded strikes. Spot change now a bright ▲/▼ chip; hero notes brighter. Tested on a pretend-Zerodha copy (Nifty with a made-up morning trail, Sensex, Reliance; phone 375). | b310d91 | ✅ "add all six … and push" |
 | 11 Dec 2026 | 11 Analysis — Option Chain | Owner approved A–D, no E, all F&O stocks, whole team. option_chain.py (old maths: yesterday's OI once a day, Black-Scholes IV, build-up LB/SB/SC/LU, max pain, plain-English readouts) + Sensex; /api/option-chain(+/underlyings). Page /app/analysis/option-chain: index buttons + any F&O stock + expiry; A picture (spot, VIX, PCR, max pain, ATM straddle + expected range, ATM IV, total OI) with verdict; D top-3 call walls at/above price (red) and put walls at/below price (green), distance and stronger/weaker today; C build-up counts, readouts, biggest OI changes; B chain with OI bars, walls coloured, ITM shaded, spot line, build-up tags; refresh every minute; A4 PDF. Tested on a pretend-Zerodha copy (Nifty, Sensex, Reliance, 2nd expiry, PDF, phone 375). | 23e06e4 | ✅ "complete and push" |

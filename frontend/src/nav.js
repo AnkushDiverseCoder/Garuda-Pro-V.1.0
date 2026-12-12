@@ -1,6 +1,6 @@
 import {
-  BookOpen, Building2, Calculator, History, Landmark, LayoutDashboard,
-  LineChart, MoonStar, NotebookPen, Radar, Settings, WandSparkles,
+  Building2, Calculator, History, LayoutDashboard,
+  LineChart, MoonStar, NotebookPen, Radar, Settings,
 } from 'lucide-react'
 
 /*
@@ -8,6 +8,8 @@ import {
   ETF Se Sthir Bhavishya, BTST / STBT, Akhilesh Scan, Walk in Knowledge Garden,
   and every Analysis page except Option Chain + My Analysis. Also never carried
   over: Common Market View, Dec Expiry Scanner, My Stock Desk, Momentum Watchlist.
+  Removed by the owner on 12 Dec 2026: Smart Invest, Client Ledger (all ten
+  pages) and Manuals. Panchang STAYS (owner wants it; plan to be discussed).
 
   Garuda Pro — the ONE menu file. The left rail, its sub-menu panel, the phone
   menu sheet AND the routes are all generated from this list, so the menu is
@@ -35,21 +37,7 @@ export const NAV = [
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },
   { label: 'Calculator', icon: Calculator, to: '/app/calculator', note: 'Trading & investing calculators — position sizing, risk, SIP, SWP and loan EMI, with charts.' },
-  { label: 'Smart Invest', icon: WandSparkles, to: '/app/smart-invest', note: 'Plan a lumpsum + SIP with step-up, top-ups and withdrawals — milestones, your actual return, and scenarios side by side.' },
   { label: 'Scan History', icon: History, to: '/app/history', note: 'Every completed scan saved with name, date & time — re-open any report as a PDF.' },
-  { label: 'Client Ledger', icon: Landmark, children: [
-    { label: 'Daily Entries', to: '/app/ledger/entries', note: 'Money in, challans paid. One entry per event — the day book of the office.' },
-    { label: 'Bank Import', to: '/app/ledger/bank-import', note: 'Upload the bank statement — deposits arrive already matched to a client, waiting to be approved rather than typed.' },
-    { label: 'Compliance', to: '/app/ledger/compliance', note: 'What is still to file this month, and what every late challan cost in days.' },
-    { label: 'Party Ledger', to: '/app/ledger/party', note: 'A full statement for any client — what came in, what went out, and what is still held.' },
-    { label: 'Aging', to: '/app/ledger/aging', note: 'Who has been sitting in deficit, and for how long — money the office funded and has not got back.' },
-    { label: 'Trial Balance', to: '/app/ledger/trial-balance', note: 'Every balance on one page, and the proof the two sides agree.' },
-    { label: 'Reconciliation', to: '/app/ledger/reconcile', note: 'Bank book, and the proof your ledger agrees with what the bank actually shows.' },
-    { label: 'Month End', to: '/app/ledger/month-end', note: 'Charge the monthly fees, then close the month so nothing can change behind you.' },
-    { label: 'Establishments', to: '/app/ledger/establishments', note: 'The client master — names, fees and codes, with a bulk upload template.' },
-    { label: 'Heads & Banks', to: '/app/ledger/setup', note: 'The statutory heads money is paid under, and the bank accounts it moves through.' },
-  ] },
-  { label: 'Manuals', icon: BookOpen, to: '/app/manual', note: 'User manual and the Zerodha / API connection guide — readable on screen or as PDF.' },
   { label: 'Settings', icon: Settings, to: '/app/settings', note: 'Kite connection, user & feature assignment (Admin), backups, preferences.' },
 ]
 
