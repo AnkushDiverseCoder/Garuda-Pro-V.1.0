@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { Loader2, Play, ShieldCheck } from 'lucide-react'
 import { Alert, Button, Card, Skeleton, Tabs, TabsList, TabsTrigger } from '@/components/ui'
-import { KiteGate, SymbolPicker } from '@/components/common'
+import { KiteGate, PanchangNote, SymbolPicker } from '@/components/common'
 import { useFnoStocks, useOptionScan } from '@/hooks/useOptionScan'
 import { OptionReport, ScanTiming } from '@/widgets'
 
@@ -23,6 +23,7 @@ function ScanTab({ side, tab }) {
 
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
+      <PanchangNote />
       <Card className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
         <div className="min-w-0 flex-1 basis-72">
           <p className="font-semibold">{isStock ? 'Pick one F&O stock to scan' : `Scan ${tab.name} now`}</p>

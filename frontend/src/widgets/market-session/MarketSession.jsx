@@ -3,8 +3,7 @@ import { Card } from '@/components/ui'
 import { useMarketSession } from '@/hooks/useMarket'
 
 /* Dark card: NSE session status + IST clock + session bar.
-   (The Panchang tiles were made-up sample text; they return with the
-   Panchang cycle, on real data.) */
+   (Panchang now lives in its own Dashboard strip, PanchangStrip, on real data.) */
 export function MarketSession({ className }) {
   const { data: st } = useMarketSession()
   const pct = Math.round(Math.min(1, Math.max(0, st.frac)) * 100)

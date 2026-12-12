@@ -1,7 +1,7 @@
 import { KiteLock, LiveBadge } from '@/components/common'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { useLiveState } from '@/hooks/useMarket'
-import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
+import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PanchangStrip, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
 
 /* Overview — layout only. Every block is an independent widget (src/widgets).
    Live Zerodha data; until this user connects Zerodha the live area is
@@ -13,6 +13,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <LiveBadge connected={live.connected} phase={live.phase} />
+      <PanchangStrip />
       <KiteLock className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <IndexStrip />
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5 2xl:gap-6">

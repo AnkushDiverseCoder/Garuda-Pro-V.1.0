@@ -70,6 +70,43 @@ def minutes(t: datetime.datetime | None = None) -> int:
     return t.hour * 60 + t.minute
 
 
+# ---- NSE trading holidays (Equity + Equity Derivatives) ----------------------
+# Weekday closures only. Source: NSE circular NSE/CMTR/71775 (12-Dec-2025) plus
+# NSE/CMTR/72260 (12-Jan-2026), which added 15-Jan-2026 for the Maharashtra
+# municipal elections. NSE publishes each new year's list around mid-December:
+# ADD THE NEXT YEAR HERE when it is out. A year missing here is reported as
+# "holidays not known" - never silently treated as all-open.
+NSE_HOLIDAYS = {
+    2026: {
+        "2026-01-15": "Municipal Corporation Election, Maharashtra",
+        "2026-01-26": "Republic Day",
+        "2026-03-03": "Holi",
+        "2026-03-26": "Shri Ram Navami",
+        "2026-03-31": "Shri Mahavir Jayanti",
+        "2026-04-03": "Good Friday",
+        "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+        "2026-05-01": "Maharashtra Day",
+        "2026-05-28": "Bakri Id",
+        "2026-06-26": "Muharram",
+        "2026-09-14": "Ganesh Chaturthi",
+        "2026-10-02": "Mahatma Gandhi Jayanti",
+        "2026-10-20": "Dussehra",
+        "2026-11-10": "Diwali-Balipratipada",
+        "2026-11-24": "Prakash Gurpurb Sri Guru Nanak Dev",
+        "2026-12-25": "Christmas",
+    },
+}
+
+
+def holidays_known(year: int) -> bool:
+    return year in NSE_HOLIDAYS
+
+
+def nse_holiday(d: datetime.date):
+    """The holiday's name if NSE is shut for trading on this weekday, else None."""
+    return NSE_HOLIDAYS.get(d.year, {}).get(d.isoformat())
+
+
 def is_weekend(t: datetime.datetime | None = None) -> bool:
     return (t or now_ist()).weekday() >= 5
 
