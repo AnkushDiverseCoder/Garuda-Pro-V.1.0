@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Activity, BookOpen, Calculator, Gauge, ListChecks, NotebookPen, ShieldAlert, Sigma, Ticket } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { printElement, renderMarkdown } from '@/lib/pdf'
-import { Badge, Button } from '@/components/ui'
+import { Badge, Button, MoveChip } from '@/components/ui'
 import { PdfButton } from '@/components/common'
 import { Figure, FilterList, LegChips, LegText, OiChart, Pairs, ProbBars, Section, SplitMeter, inr, legTone, num } from './parts'
 
@@ -81,17 +81,19 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 print:grid-cols-6">
           {[
-            ['Spot', num(chart?.spot ?? result.spot), ch != null ? `${ch >= 0 ? '+' : ''}${ch}% today` : null, ch == null ? '' : ch >= 0 ? 'text-success' : 'text-danger'],
+            ['Spot', num(chart?.spot ?? result.spot), ch != null ? `${ch > 0 ? '+' : ''}${ch}% today` : null, ch],
             ['Open · Prev close', chart?.open != null ? `${num(chart.open)}` : null, chart?.prev_close != null ? `prev ${num(chart.prev_close)}` : null],
             ['Gap', card?.gap?.type || (chart?.gap_pct != null ? `${chart.gap_pct}%` : null), card?.gap?.direction || (chart?.gap_pct != null ? `${chart.gap_pct}%` : null)],
             ['India VIX', num(chart?.vix), chart?.vix_prev != null && chart?.vix != null ? `prev ${num(chart.vix_prev)}` : null],
             ['Expiry', shortDate(chart?.expiry || result.expiry), chart?.dte != null ? `${chart.dte} day${chart.dte === 1 ? '' : 's'} left` : null],
             ['Lot size · PCR', num(chart?.lot_size ?? result.lot_size, 0), chart?.pcr != null ? `PCR ${chart.pcr}` : null],
-          ].map(([k, v, n, tone]) => (
+          ].map(([k, v, n, move]) => (
             <div key={k} className="min-w-0 rounded-xl bg-white/10 px-3 py-2">
               <p className="truncate text-[11px] opacity-70">{k}</p>
               <p className="truncate text-base font-bold tabular-nums">{v ?? '—'}</p>
-              {n && <p className={cn('truncate text-[11px] opacity-80', tone)}>{n}</p>}
+              {n && (move != null
+                ? <MoveChip value={move} className="mt-0.5">{n}</MoveChip>
+                : <p className="truncate text-[11px] opacity-80">{n}</p>)}
             </div>
           ))}
         </div>

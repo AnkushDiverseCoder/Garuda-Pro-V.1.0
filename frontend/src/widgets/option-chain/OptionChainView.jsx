@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { Activity, ArrowDownRight, ArrowUpRight, BarChart3, Check, Gauge, Layers, LineChart, Minus, MoveVertical, ShieldHalf, Sigma, TrendingUp, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Card } from '@/components/ui'
+import { Badge, Card, MoveChip } from '@/components/ui'
 import { PdfButton } from '@/components/common'
 
 const n2 = (v, d = 2) => (v == null || v === '' ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: d }))
@@ -298,7 +298,7 @@ export function OptionChainView({ data: d, className }) {
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8 print:grid-cols-8">
           {[
-            ['Spot', n2(p.spot), p.change != null ? `${p.change >= 0 ? '▲ +' : '▼ '}${n2(p.change)} (${p.change_pct}%)` : null, p.change != null ? (p.change >= 0 ? 'bg-success' : 'bg-danger') : null],
+            ['Spot', n2(p.spot), p.change != null ? `${p.change > 0 ? '+' : ''}${n2(p.change)} (${p.change_pct}%)` : null, p.change],
             ['India VIX', n2(p.vix), p.vix_prev != null ? `prev ${n2(p.vix_prev)}` : null],
             ['PCR', p.pcr ?? '—', p.pcr == null ? null : p.pcr > 1.1 ? 'leans bullish' : p.pcr < 0.9 ? 'leans bearish' : 'balanced'],
             ['Max pain', n2(p.max_pain, 0), p.max_pain != null && p.spot != null ? `${n2(p.max_pain - p.spot, 0)} pts from spot` : null],
@@ -310,8 +310,8 @@ export function OptionChainView({ data: d, className }) {
             <div key={k} className="min-w-0 rounded-xl bg-white/10 px-3 py-2">
               <p className="truncate text-[11px] opacity-80">{k}</p>
               <p className="truncate text-base font-bold tabular-nums">{v}</p>
-              {note && (c
-                ? <span className={cn('mt-0.5 inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-bold text-white', c)}>{note}</span>
+              {note && (c != null
+                ? <MoveChip value={c} className="mt-0.5">{note}</MoveChip>
                 : <p className="truncate text-[11px] opacity-90">{note}</p>)}
             </div>
           ))}

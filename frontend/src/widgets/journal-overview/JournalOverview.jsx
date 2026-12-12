@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Activity, CalendarDays, Flame, ShieldAlert, Target, TrendingDown, TrendingUp, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { MoveChip } from '@/components/ui'
 import { compactInr, holdText, inr, num, plTone } from '@/lib/journal'
 
 function Panel({ title, icon, aside, children, className }) {
@@ -69,7 +70,7 @@ function Curve({ pts }) {
       </svg>
       {h && (
         <div className="pointer-events-none absolute right-2 top-2 rounded-xl bg-ink px-3 py-1.5 text-xs text-ink-foreground shadow-lift">
-          Trade #{h.id} · {h.date} · <b className={h.pl >= 0 ? 'text-success' : 'text-danger'}>{inr(h.pl, { sign: true })}</b> · total {inr(h.cum, { sign: true })}
+          Trade #{h.id} · {h.date} · <MoveChip value={h.pl} className="text-xs">{inr(Math.abs(h.pl))}</MoveChip> · total {inr(h.cum, { sign: true })}
         </div>
       )}
     </div>

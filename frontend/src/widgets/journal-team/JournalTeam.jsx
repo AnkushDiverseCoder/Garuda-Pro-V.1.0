@@ -1,6 +1,6 @@
 import { ArrowUpRight, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui'
+import { Button, MoveChip } from '@/components/ui'
 import { compactInr, inr, plTone, when } from '@/lib/journal'
 
 function Spark({ pts }) {
@@ -18,9 +18,13 @@ export function JournalTeam({ members, total, period, onOpen, className }) {
       <section className="rounded-2xl bg-hero p-5 text-hero-foreground shadow-lift sm:p-6">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary"><Users className="size-4" />Team journal · {period}</p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {[['Members', total?.members ?? 0], ['Closed trades', total?.trades ?? 0], ['Team net P&L', inr(total?.net_pl, { sign: true })],
-            ['Mistakes cost', inr(-(total?.mistakes_cost || 0))], ['Over risk limit', total?.risk_breaches ?? 0]].map(([k, v, c]) => (
-            <div key={k} className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-[11px] opacity-80">{k}</p><p className={cn('text-xl font-bold tabular-nums', c)}>{v}</p></div>
+          {[['Members', total?.members ?? 0], ['Closed trades', total?.trades ?? 0], ['Team net P&L', inr(Math.abs(total?.net_pl || 0)), total?.net_pl ?? 0],
+            ['Mistakes cost', inr(-(total?.mistakes_cost || 0))], ['Over risk limit', total?.risk_breaches ?? 0]].map(([k, v, move]) => (
+            <div key={k} className="rounded-xl bg-white/10 px-3 py-2.5"><p className="text-[11px] opacity-80">{k}</p>
+              {move != null
+                ? <p className="mt-0.5"><MoveChip value={move} className="px-2.5 py-1 text-base">{move === 0 ? v : `${move > 0 ? 'Profit' : 'Loss'} ${v}`}</MoveChip></p>
+                : <p className="text-xl font-bold tabular-nums">{v}</p>}
+            </div>
           ))}
         </div>
       </section>
