@@ -2,16 +2,17 @@ import { useSearchParams } from 'react-router-dom'
 import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { useQualityList } from '@/hooks/useQualityList'
-import { AnalysisSteps, QualityList } from '@/widgets'
+import { AnalysisSteps, QualityChanges, QualityList } from '@/widgets'
 
 /* Analysis → My Analysis (owner, 13 Dec 2026). Layout only.
-   Part 1: NIFTY 500 → 6 company checks → Investable / Watchlist / Avoid.
+   Part 1: NIFTY 500 → 6 company checks → Strong company / Watchlist / Avoid,
+   what changed, my stars, Excel + TradingView list.
    Part 2: chart entry scan on the Investable list — after the owner's rules.
-   ?g=investable|watch|avoid|all opens that group. */
+   ?g=investable|watch|avoid|stars|all opens that group. */
 const CHECKS = [
   ['Sales & profit growing', 'Rising in most of the last 5 years, and higher than 5 years ago'],
-  ['Debt to equity below 0.5', 'Not used for banks and finance companies'],
-  ['ROE above 15%', 'It earns well on the money it uses'],
+  ['Debt to equity below 0.5', 'Banks & finance: return on assets above 1% instead'],
+  ['ROE above 15%', 'It earns well on the money it uses (banks & finance: above 12%)'],
   ['Promoter holding above 50%', 'And not falling; not used when there is no promoter group'],
   ['Cash from operations positive', 'Latest year and last 12 months — the profit is real cash'],
   ['Market cap above ₹5,000 Cr', 'Not a penny or operator stock'],
@@ -52,6 +53,8 @@ export default function MyAnalysis() {
           </div>
         ))}
       </div>
+
+      <QualityChanges />
 
       <div id="part1-list" className="scroll-mt-20">
         <QualityList grade={grade} onGrade={(g) => setParams({ g }, { replace: true })} />

@@ -46,7 +46,7 @@ export function AnalysisSteps({ onPick, className }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Part 2 · When to buy</p>
             <h3 className="text-lg font-semibold">Final entry scan</h3>
-            <p className="text-sm text-muted-foreground">Our own chart concepts — H_M Combo, Garuda KISS Pro and more — will scan <b>only the {counts.investable ?? 0} Investable stocks</b> and say Ready to buy, Wait or Exit.</p>
+            <p className="text-sm text-muted-foreground">Our own chart concepts — H_M Combo, Garuda KISS Pro and more — will scan <b>only the {counts.investable ?? 0} Strong companies</b> and say Ready to buy, Wait or Exit.</p>
           </div>
         </div>
         <ul className="mt-4 space-y-1.5 text-sm">

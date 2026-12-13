@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { req } from '@/lib/api'
+import { downloadFile, req } from '@/lib/api'
 import { useShared } from './useShared'
 
 /*
-  My Analysis → Part 1 "Investable list" (owner, 13 Dec 2026) — the ONE place
-  this logic lives. The server grades every NIFTY 500 stock with the 6 company
-  checks (backend/quality_list.py); this hook loads that list, keeps asking
-  while the server is still building it, and filters it for the page.
-  Works without Zerodha.
+  My Analysis → Part 1 "Strong company" list (owner, 13 Dec 2026) — the ONE
+  place this logic lives. The server grades every NIFTY 500 stock with the 6
+  company checks (backend/quality_list.py); this hook loads that list, keeps
+  asking while the server is still building it, filters it for the page, and
+  keeps each person's own stars. Works without Zerodha.
+  (The grade key stays 'investable' on the server; people see "Strong company".)
 */
 export const GRADES = {
-  investable: { label: 'Investable', short: 'Investable', tone: 'success', text: 'All 6 checks pass — a good company. Only these go to Part 2.' },
+  investable: { label: 'Strong company', short: 'Strong', tone: 'success', text: 'All 6 checks pass — a financially strong business. Only these go to Part 2. Strong does not mean “buy now”.' },
   watch: { label: 'Watchlist', short: 'Watch', tone: 'butter', text: '4 or 5 checks pass — keep an eye on it and check again after the next results.' },
   avoid: { label: 'Avoid', short: 'Avoid', tone: 'danger', text: '3 or fewer checks pass — stay away for now.' },
 }
@@ -38,13 +39,36 @@ export function useQualityList() {
   }
 
   const rows = d.rows || []
+  const bySymbol = useMemo(() => Object.fromEntries(rows.map((x) => [x.symbol, x])), [rows])
   const sectors = useMemo(() => [...new Set(rows.map((x) => x.industry).filter(Boolean))].sort(), [rows])
   return {
     state: r.state, error: r.error || d.error || '', reload: r.reload, refresh, refreshing: busy || building,
-    rows, sectors, counts: d.counts || { investable: 0, watch: 0, avoid: 0 }, total: d.total || 0,
-    builtAt: d.built_at || '', building, promoterFound: d.promoter_found !== false,
+    rows, bySymbol, sectors, counts: d.counts || { investable: 0, watch: 0, avoid: 0 }, total: d.total || 0,
+    changes: d.changes || [], builtAt: d.built_at || '', building, promoterFound: d.promoter_found !== false,
   }
 }
+
+/* Each person's own starred stocks (kept on the server, so every device sees them). */
+export function useAnalysisStars() {
+  const r = useShared('analysis:stars', () => req('/api/analysis/stars'))
+  const list = r.data?.stars || []
+  const toggle = async (symbol) => {
+    const on = !list.includes(symbol)
+    await req('/api/analysis/stars', { method: 'POST', body: JSON.stringify({ symbol, on }) })
+    await r.reload({ quiet: true })
+  }
+  return { stars: list, isStar: (s) => list.includes(s), toggle }
+}
+
+/* Excel of exactly the stocks on screen. */
+export function downloadQualityExcel(symbols, label) {
+  const q = new URLSearchParams({ symbols: symbols.join(','), label })
+  const day = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '')
+  return downloadFile(`/api/analysis/quality/export.xlsx?${q}`, `My Analysis_${label}_${day}.xlsx`)
+}
+
+/* TradingView writes '-' in an NSE symbol as '_' (BAJAJ-AUTO → NSE:BAJAJ_AUTO). */
+export const tvName = (s) => s.replace(/-/g, '_')
 
 const SORTS = {
   passed: (a, b) => b.passed - a.passed || (b.mcap_cr || 0) - (a.mcap_cr || 0),
@@ -55,11 +79,11 @@ const SORTS = {
 }
 const roe = (x) => x.checks?.[2]?.value
 
-/* f = { grade: 'investable'|'watch'|'avoid'|'all', q, sector, hideCostly, sort } */
+/* f = { grade: 'investable'|'watch'|'avoid'|'stars'|'all', stars: [...], q, sector, hideCostly, sort } */
 export function filterQuality(rows, f) {
   const q = (f.q || '').trim().toUpperCase()
   return rows
-    .filter((x) => f.grade === 'all' || x.grade === f.grade)
+    .filter((x) => f.grade === 'all' || (f.grade === 'stars' ? (f.stars || []).includes(x.symbol) : x.grade === f.grade))
     .filter((x) => !f.sector || x.industry === f.sector)
     .filter((x) => !f.hideCostly || !x.costly)
     .filter((x) => !q || x.symbol.includes(q) || (x.company || '').toUpperCase().includes(q))

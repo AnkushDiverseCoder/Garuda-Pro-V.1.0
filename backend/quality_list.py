@@ -1,4 +1,4 @@
-"""quality_list.py — My Analysis, Part 1: the "Investable list" (owner, 13 Dec 2026).
+"""quality_list.py — My Analysis, Part 1: the "Strong company" list (owner, 13 Dec 2026).
 
 The owner's two-step idea:
   Part 1  filter the NIFTY 500 with 6 simple company checks → a watchlist of
@@ -9,8 +9,12 @@ The owner's two-step idea:
 The 6 checks (same as the owner's "Stock Investing Rules" PDF):
   1  Sales AND net profit growing in most of the last 5 years, and higher
      than 5 years ago (yearly figures; a newer company needs 3+ years)
-  2  Debt to equity below 0.5                       (banks / NBFC / insurance: not used — loans are their business)
-  3  ROE above 15%
+  2  Debt to equity below 0.5
+     Banks / NBFC / insurance (lending is their business, so debt is normal):
+     Return on assets above 1% instead.
+  3  ROE above 15%   (banks / finance: above 12% — they earn on a thin
+     margin over a very large balance sheet; NPA figures are not in any free
+     list, so bad loans are not checked)
   4  Promoter holding above 50% and not falling by more than 0.5% in a
      quarter. A company with NO promoter group (ITC, HDFC Bank, L&T ...) is
      professionally run — the check is not used for it. Pledge: NSE's free
@@ -19,7 +23,10 @@ The 6 checks (same as the owner's "Stock Investing Rules" PDF):
   5  Cash flow from operations positive in the latest financial year AND the
      last 12 months (the free screener has no older yearly cash-flow figures)
   6  Market cap above Rs 5,000 Cr
-Grade:  all 6 → "investable"   4-5 → "watch"   0-3 → "avoid".
+Grade:  all 6 → "investable" (shown as "Strong company")   4-5 → "watch"   0-3 → "avoid".
+What changed: every rebuild compares each grade with the last build and keeps
+the moves of the last 120 days (a move caused only by a figure going missing
+is not recorded — that is a data gap, not a change in the company).
 A number nobody published counts as NOT passed and is shown as "No data".
 Price sense (not part of the grade): PE more than 2× the industry's middle PE
 (median of the NIFTY 500 companies in the same industry) → "Costly now".
@@ -50,13 +57,15 @@ _FILE = Path(config.data_path("quality_list.json"))
 _TV = "https://scanner.tradingview.com/india/scan"
 _SHP = "https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&from_date={a}&to_date={b}"
 _COLS = ["name", "description", "close", "market_cap_basic", "price_earnings_ttm", "return_on_equity",
-         "debt_to_equity", "total_revenue_fy_h", "net_income_fy_h", "cash_f_operating_activities_ttm",
+         "debt_to_equity", "return_on_assets", "total_revenue_fy_h", "net_income_fy_h", "cash_f_operating_activities_ttm",
          "cash_f_operating_activities_fy", "sector", "industry"]
 MAX_AGE = 20 * 3600          # rebuild when the saved list is older than this
 MIN_GAP = 600                # a manual refresh at most every 10 minutes
 CR = 1e7                     # one crore
 
-RULES = {"min_mcap_cr": 5000, "max_de": 0.5, "min_roe": 15, "min_promoter": 50, "pe_costly_x": 2}
+RULES = {"min_mcap_cr": 5000, "max_de": 0.5, "min_roe": 15, "min_promoter": 50, "pe_costly_x": 2,
+         "fin_min_roa": 1, "fin_min_roe": 12}
+KEEP_DAYS = 120
 _FIN = re.compile(r"bank|financ|insurance|nbfc|housing finance|investment", re.I)
 
 _lock = threading.Lock()
@@ -176,7 +185,8 @@ def _grade(stock: dict, tv: dict, prom) -> dict:
     mcap_cr = mcap / CR if mcap is not None else None
     s_ok, s_up, s_n, s_chg = _growth(_hist(tv.get("total_revenue_fy_h")))
     p_ok, p_up, p_n, p_chg5 = _growth(_hist(tv.get("net_income_fy_h")))
-    de, roe = _num(tv.get("debt_to_equity")), _num(tv.get("return_on_equity"))
+    de, roe, roa = _num(tv.get("debt_to_equity")), _num(tv.get("return_on_equity")), _num(tv.get("return_on_assets"))
+    min_roe = RULES["fin_min_roe"] if fin else RULES["min_roe"]
     cfo_fy, cfo_ttm = _num(tv.get("cash_f_operating_activities_fy")), _num(tv.get("cash_f_operating_activities_ttm"))
     known = [x for x in (cfo_fy, cfo_ttm) if x is not None]
     p_hold, p_chg = (prom or (None, None))
@@ -190,9 +200,10 @@ def _grade(stock: dict, tv: dict, prom) -> dict:
         _check(c1, {"sales_up": s_up, "profit_up": p_up, "years": s_n, "profit_years": p_n,
                     "sales_chg": s_chg, "profit_chg": p_chg5},
                "Rising in most years and higher than 5 years ago", "Sales & profit growth"),
-        _check(None if de is None else de < RULES["max_de"], de, "Below 0.5", "Debt to equity",
-               na=fin),
-        _check(None if roe is None else roe > RULES["min_roe"], roe, "Above 15%", "Return on equity (ROE)"),
+        (_check(None if roa is None else roa > RULES["fin_min_roa"], roa, "Above 1% (banks & finance)", "Return on assets (ROA)")
+         if fin else _check(None if de is None else de < RULES["max_de"], de, "Below 0.5", "Debt to equity")),
+        _check(None if roe is None else roe > min_roe, roe, f"Above {min_roe}%" + (" (banks & finance)" if fin else ""),
+               "Return on equity (ROE)"),
         _check(c4, {"promoter": p_hold, "change": p_chg, "none": no_promoter}, "Above 50% and not falling",
                "Promoter holding", na=no_promoter),
         _check(all(x > 0 for x in known) if known else None,
@@ -240,9 +251,118 @@ def build() -> dict:
 
     counts = {g: sum(1 for r in rows if r["grade"] == g) for g in ("investable", "watch", "avoid")}
     data = {"built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(), "total": len(rows),
-            "counts": counts, "rules": RULES, "promoter_found": len(prom) > 0, "rows": rows}
+            "counts": counts, "rules": RULES, "promoter_found": len(prom) > 0, "rows": rows,
+            "changes": _changes(_read(), rows)}
     _write(data)
     return data
+
+
+def _changes(old: dict, rows: list) -> list:
+    """The grade moves of the last KEEP_DAYS days, newest first."""
+    keep = (mh.today_ist() - dt.timedelta(days=KEEP_DAYS)).isoformat()
+    log = [c for c in (old.get("changes") or []) if c.get("date", "") >= keep]
+    before = {r["symbol"]: r for r in old.get("rows") or []}
+    if not before:                                   # first build: nothing to compare with
+        return log
+    today = mh.today_ist().isoformat()
+    for r in rows:
+        b = before.get(r["symbol"])
+        if not b:
+            new = {"date": today, "symbol": r["symbol"], "company": r["company"], "from": "", "to": r["grade"]}
+        elif b["grade"] == r["grade"] or r.get("missing", 0) > b.get("missing", 0):
+            continue                                 # same, or only a figure went missing
+        else:
+            new = {"date": today, "symbol": r["symbol"], "company": r["company"], "from": b["grade"], "to": r["grade"]}
+        log = [c for c in log if not (c["symbol"] == r["symbol"] and c["date"] == today)]
+        if new["from"] != new["to"]:
+            log.append(new)
+    log.sort(key=lambda c: (c["date"], c["symbol"]), reverse=True)
+    return log[:400]
+
+
+def grade_word(g: str) -> str:
+    return {"investable": "Strong company", "watch": "Watchlist", "avoid": "Avoid"}.get(g, g)
+
+
+def workbook(rows: list, title: str) -> bytes:
+    """The shown list as a tidy Excel sheet."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Stock list"
+    cols = ["Symbol", "Company", "Industry", "Grade", "Checks passed", "Price ₹", "Market cap ₹ Cr", "PE",
+            "Industry PE", "Costly now", "Sales & profit growth", "Debt to equity / ROA", "ROE %", "Promoter %",
+            "Cash from operations (latest yr) ₹ Cr", "Market cap check"]
+    ws.append([title]); ws["A1"].font = Font(bold=True, size=14)
+    ws.append(["Part 1 is based purely on company fundamentals. Using this filter alone suits only a holding period "
+               "of 5 years or more; for swing or short-term trades, do proper technical analysis with a stop loss and target."])
+    ws["A2"].font = Font(italic=True, color="777777")
+    ws.append(cols)
+    head = PatternFill("solid", fgColor="1F3A5F")
+    for c in range(1, len(cols) + 1):
+        cell = ws.cell(row=3, column=c)
+        cell.font, cell.fill = Font(bold=True, color="FFFFFF"), head
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+    ws.row_dimensions[3].height = 32
+    tint = {"investable": "E9F5EC", "watch": "FFF4DE", "avoid": "FBEAEA"}
+    word = lambda c: "Not used" if c.get("na") else "No data" if c["ok"] is None else "Pass" if c["ok"] else "Fail"
+    thin = Border(bottom=Side(style="thin", color="DDDDDD"))
+    for r in rows:
+        ch = r["checks"]
+        cfo = (ch[4].get("value") or {}).get("fy_cr") if ch[4].get("value") else None
+        prom = (ch[3].get("value") or {}).get("promoter")
+        ws.append([r["symbol"], r["company"], r["industry"], grade_word(r["grade"]), f'{r["passed"]}/6',
+                   r.get("price"), r.get("mcap_cr"), r.get("pe"), r.get("industry_pe"), "Yes" if r.get("costly") else "",
+                   word(ch[0]), f'{word(ch[1])} ({ch[1]["label"]})', ch[2].get("value"),
+                   "No promoter group" if (ch[3].get("value") or {}).get("none") else prom, cfo, word(ch[5])])
+        i = ws.max_row
+        for c in range(1, len(cols) + 1):
+            ws.cell(row=i, column=c).border = thin
+        ws.cell(row=i, column=4).fill = PatternFill("solid", fgColor=tint.get(r["grade"], "FFFFFF"))
+        for c, f in ((6, "#,##0.00"), (7, "#,##0"), (8, "0.0"), (9, "0.0"), (13, "0.0"), (14, "0.0"), (15, "#,##0")):
+            ws.cell(row=i, column=c).number_format = f
+    widths = [13, 34, 26, 15, 9, 11, 14, 8, 9, 9, 13, 28, 8, 17, 16, 11]
+    for c, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(c)].width = w
+    ws.freeze_panes = "C4"
+    if rows:
+        ws.auto_filter.ref = f"A3:{get_column_letter(len(cols))}{ws.max_row}"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- personal stars
+_STARS = Path(config.data_path("analysis_stars.json"))
+_star_lock = threading.Lock()
+
+
+def stars(uid: str) -> list:
+    try:
+        return json.loads(_STARS.read_text(encoding="utf-8")).get(uid, [])
+    except Exception:
+        return []
+
+
+def set_star(uid: str, symbol: str, on: bool) -> list:
+    sym = re.sub(r"[^A-Z0-9&_-]", "", str(symbol or "").upper())[:20]
+    with _star_lock:
+        try:
+            all_ = json.loads(_STARS.read_text(encoding="utf-8"))
+        except Exception:
+            all_ = {}
+        mine = [s for s in all_.get(uid, []) if s != sym]
+        if on and sym:
+            mine.append(sym)
+        all_[uid] = mine[:500]
+        _STARS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _STARS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(all_), encoding="utf-8")
+        tmp.replace(_STARS)
+    return all_[uid]
 
 
 def _build_bg():

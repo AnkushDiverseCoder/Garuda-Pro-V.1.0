@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { Check, ChevronDown, ExternalLink, HelpCircle, ListChecks, Minus, X } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, FileSpreadsheet, HelpCircle, ListChecks, Loader2, Minus, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
-import { TvLink, fmtIn } from '@/components/common'
-import { GRADES, filterQuality, useQualityList } from '@/hooks/useQualityList'
+import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
+import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
+import { GRADES, downloadQualityExcel, filterQuality, tvName, useAnalysisStars, useQualityList } from '@/hooks/useQualityList'
 
-const TABS = [['investable', 'Investable'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['all', 'All 500']]
+const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
+const TAB_FILE = { investable: 'Strong companies', watch: 'Watchlist', avoid: 'Avoid', stars: 'My stars', all: 'All NIFTY 500' }
 const pct = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, d)}%`)
 const cr = (v) => (v == null ? '—' : `₹${fmtIn(v, 0)} Cr`)
 
@@ -15,7 +16,7 @@ function valueText(i, c, row) {
   if (c.ok === null) return 'No data published'
   switch (i) {
     case 0: return `Sales up in ${v.sales_up} of ${v.years} years (${pct(v.sales_chg, 0)}) · Profit up in ${v.profit_up} of ${v.profit_years} years (${pct(v.profit_chg, 0)})`
-    case 1: return c.na ? 'Not used for banks and finance companies — lending is their business' : `${fmtIn(v, 2)}`
+    case 1: return row.financial ? `${fmtIn(v, 2)}% — banks and finance companies are judged on return on assets, as lending (debt) is their business` : `${fmtIn(v, 2)}`
     case 2: return `${fmtIn(v, 1)}%`
     case 3: return v.none ? 'No promoter group — a professionally run company, so this check is not used'
       : `${fmtIn(v.promoter, 1)}%${v.change != null ? ` (${v.change > 0 ? '+' : ''}${fmtIn(v.change, 2)} vs a quarter ago)` : ''}`
@@ -43,12 +44,17 @@ function Dots({ checks }) {
   )
 }
 
-function Row({ x, open, onToggle }) {
+function Row({ x, open, onToggle, star, onStar }) {
   const g = GRADES[x.grade]
   return (
     <div className={cn('rounded-2xl border border-border/70 bg-card', open && 'ring-1 ring-ring/40')}>
+      <div className="flex items-center">
+      <button type="button" onClick={onStar} aria-pressed={star} title={star ? 'Remove from my stars' : 'Add to my stars'} aria-label={`${star ? 'Remove' : 'Add'} ${x.symbol} ${star ? 'from' : 'to'} my stars`}
+        className="ml-2 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Star className={cn('size-4', star && 'fill-primary text-foreground')} />
+      </button>
       <button type="button" onClick={onToggle} aria-expanded={open}
-        className="flex w-full min-w-0 items-center gap-3 p-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl">
+        className="flex w-full min-w-0 items-center gap-3 p-3 pl-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <b className="truncate">{x.symbol}</b><TvLink name={x.symbol} />
@@ -69,6 +75,7 @@ function Row({ x, open, onToggle }) {
         </div>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
       </button>
+      </div>
       {open && (
         <div className="space-y-2 border-t border-border/70 p-3 sm:p-4">
           {x.checks.map((c, i) => (
@@ -98,14 +105,18 @@ function Row({ x, open, onToggle }) {
    Tap a stock to see its 6 checks. `grade` / `onGrade` let the page drive the tab. */
 export function QualityList({ grade, onGrade, className }) {
   const { rows, sectors, counts, total, state, building } = useQualityList()
+  const { stars, isStar, toggle } = useAnalysisStars()
+  const [saving, setSaving] = useState(false)
   const [own, setOwn] = useState('investable')
   const g = grade ?? own
   const setG = onGrade ?? setOwn
   const [f, setF] = useState({ q: '', sector: '', hideCostly: false, sort: 'passed' })
   const [open, setOpen] = useState(null)
-  const shown = useMemo(() => filterQuality(rows, { ...f, grade: g }), [rows, f, g])
+  const shown = useMemo(() => filterQuality(rows, { ...f, grade: g, stars }), [rows, f, g, stars])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
-  const tabCount = { ...counts, all: total }
+  const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
+  const fileName = `${TAB_FILE[g] || 'List'}${f.sector ? ` - ${f.sector}` : ''}`
+  const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName); setSaving(false) }
 
   if (!rows.length && (state === 'loading' || building)) {
     return (
@@ -132,6 +143,7 @@ export function QualityList({ grade, onGrade, className }) {
         ))}
       </div>
       {GRADES[g] && <p className="mt-2 text-sm text-muted-foreground">{GRADES[g].text}</p>}
+      {g === 'stars' && <p className="mt-2 text-sm text-muted-foreground">Your own short list — tap ☆ on any stock to add it. Only you see your stars.</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <SearchInput wrapperClassName="w-full min-w-0 flex-1 sm:basis-64" className="bg-muted/60" placeholder="Search company or symbol"
@@ -150,11 +162,20 @@ export function QualityList({ grade, onGrade, className }) {
         <Label className="flex items-center gap-2 text-sm"><Switch checked={f.hideCostly} onCheckedChange={set('hideCostly')} />Hide “Costly now”</Label>
       </div>
 
-      <p className="mt-3 text-xs text-muted-foreground">{shown.length} stock{shown.length === 1 ? '' : 's'}</p>
-      {!shown.length && <p className="mt-2 rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock matches these filters.</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-xs text-muted-foreground">{shown.length} stock{shown.length === 1 ? '' : 's'}</p>
+        {!!shown.length && (
+          <>
+            <TvWatchlist small names={shown.map((x) => tvName(x.symbol))} file={`Garuda ${fileName}`} />
+            <Button variant="outline" size="sm" onClick={excel} disabled={saving}>{saving ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />}Excel</Button>
+          </>
+        )}
+      </div>
+      {!shown.length && <p className="mt-2 rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">{g === 'stars' ? 'No stars yet — tap ☆ beside any stock to keep it in your own list.' : 'No stock matches these filters.'}</p>}
       <div className="mt-2 grid grid-cols-1 items-start gap-2 xl:grid-cols-2 min-[1800px]:grid-cols-3">
         {shown.map((x) => (
-          <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)} />
+          <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
+            star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
         ))}
       </div>
     </Card>
