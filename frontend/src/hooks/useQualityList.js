@@ -16,6 +16,14 @@ export const GRADES = {
   avoid: { label: 'Avoid', short: 'Avoid', tone: 'danger', text: '3 or fewer checks pass — stay away for now.' },
 }
 
+/* Price tag — NOT part of the grade: price against a rough fair value
+   (EPS × the industry's middle PE). */
+export const PRICE_TAGS = {
+  discount: { label: 'Discount', tone: 'success', text: 'Price is 20% or more below its rough fair value.' },
+  fair: { label: 'Fair price', tone: 'muted', text: 'Price is near its rough fair value.' },
+  expensive: { label: 'Expensive', tone: 'danger', text: 'Price is 50% or more above its rough fair value — wait for a better price.' },
+}
+
 const load = () => req('/api/analysis/quality')
 
 export function useQualityList() {
@@ -75,17 +83,18 @@ const SORTS = {
   mcap: (a, b) => (b.mcap_cr || 0) - (a.mcap_cr || 0),
   roe: (a, b) => (roe(b) ?? -1e9) - (roe(a) ?? -1e9),
   pe: (a, b) => (a.pe > 0 ? a.pe : 1e9) - (b.pe > 0 ? b.pe : 1e9),
+  discount: (a, b) => (a.value_gap ?? 1e9) - (b.value_gap ?? 1e9),
   name: (a, b) => a.symbol.localeCompare(b.symbol),
 }
 const roe = (x) => x.checks?.[2]?.value
 
-/* f = { grade: 'investable'|'watch'|'avoid'|'stars'|'all', stars: [...], q, sector, hideCostly, sort } */
+/* f = { grade: 'investable'|'watch'|'avoid'|'stars'|'all', stars: [...], q, sector, price: ''|'discount'|'fair'|'expensive', sort } */
 export function filterQuality(rows, f) {
   const q = (f.q || '').trim().toUpperCase()
   return rows
     .filter((x) => f.grade === 'all' || (f.grade === 'stars' ? (f.stars || []).includes(x.symbol) : x.grade === f.grade))
     .filter((x) => !f.sector || x.industry === f.sector)
-    .filter((x) => !f.hideCostly || !x.costly)
+    .filter((x) => !f.price || x.price_tag === f.price)
     .filter((x) => !q || x.symbol.includes(q) || (x.company || '').toUpperCase().includes(q))
     .sort(SORTS[f.sort] || SORTS.passed)
 }

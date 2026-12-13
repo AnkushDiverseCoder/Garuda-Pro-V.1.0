@@ -3,7 +3,7 @@ import { Check, ChevronDown, ExternalLink, FileSpreadsheet, HelpCircle, ListChec
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
 import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { GRADES, downloadQualityExcel, filterQuality, tvName, useAnalysisStars, useQualityList } from '@/hooks/useQualityList'
+import { GRADES, PRICE_TAGS, downloadQualityExcel, filterQuality, tvName, useAnalysisStars, useQualityList } from '@/hooks/useQualityList'
 
 const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
 const PASS_TEXT = {
@@ -67,7 +67,7 @@ function Row({ x, open, onToggle, star, onStar }) {
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <b className="truncate">{x.symbol}</b><TvLink name={x.symbol} />
             <Badge variant={g.tone}>{g.short} · {x.passed}/6</Badge>
-            {x.costly && <Badge variant="sand" title={`PE ${fmtIn(x.pe, 1)} is more than 2× its industry's ${fmtIn(x.industry_pe, 1)}`}>Costly now</Badge>}
+            {x.price_tag && <Badge variant={PRICE_TAGS[x.price_tag].tone} title={PRICE_TAGS[x.price_tag].text}>{PRICE_TAGS[x.price_tag].label}</Badge>}
             {x.loss_making && <Badge variant="muted">Loss-making</Badge>}
           </div>
           <p className="truncate text-xs text-muted-foreground">{x.company}</p>
@@ -96,8 +96,12 @@ function Row({ x, open, onToggle, star, onStar }) {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-muted/60 p-2.5 text-xs">
-            <span><b>Price sense:</b> PE {x.pe > 0 ? fmtIn(x.pe, 1) : '—'} vs industry {x.industry_pe ? fmtIn(x.industry_pe, 1) : '—'}
-              {x.costly ? ' → more than 2×, costly now: keep on the watchlist and wait.' : x.pe > 0 && x.industry_pe ? ' → fine.' : ''}</span>
+            <span className="min-w-0 flex-1 basis-full">
+              <b>Price tag{x.price_tag ? `: ${PRICE_TAGS[x.price_tag].label}` : ''}.</b>{' '}
+              {x.fair_value
+                ? <>Rough fair value ≈ <b>₹{fmtIn(x.fair_value, 0)}</b> = earnings per share ₹{fmtIn(x.price / x.pe, 2)} × the industry’s middle PE {fmtIn(x.industry_pe, 1)} ({x.peers} companies). Price ₹{fmtIn(x.price, 2)} is <b>{fmtIn(Math.abs(x.value_gap), 0)}% {x.value_gap < 0 ? 'below' : 'above'}</b> it. Only a rough guide — not part of the 6 checks.</>
+                : x.loss_making ? 'No price tag — the company made a loss in the last 12 months, so there is no PE.' : 'No price tag — not enough similar companies to compare the PE with.'}
+            </span>
             <a href={`https://www.screener.in/company/${encodeURIComponent(x.symbol)}/`} target="_blank" rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
               Pledge &amp; full numbers on screener.in<ExternalLink className="size-3" />
@@ -109,7 +113,7 @@ function Row({ x, open, onToggle, star, onStar }) {
   )
 }
 
-/* The graded list: tabs per group, search, industry, "hide costly", sort.
+/* The graded list: tabs per group, search, industry, price tag, sort.
    Tap a stock to see its 6 checks. `grade` / `onGrade` let the page drive the tab. */
 export function QualityList({ grade, onGrade, className }) {
   const { rows, sectors, counts, total, state, building } = useQualityList()
@@ -118,7 +122,7 @@ export function QualityList({ grade, onGrade, className }) {
   const [own, setOwn] = useState('investable')
   const g = grade ?? own
   const setG = onGrade ?? setOwn
-  const [f, setF] = useState({ q: '', sector: '', hideCostly: false, sort: 'passed' })
+  const [f, setF] = useState({ q: '', sector: '', price: '', sort: 'passed' })
   const [open, setOpen] = useState(null)
   const shown = useMemo(() => filterQuality(rows, { ...f, grade: g, stars }), [rows, f, g, stars])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
@@ -130,7 +134,7 @@ export function QualityList({ grade, onGrade, className }) {
     return Object.keys(by).map(Number).sort((a, b) => b - a).map((n) => [n, by[n]])
   }, [shown, g])
   const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
-  const fileName = `${TAB_FILE[g] || 'List'}${f.sector ? ` - ${f.sector}` : ''}`
+  const fileName = `${TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
   const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName); setSaving(false) }
 
   if (!rows.length && (state === 'loading' || building)) {
@@ -172,9 +176,13 @@ export function QualityList({ grade, onGrade, className }) {
           <option value="mcap">Sort: biggest company</option>
           <option value="roe">Sort: highest ROE</option>
           <option value="pe">Sort: cheapest PE</option>
+          <option value="discount">Sort: biggest discount</option>
           <option value="name">Sort: name A–Z</option>
         </Select>
-        <Label className="flex items-center gap-2 text-sm"><Switch checked={f.hideCostly} onCheckedChange={set('hideCostly')} />Hide “Costly now”</Label>
+        <Select aria-label="Price tag" value={f.price} onChange={(e) => set('price')(e.target.value)} className="w-full sm:w-auto">
+          <option value="">Any price tag</option>
+          {Object.entries(PRICE_TAGS).map(([k, t]) => <option key={k} value={k}>Only {t.label}</option>)}
+        </Select>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

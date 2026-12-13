@@ -28,8 +28,13 @@ What changed: every rebuild compares each grade with the last build and keeps
 the moves of the last 120 days (a move caused only by a figure going missing
 is not recorded — that is a data gap, not a change in the company).
 A number nobody published counts as NOT passed and is shown as "No data".
-Price sense (not part of the grade): PE more than 2× the industry's middle PE
-(median of the NIFTY 500 companies in the same industry) → "Costly now".
+Price tag (not part of the grade — owner, 13 Dec 2026):
+  fair value ≈ EPS (last 12 months) × the industry's middle PE (median of the
+  NIFTY 500 companies in the same industry) = price × industry PE ÷ PE.
+  price 20% or more BELOW fair value → "discount"  (the margin of safety)
+  price 50% or more ABOVE fair value → "expensive"
+  in between → "fair";  loss-making / no PE / no industry PE → no tag.
+  ("costly" is kept = expensive, for older screens.)
 
 Where the numbers come from (all free, public, no login):
   * the list itself: NSE's NIFTY 500 file (stock_universe.nifty500())
@@ -63,7 +68,8 @@ MAX_AGE = 20 * 3600          # rebuild when the saved list is older than this
 MIN_GAP = 600                # a manual refresh at most every 10 minutes
 CR = 1e7                     # one crore
 
-RULES = {"min_mcap_cr": 5000, "max_de": 0.5, "min_roe": 15, "min_promoter": 50, "pe_costly_x": 2,
+RULES = {"min_mcap_cr": 5000, "max_de": 0.5, "min_roe": 15, "min_promoter": 50,
+         "discount_pct": 20, "expensive_pct": 50,
          "fin_min_roa": 1, "fin_min_roe": 12}
 KEEP_DAYS = 120
 _FIN = re.compile(r"bank|financ|insurance|nbfc|housing finance|investment", re.I)
@@ -242,12 +248,20 @@ def build() -> dict:
             by_ind.setdefault("~" + r["industry"], []).append(r["pe"])
     for r in rows:
         peers = by_ind.get(r["tv_industry"] or r["industry"]) or []
-        if len(peers) < 3:
+        if len(peers) < 5:                           # too few close peers → the broader NSE sector
             peers = by_ind.get("~" + r["industry"]) or []
-        med = statistics.median(peers) if len(peers) >= 3 else None
+        med = statistics.median(peers) if len(peers) >= 5 else None
+        r["peers"] = len(peers)
         r["industry_pe"] = med
-        r["costly"] = bool(med and r["pe"] and r["pe"] > RULES["pe_costly_x"] * med)
         r["loss_making"] = r["pe"] is not None and r["pe"] <= 0
+        r["fair_value"] = r["value_gap"] = r["price_tag"] = None
+        if med and r["pe"] and r["pe"] > 0 and r["price"]:
+            fair = r["price"] * med / r["pe"]
+            gap = (r["price"] - fair) / fair * 100            # + above fair value, − below
+            r.update(fair_value=fair, value_gap=gap,
+                     price_tag="discount" if gap <= -RULES["discount_pct"]
+                     else "expensive" if gap >= RULES["expensive_pct"] else "fair")
+        r["costly"] = r["price_tag"] == "expensive"
 
     counts = {g: sum(1 for r in rows if r["grade"] == g) for g in ("investable", "watch", "avoid")}
     data = {"built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(), "total": len(rows),
@@ -294,7 +308,7 @@ def workbook(rows: list, title: str) -> bytes:
     ws = wb.active
     ws.title = "Stock list"
     cols = ["Symbol", "Company", "Industry", "Grade", "Checks passed", "Price ₹", "Market cap ₹ Cr", "PE",
-            "Industry PE", "Costly now", "Sales & profit growth", "Debt to equity / ROA", "ROE %", "Promoter %",
+            "Industry PE", "Fair value ₹", "Price vs fair value %", "Price tag", "Sales & profit growth", "Debt to equity / ROA", "ROE %", "Promoter %",
             "Cash from operations (latest yr) ₹ Cr", "Market cap check"]
     ws.append([title]); ws["A1"].font = Font(bold=True, size=14)
     ws.append(["Part 1 is based purely on company fundamentals. Using this filter alone suits only a holding period "
@@ -315,16 +329,20 @@ def workbook(rows: list, title: str) -> bytes:
         cfo = (ch[4].get("value") or {}).get("fy_cr") if ch[4].get("value") else None
         prom = (ch[3].get("value") or {}).get("promoter")
         ws.append([r["symbol"], r["company"], r["industry"], grade_word(r["grade"]), f'{r["passed"]}/6',
-                   r.get("price"), r.get("mcap_cr"), r.get("pe"), r.get("industry_pe"), "Yes" if r.get("costly") else "",
+                   r.get("price"), r.get("mcap_cr"), r.get("pe"), r.get("industry_pe"), r.get("fair_value"), r.get("value_gap"),
+                   {"discount": "Discount", "fair": "Fair", "expensive": "Expensive"}.get(r.get("price_tag"), "—"),
                    word(ch[0]), f'{word(ch[1])} ({ch[1]["label"]})', ch[2].get("value"),
                    "No promoter group" if (ch[3].get("value") or {}).get("none") else prom, cfo, word(ch[5])])
         i = ws.max_row
         for c in range(1, len(cols) + 1):
             ws.cell(row=i, column=c).border = thin
         ws.cell(row=i, column=4).fill = PatternFill("solid", fgColor=tint.get(r["grade"], "FFFFFF"))
-        for c, f in ((6, "#,##0.00"), (7, "#,##0"), (8, "0.0"), (9, "0.0"), (13, "0.0"), (14, "0.0"), (15, "#,##0")):
+        pt = {"discount": "E9F5EC", "expensive": "FBEAEA"}.get(r.get("price_tag"))
+        if pt:
+            ws.cell(row=i, column=12).fill = PatternFill("solid", fgColor=pt)
+        for c, f in ((6, "#,##0.00"), (7, "#,##0"), (8, "0.0"), (9, "0.0"), (10, "#,##0.00"), (11, "+0.0;-0.0"), (15, "0.0"), (16, "0.0"), (17, "#,##0")):
             ws.cell(row=i, column=c).number_format = f
-    widths = [13, 34, 26, 15, 9, 11, 14, 8, 9, 9, 13, 28, 8, 17, 16, 11]
+    widths = [13, 34, 26, 15, 9, 11, 14, 8, 9, 11, 11, 10, 13, 28, 8, 17, 16, 11]
     for c, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(c)].width = w
     ws.freeze_panes = "C4"
