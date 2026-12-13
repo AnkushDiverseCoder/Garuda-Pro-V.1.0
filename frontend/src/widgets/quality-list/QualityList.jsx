@@ -100,6 +100,7 @@ function Row({ x, open, onToggle, star, onStar }) {
               <b>Price tag{x.price_tag ? `: ${PRICE_TAGS[x.price_tag].label}` : ''}.</b>{' '}
               {x.fair_value
                 ? <>Rough fair value ≈ <b>₹{fmtIn(x.fair_value, 0)}</b> = earnings per share ₹{fmtIn(x.price / x.pe, 2)} × the industry’s middle PE {fmtIn(x.industry_pe, 1)} ({x.peers} companies). Price ₹{fmtIn(x.price, 2)} is <b>{fmtIn(Math.abs(x.value_gap), 0)}% {x.value_gap < 0 ? 'below' : 'above'}</b> it. Only a rough guide — not part of the 6 checks.</>
+                : x.price_tag === undefined ? 'The price tag appears once the list is checked again (press “Check again” at the top).'
                 : x.loss_making ? 'No price tag — the company made a loss in the last 12 months, so there is no PE.' : 'No price tag — not enough similar companies to compare the PE with.'}
             </span>
             <a href={`https://www.screener.in/company/${encodeURIComponent(x.symbol)}/`} target="_blank" rel="noopener noreferrer"

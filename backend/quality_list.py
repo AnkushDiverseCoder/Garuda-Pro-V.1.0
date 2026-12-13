@@ -72,6 +72,11 @@ RULES = {"min_mcap_cr": 5000, "max_de": 0.5, "min_roe": 15, "min_promoter": 50,
          "discount_pct": 20, "expensive_pct": 50,
          "fin_min_roa": 1, "fin_min_roe": 12}
 KEEP_DAYS = 120
+# Raise this whenever the checks or the saved fields change: a list saved by an
+# older version is then rebuilt at once instead of being shown for up to 20 h
+# (13 Dec 2026: the live page kept showing the first list — no bank checks,
+# no price tag — until the daily rebuild).
+VERSION = 3
 _FIN = re.compile(r"bank|financ|insurance|nbfc|housing finance|investment", re.I)
 
 _lock = threading.Lock()
@@ -266,7 +271,7 @@ def build() -> dict:
     counts = {g: sum(1 for r in rows if r["grade"] == g) for g in ("investable", "watch", "avoid")}
     data = {"built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(), "total": len(rows),
             "counts": counts, "rules": RULES, "promoter_found": len(prom) > 0, "rows": rows,
-            "changes": _changes(_read(), rows)}
+            "changes": _changes(_read(), rows), "version": VERSION}
     _write(data)
     return data
 
@@ -276,8 +281,8 @@ def _changes(old: dict, rows: list) -> list:
     keep = (mh.today_ist() - dt.timedelta(days=KEEP_DAYS)).isoformat()
     log = [c for c in (old.get("changes") or []) if c.get("date", "") >= keep]
     before = {r["symbol"]: r for r in old.get("rows") or []}
-    if not before:                                   # first build: nothing to compare with
-        return log
+    if not before or old.get("version") != VERSION:  # first build, or our rules changed —
+        return log                                   # not a change in the company
     today = mh.today_ist().isoformat()
     for r in rows:
         b = before.get(r["symbol"])
@@ -400,7 +405,7 @@ def start(force: bool = False) -> bool:
             return False
         d = _read()
         age = time.time() - (d.get("built_ts") or 0)
-        if not force and d and age < MAX_AGE:
+        if not force and d and age < MAX_AGE and d.get("version") == VERSION:
             return False
         if time.time() - _state["last_try"] < MIN_GAP and d:
             return False
