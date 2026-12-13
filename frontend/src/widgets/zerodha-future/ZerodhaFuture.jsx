@@ -57,35 +57,59 @@ function Chart({ rows, lines, goal }) {
     series={[...lines, ...(goal ? [{ name: 'Goal', key: 'goal', tone: 'muted' }] : [])]} />
 }
 
-/* ---------------- the six questions ---------------- */
+/* ---------------- the questions ---------------- */
 
+/* "What will I have?" — the first Future value look the owner liked (year
+   tabs, careful / normal / good lines), plus step-up, a custom length, what
+   each line earned, today's-money value and a year-by-year table. */
+const SCEN = [[8, 'Careful', 'sand'], [12, 'Normal', 'coral'], [15, 'Good', 'primary']]
 function GrowMode({ s, set, mine }) {
-  const months = Math.round(num(s.years) * 12)
-  const r = grow({ start: s.useMine ? mine : num(s.start), monthly: num(s.monthly), rate: num(s.rate), months, stepUp: num(s.stepUp) })
-  const real = todayMoney({ amount: r.value, inflation: num(s.infl), months })
-  const at = (rate) => grow({ start: s.useMine ? mine : num(s.start), monthly: num(s.monthly), rate, months, stepUp: num(s.stepUp) }).value
+  const months = Math.max(1, Math.round(num(s.years) * 12))
+  const base = { start: mine, monthly: num(s.monthly), months, stepUp: num(s.stepUp) }
+  const runs = SCEN.map(([r]) => grow({ ...base, rate: r }))
+  const rows = runs[0].rows.map((row, i) => ({
+    label: yrLabel(row.m), m: row.m, invested: row.invested, when: monthFromNow(row.m),
+    ...Object.fromEntries(SCEN.map(([r], k) => [`r${r}`, runs[k].rows[i].value])),
+  }))
+  const end = rows[rows.length - 1]
+  const dbl = (r) => Math.log(2) / Math.log(1 + r / 1200) / 12
   return (
-    <Two
-      inputs={<>
-        <StartPick s={s} set={set} mine={mine} />
-        <CalcField label="Add every month" value={s.monthly} onChange={(v) => set({ monthly: v })} suffix="₹" hint="Your SIP or any amount you can add. 0 = nothing added." />
-        <CalcField label="Raise the monthly amount every year by" value={s.stepUp} onChange={(v) => set({ stepUp: v })} suffix="%" hint="Step-up: most salaries rise, so SIPs can too. 0 = same amount always." />
-        {yearsPick(s.years, (v) => set({ years: v }))}
-        {ratePick(s.rate, (v) => set({ rate: v }))}
-        <CalcField label="Inflation a year" value={s.infl} onChange={(v) => set({ infl: v })} suffix="%" hint="To show the result in today’s money." />
-      </>}
-      results={<>
-        <CalcHero label={`In ${span(months)} (${monthFromNow(months)})`} value={rupees(r.value)} note={`at ${num(s.rate)}% a year`} />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <CalcTile label="You put in" value={short(r.invested)} tone={TILE.in} />
-          <CalcTile label="It earned" value={short(r.gain)} tone={TILE.growth} />
-          <CalcTile label="In today’s money" value={short(real)} note={`after ${num(s.infl)}% inflation`} tone={TILE.erode} />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+        <div>
+          <span className="mb-1 block text-xs font-semibold text-foreground/80">How many years</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex rounded-full bg-muted p-1 text-xs font-semibold">
+              {[1, 3, 5, 10, 15, 20, 25].map((y) => (
+                <button key={y} type="button" onClick={() => set({ years: String(y) })}
+                  className={cn('rounded-full px-3 py-1.5', num(s.years) === y ? 'bg-card shadow-soft' : 'text-muted-foreground')}>{y}y</button>
+              ))}
+            </div>
+            <CalcField value={s.years} onChange={(v) => set({ years: v })} suffix="yrs" className="w-28" inputClassName="h-9" />
+          </div>
         </div>
-        <Chart rows={r.rows} lines={[{ name: 'Value', key: 'value', tone: 'coral', area: true }, { name: 'Money put in', key: 'invested', tone: 'ink' }]} />
-        <CalcTable columns={[{ key: 'l', label: 'If the return is', align: 'left' }, { key: 'v', label: `Value in ${span(months)}`, fmt: rupees }]}
-          rows={[6, 8, 10, 12, 15, 18].map((x) => ({ l: `${x}% a year`, v: at(x), x }))} highlight={(row) => row.x === num(s.rate)} maxHeight="max-h-72" />
-      </>}
-    />
+        <CalcField label="Add every month" value={s.monthly} onChange={(v) => set({ monthly: v })} suffix="₹" className="w-40" inputClassName="h-9" />
+        <CalcField label="Raise it every year by" value={s.stepUp} onChange={(v) => set({ stepUp: v })} suffix="%" className="w-36" inputClassName="h-9" />
+        <CalcField label="Inflation a year" value={s.infl} onChange={(v) => set({ infl: v })} suffix="%" className="w-32" inputClassName="h-9" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <CalcTile label={`You put in (by ${span(months)})`} value={short(end.invested)} tone={TILE.in}
+          note={num(s.monthly) ? `${short(mine)} today + ${rupees(num(s.monthly))}/month${num(s.stepUp) ? ` (+${num(s.stepUp)}%/yr)` : ''}` : `${short(mine)} today, nothing added`} />
+        {SCEN.map(([r, l]) => (
+          <CalcTile key={r} label={`${l} ${r}% a year`} value={short(end[`r${r}`])} tone={r === 12 ? TILE.growth : TILE.plain}
+            note={`earns ${short(end[`r${r}`] - end.invested)} · ${short(todayMoney({ amount: end[`r${r}`], inflation: num(s.infl), months }))} in today’s money`} />
+        ))}
+      </div>
+      <Chart rows={rows} lines={[...[...SCEN].reverse().map(([r, l, tone]) => ({ name: `${l} ${r}%`, key: `r${r}`, tone, area: r === 12 })), { name: 'Money put in', key: 'invested', tone: 'ink' }]} />
+      <CalcNote tone="info">
+        Without adding anything, money doubles about every <b>{dbl(8).toFixed(1)} years</b> at 8%, <b>{dbl(12).toFixed(1)} years</b> at 12% and <b>{dbl(15).toFixed(1)} years</b> at 15%.
+        “Today’s money” shows what the amount can buy at today’s prices after {num(s.infl)}% inflation a year.
+      </CalcNote>
+      <CalcTable maxHeight="max-h-80" highlight={(row) => row.m === months}
+        columns={[{ key: 'label', label: 'Year', align: 'left' }, { key: 'when', label: 'Around' }, { key: 'invested', label: 'Put in', fmt: rupees },
+          ...SCEN.map(([r, l]) => ({ key: `r${r}`, label: `${l} ${r}%`, fmt: rupees }))]}
+        rows={rows.slice(1)} />
+    </div>
   )
 }
 
