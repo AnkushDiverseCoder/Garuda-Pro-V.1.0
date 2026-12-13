@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
+import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { useQualityList } from '@/hooks/useQualityList'
 import { AnalysisSteps, QualityList } from '@/widgets'
@@ -32,6 +33,15 @@ export default function MyAnalysis() {
         <p className="text-sm text-muted-foreground">Two steps: first keep only good companies (Part 1), then let the chart say when to buy (Part 2).</p>
       </div>
       {(state === 'error' || state === 'offline') && error && <Alert tone="danger" title={error} />}
+      {/* owner, 13 Dec 2026: must stay highlighted for everyone who uses this list */}
+      <Alert tone="warning" icon={<TriangleAlert />} title="Important — please read before you invest using this list" className="border-2 p-4 text-[15px] [&>svg]:size-5">
+        <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-foreground/85">
+          <li>The Part 1 list is based <b>purely on company fundamentals</b> — the 6 checks below. It tells you which businesses are financially strong; it does <b>not</b> tell you when to buy them.</li>
+          <li>Investing on the strength of this filter alone is suitable <b>only for a holding period of 5 years or more</b>, where the quality of the business matters more than short-term price moves.</li>
+          <li>For <b>swing trades or shorter-term investments</b>, treat this list only as a starting point. Carry out a thorough technical analysis, and enter only with a <b>pre-defined stop loss and target</b> — follow your rules with discipline.</li>
+          <li>Company figures are taken from public sources and can be delayed or incomplete. Verify the key numbers, including promoter pledge, before you invest.</li>
+        </ul>
+      </Alert>
       <AnalysisSteps onPick={pick} />
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-6">
