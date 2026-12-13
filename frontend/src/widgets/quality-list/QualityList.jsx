@@ -6,6 +6,14 @@ import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
 import { GRADES, downloadQualityExcel, filterQuality, tvName, useAnalysisStars, useQualityList } from '@/hooks/useQualityList'
 
 const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
+const PASS_TEXT = {
+  5: 'Only one check short — the closest to becoming a Strong company.',
+  4: 'Two checks short — keep watching after each result.',
+  3: 'Half the checks fail.',
+  2: 'Most checks fail.',
+  1: 'Almost every check fails.',
+  0: 'No check passes (or the figures are not published).',
+}
 const TAB_FILE = { investable: 'Strong companies', watch: 'Watchlist', avoid: 'Avoid', stars: 'My stars', all: 'All NIFTY 500' }
 const pct = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, d)}%`)
 const cr = (v) => (v == null ? '—' : `₹${fmtIn(v, 0)} Cr`)
@@ -114,6 +122,13 @@ export function QualityList({ grade, onGrade, className }) {
   const [open, setOpen] = useState(null)
   const shown = useMemo(() => filterQuality(rows, { ...f, grade: g, stars }), [rows, f, g, stars])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
+  // Watchlist and Avoid are split by how many checks pass (owner, 13 Dec 2026): 5/6 and 4/6; 3/6, 2/6 …
+  const groups = useMemo(() => {
+    if (g !== 'watch' && g !== 'avoid') return [[null, shown]]
+    const by = {}
+    shown.forEach((x) => { (by[x.passed] ||= []).push(x) })
+    return Object.keys(by).map(Number).sort((a, b) => b - a).map((n) => [n, by[n]])
+  }, [shown, g])
   const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
   const fileName = `${TAB_FILE[g] || 'List'}${f.sector ? ` - ${f.sector}` : ''}`
   const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName); setSaving(false) }
@@ -172,10 +187,24 @@ export function QualityList({ grade, onGrade, className }) {
         )}
       </div>
       {!shown.length && <p className="mt-2 rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">{g === 'stars' ? 'No stars yet — tap ☆ beside any stock to keep it in your own list.' : 'No stock matches these filters.'}</p>}
-      <div className="mt-2 grid grid-cols-1 items-start gap-2 xl:grid-cols-2 min-[1800px]:grid-cols-3">
-        {shown.map((x) => (
-          <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
-            star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
+      <div className="mt-2 space-y-5">
+        {groups.map(([n, list]) => (
+          <section key={n} aria-label={n == null ? 'Stocks' : `${n} of 6 checks pass`}>
+            {n != null && (
+              <h4 className="mb-2 flex flex-wrap items-center gap-2 border-b border-border/70 pb-1.5">
+                <Badge variant={GRADES[g].tone} className="text-xs">{n}/6</Badge>
+                <span className="text-sm font-semibold">{n} of 6 checks pass</span>
+                <Badge variant="muted">{list.length} stock{list.length === 1 ? '' : 's'}</Badge>
+                <span className="text-xs text-muted-foreground">{PASS_TEXT[n]}</span>
+              </h4>
+            )}
+            <div className="grid grid-cols-1 items-start gap-2 xl:grid-cols-2 min-[1800px]:grid-cols-3">
+              {list.map((x) => (
+                <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
+                  star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
     </Card>
