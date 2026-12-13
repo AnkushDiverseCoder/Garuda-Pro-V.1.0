@@ -11,7 +11,7 @@ export function ComingSoonPage({ title, section, text }) {
       <h1 className="text-xl font-bold tracking-tight">{title}</h1>
       {text && <p className="max-w-lg text-sm text-muted-foreground">{text}</p>}
       <p className="max-w-lg text-xs text-muted-foreground">
-        Not moved over yet. It will be rebuilt here in its own cycle, exactly as the owner decides.
+        Not available yet. It will be added in a later update.
       </p>
     </Card>
   )

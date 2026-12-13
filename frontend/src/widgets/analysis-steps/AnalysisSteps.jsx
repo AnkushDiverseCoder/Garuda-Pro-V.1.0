@@ -46,7 +46,7 @@ export function AnalysisSteps({ onPick, className }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Part 2 · When to buy</p>
             <h3 className="text-lg font-semibold">Final entry scan</h3>
-            <p className="text-sm text-muted-foreground">Your H_M method scans <b>only the {counts.investable ?? 0} Strong companies</b> on two timeframes and says Entry, Get ready, Wait or Exit — with stop and targets.</p>
+            <p className="text-sm text-muted-foreground">The momentum method scans <b>only the {counts.investable ?? 0} Strong companies</b> on two timeframes and says Entry, Get ready, Wait or Exit — with stop and targets.</p>
           </div>
         </div>
         <ul className="mt-4 space-y-1.5 text-sm">

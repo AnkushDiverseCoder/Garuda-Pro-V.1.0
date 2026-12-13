@@ -6,7 +6,7 @@ import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
 import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, useEntryScan } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars } from '@/hooks/useQualityList'
 
-/* My Analysis → Part 2 entry scan (owner's H_M method, ON TRIAL from 13 Dec 2026).
+/* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
    One widget for all three timeframe pairs; each pair is a config row in useEntryScan.
    Delete this folder (and the hook) to remove Part 2. */
 const FILTERS = [['entry', 'Entry'], ['ready', 'Get ready'], ['wait', 'Wait'], ['exit', 'Exit'], ['all', 'All']]
@@ -17,7 +17,8 @@ const day = (t) => {
   const s = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
   return t.length > 10 ? `${s} ${t.slice(11, 16)}` : s
 }
-const lines = (l) => (l ? `Red ${fmtIn(l.R, 1)} · Green ${fmtIn(l.G, 1)} · Blue ${fmtIn(l.B, 1)}` : '—')
+const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${fmtIn(l.B, 1)}` : '—')
+const TREND = { BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }
 
 function Plan({ e, cfg }) {
   return (
@@ -70,9 +71,9 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
       </div>
       {open && (
         <div className="space-y-2 border-t border-border/60 p-3 text-sm sm:pl-12">
-          <p><b>{cfg.hi} H_M:</b> {h.label} — {lines(a.htf_lines)} <span className="text-muted-foreground">(closed {cfg.hi.toLowerCase()} candle {day(a.htf_lines?.date)})</span> → <b>{h.qty}</b></p>
-          <p><b>{cfg.lo} H_M:</b> {lines(a.ltf_lines)} → {s.text}</p>
-          <p><b>Gate:</b> {a.gate ? 'open' : 'closed'} — KISS line {rs(a.kiss_line)} (close {a.close > a.kiss_line ? 'above' : 'below'}), HalfTrend {a.halftrend}. <span className="text-muted-foreground">KISS weekly verdict: {a.weekly}.</span></p>
+          <p><b>{cfg.hi} momentum:</b> {h.label} — {lines(a.htf_lines)} <span className="text-muted-foreground">(closed {cfg.hi.toLowerCase()} candle {day(a.htf_lines?.date)})</span> → <b>{h.qty}</b></p>
+          <p><b>{cfg.lo} momentum:</b> {lines(a.ltf_lines)} → {s.text}</p>
+          <p><b>Trend filter:</b> {a.gate ? 'open' : 'closed'} — 200 EMA {rs(a.kiss_line)} (close {a.close > a.kiss_line ? 'above' : 'below'}), short-term trend {a.halftrend === 'green' ? 'up' : 'down'}. <span className="text-muted-foreground">Weekly trend: {TREND[a.weekly] || a.weekly}.</span></p>
           {a.entry ? (
             <div className="rounded-xl bg-muted/60 p-2.5">
               <p className="font-semibold">Last signal: {KINDS[a.entry.kind]} on {day(a.entry.date)} at {rs(a.entry.price)}</p>
@@ -111,7 +112,7 @@ export function EntryScan({ className }) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Part 2 — Entry scan</h3>
         <Badge variant="sand" className="gap-1"><FlaskConical className="size-3" />On trial</Badge>
-        <span className="text-xs text-muted-foreground">your H_M method on the Strong companies · may change after the trial</span>
+        <span className="text-xs text-muted-foreground">momentum method on the Strong companies · may change after the trial</span>
       </div>
 
       <div role="tablist" aria-label="Timeframe" className="mt-3 flex flex-wrap gap-2">
@@ -171,14 +172,14 @@ export function EntryScan({ className }) {
       </div>
 
       <details className="mt-4 rounded-2xl bg-muted/60 p-3 text-sm">
-        <summary className="cursor-pointer font-semibold">The rules used (your H_M method, 13 Dec 2026)</summary>
+        <summary className="cursor-pointer font-semibold">The rules used</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
-          <li><b>Higher timeframe H_M</b> (closed candle): Red &gt; Green &gt; Blue below 50 = STARTED → 33% quantity; all three above 50 = CONFIRMED → full quantity; otherwise no trade.</li>
-          <li><b>Pullback buy:</b> higher CONFIRMED; the lower H_M dipped (Red &lt; Green &lt; Blue) while staying above 50, then turned back to Red &gt; Green &gt; Blue.</li>
-          <li><b>Aggressive entry:</b> higher CONFIRMED; the lower H_M turned to Red &gt; Green &gt; Blue below 50. <b>Small entry:</b> higher only STARTED.</li>
-          <li><b>Gate:</b> close above the KISS line, or HalfTrend green. An entry counts up to 5 candles after the turn.</li>
+          <li><b>Momentum lines:</b> Fast = RSI (9), Signal = its 3-period EMA, Slow = its 21-period WMA. <b>Higher timeframe</b> (closed candle): Fast &gt; Signal &gt; Slow below 50 = STARTED → 33% quantity; all three above 50 = CONFIRMED → full quantity; otherwise no trade.</li>
+          <li><b>Pullback buy:</b> higher CONFIRMED; lower momentum dipped (Fast &lt; Signal &lt; Slow) while staying above 50, then turned back to Fast &gt; Signal &gt; Slow.</li>
+          <li><b>Aggressive entry:</b> higher CONFIRMED; lower momentum turned to Fast &gt; Signal &gt; Slow below 50. <b>Small entry:</b> higher only STARTED.</li>
+          <li><b>Trend filter:</b> close above the 200 EMA, or the short-term trend up. An entry counts up to 5 candles after the turn.</li>
           <li><b>Stop:</b> 2nd swing low (nearest if the 2nd is more than 35% away). <b>Targets</b> 1:3 and 1:5 — trail with each new higher swing low.</li>
-          <li><b>Exit:</b> stop hit, higher H_M turns Red &lt; Green &lt; Blue, or KISS weekly verdict turns BEARISH. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>
+          <li><b>Exit:</b> stop hit, higher momentum turns Fast &lt; Signal &lt; Slow, or the weekly trend turns down. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>
         </ul>
       </details>
     </Card>

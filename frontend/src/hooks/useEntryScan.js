@@ -3,20 +3,20 @@ import { req } from '@/lib/api'
 import { useShared } from './useShared'
 
 /*
-  My Analysis → Part 2 entry scan (owner's H_M method, ON TRIAL from 13 Dec 2026) —
+  My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026) —
   the ONE place this logic lives (server: backend/entry_scan.py). To remove Part 2,
   delete this file and widgets/entry-scan/ (see entry_scan.py for the full list).
   Every timeframe pair is one config row below; the widget is the same for all three.
 */
 export const ENTRY_PAIRS = [
   { key: 'mw', group: 'daily', label: 'Investing', tf: 'Monthly → Weekly', hi: 'Monthly', lo: 'Weekly', unit: 'week', tvTf: 'weekly',
-    note: 'Monthly H_M decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
+    note: 'Monthly momentum decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
     tested: 'Tested 2014–2026 on the Strong list: the best of the three.' },
   { key: 'wd', group: 'daily', label: 'Swing', tf: 'Weekly → Daily', hi: 'Weekly', lo: 'Daily', unit: 'day', tvTf: 'daily',
-    note: 'Weekly H_M decides the quantity, the daily chart gives the entry. Scanned once a day after the close.',
+    note: 'Weekly momentum decides the quantity, the daily chart gives the entry. Scanned once a day after the close.',
     tested: 'Tested 2014–2026. Weekly only STARTED gave no edge in the test — keep those very small.' },
   { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
-    note: 'Daily H_M decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
+    note: 'Daily momentum decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
     tested: 'NOT tested yet — use with extra care.' },
 ]
 
@@ -30,12 +30,12 @@ export const HTF = {
 
 export const STATUS = {
   entry: { label: 'ENTRY', tone: 'success', group: 'entry', text: 'All conditions met on the last closed candle — see the trade plan.' },
-  pullback: { label: 'Pullback running — get ready', tone: 'butter', group: 'ready', text: 'H_M is dipping but still above 50. Buy when Red > Green > Blue comes back with the gate open.' },
-  gate_closed: { label: 'Gate closed', tone: 'sand', group: 'wait', text: 'H_M has turned up, but the price is below the KISS line and HalfTrend is not green yet.' },
+  pullback: { label: 'Pullback running — get ready', tone: 'butter', group: 'ready', text: 'Momentum is dipping but still above 50. Buy when Fast > Signal > Slow comes back with the trend filter open.' },
+  gate_closed: { label: 'Trend filter closed', tone: 'sand', group: 'wait', text: 'Momentum has turned up, but the price is below the 200 EMA and the short-term trend is not up yet.' },
   running: { label: 'Running up — wait for a pullback', tone: 'muted', group: 'wait', text: 'Already moving up above 50. Do not chase; wait for the next dip.' },
   deep_dip: { label: 'Deep dip (below 50)', tone: 'warning', group: 'wait', text: 'The dip went below 50. Only an aggressive entry (higher CONFIRMED, turn below 50) is allowed from here.' },
-  no_trade: { label: 'No trade', tone: 'muted', group: 'none', text: 'The higher timeframe H_M is not Red > Green > Blue.' },
-  exit: { label: 'Higher H_M down — exit / stay away', tone: 'danger', group: 'exit', text: 'Red < Green < Blue on the higher timeframe.' },
+  no_trade: { label: 'No trade', tone: 'muted', group: 'none', text: 'Higher-timeframe momentum is not Fast > Signal > Slow.' },
+  exit: { label: 'Higher momentum down — exit / stay away', tone: 'danger', group: 'exit', text: 'Fast < Signal < Slow on the higher timeframe.' },
 }
 
 export const KINDS = {
@@ -48,8 +48,8 @@ export const TRACK = {
   open: { label: 'Trade open', tone: 'neutral' },
   stop_hit: { label: 'Stop hit', tone: 'danger' },
   target5: { label: '1:5 target reached', tone: 'success' },
-  exit_htf: { label: 'Exit — higher H_M turned down', tone: 'danger' },
-  exit_trend: { label: 'Exit — KISS weekly BEARISH', tone: 'danger' },
+  exit_htf: { label: 'Exit — higher momentum turned down', tone: 'danger' },
+  exit_trend: { label: 'Exit — weekly trend turned down', tone: 'danger' },
   old: { label: 'Old signal', tone: 'muted' },
 }
 
