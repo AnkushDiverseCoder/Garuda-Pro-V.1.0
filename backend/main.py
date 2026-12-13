@@ -111,6 +111,7 @@ import panchang_api
 import calc_api
 import screener_api
 import screener_data
+import analysis_api
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -1010,6 +1011,7 @@ app.include_router(journal_api.router)   # Trade Journal (journal_api.py)
 app.include_router(panchang_api.router)  # Panchang (panchang_api.py)
 app.include_router(calc_api.router)  # Calculator (calc_api.py)
 app.include_router(screener_api.router)  # Stock Screener (screener_api.py)
+app.include_router(analysis_api.router)  # My Analysis (analysis_api.py)
 
 
 @app.on_event("startup")

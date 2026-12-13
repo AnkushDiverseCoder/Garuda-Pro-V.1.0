@@ -18,12 +18,13 @@ import Panchang from './pages/Panchang.jsx'
 import Calculator from './pages/Calculator.jsx'
 import StockScreener from './pages/StockScreener.jsx'
 import MyZerodha from './pages/MyZerodha.jsx'
+import MyAnalysis from './pages/MyAnalysis.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
 /* Pages already moved over (each cycle adds its own) */
 const BUILT = ['/app/dashboard', '/app/settings', '/app/markets/sectors', '/app/markets/fii-dii', '/app/markets/results',
-  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator', '/app/scanner/stock-screener', '/app/zerodha']
+  '/app/scanner/options/buying', '/app/scanner/options/selling', '/app/history', '/app/history/analysis', '/app/analysis/option-chain', '/app/journal', '/app/panchang', '/app/calculator', '/app/scanner/stock-screener', '/app/zerodha', '/app/analysis/mine']
 
 function Protected({ children }) {
   const { user } = useAuth()
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="history" element={<History />} />
         <Route path="history/analysis" element={<ScanAnalysis />} />
         <Route path="analysis/option-chain" element={<OptionChain />} />
+        <Route path="analysis/mine" element={<MyAnalysis />} />
         <Route path="journal" element={<TradeJournal />} />
         <Route path="panchang" element={<Panchang />} />
         <Route path="calculator" element={<Calculator />} />

@@ -1,0 +1,162 @@
+import { useMemo, useState } from 'react'
+import { Check, ChevronDown, ExternalLink, HelpCircle, ListChecks, Minus, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Badge, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
+import { TvLink, fmtIn } from '@/components/common'
+import { GRADES, filterQuality, useQualityList } from '@/hooks/useQualityList'
+
+const TABS = [['investable', 'Investable'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['all', 'All 500']]
+const pct = (v, d = 1) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, d)}%`)
+const cr = (v) => (v == null ? '—' : `₹${fmtIn(v, 0)} Cr`)
+
+/* What each check found, in plain words. */
+function valueText(i, c, row) {
+  const v = c.value
+  if (c.ok === null) return 'No data published'
+  switch (i) {
+    case 0: return `Sales up in ${v.sales_up} of ${v.years} years (${pct(v.sales_chg, 0)}) · Profit up in ${v.profit_up} of ${v.profit_years} years (${pct(v.profit_chg, 0)})`
+    case 1: return c.na ? 'Not used for banks and finance companies — lending is their business' : `${fmtIn(v, 2)}`
+    case 2: return `${fmtIn(v, 1)}%`
+    case 3: return v.none ? 'No promoter group — a professionally run company, so this check is not used'
+      : `${fmtIn(v.promoter, 1)}%${v.change != null ? ` (${v.change > 0 ? '+' : ''}${fmtIn(v.change, 2)} vs a quarter ago)` : ''}`
+    case 4: return `Latest year ${cr(v.fy_cr)} · last 12 months ${cr(v.ttm_cr)}`
+    case 5: return cr(v)
+    default: return ''
+  }
+}
+
+function Mark({ ok, na }) {
+  if (na) return <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground" title="Not used"><Minus className="size-3.5" /></span>
+  if (ok === null) return <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground" title="No data"><HelpCircle className="size-3.5" /></span>
+  return ok
+    ? <span className="flex size-6 items-center justify-center rounded-full bg-success-soft text-success" title="Pass"><Check className="size-3.5" /></span>
+    : <span className="flex size-6 items-center justify-center rounded-full bg-danger-soft text-danger" title="Fail"><X className="size-3.5" /></span>
+}
+
+function Dots({ checks }) {
+  return (
+    <span className="flex gap-1" aria-label={`${checks.filter((c) => c.ok).length} of 6 checks pass`}>
+      {checks.map((c, i) => (
+        <span key={i} className={cn('size-2.5 rounded-full', c.na ? 'bg-muted-foreground/40' : c.ok === null ? 'bg-muted' : c.ok ? 'bg-success' : 'bg-danger')} />
+      ))}
+    </span>
+  )
+}
+
+function Row({ x, open, onToggle }) {
+  const g = GRADES[x.grade]
+  return (
+    <div className={cn('rounded-2xl border border-border/70 bg-card', open && 'ring-1 ring-ring/40')}>
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        className="flex w-full min-w-0 items-center gap-3 p-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-2xl">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <b className="truncate">{x.symbol}</b><TvLink name={x.symbol} />
+            <Badge variant={g.tone}>{g.short} · {x.passed}/6</Badge>
+            {x.costly && <Badge variant="sand" title={`PE ${fmtIn(x.pe, 1)} is more than 2× its industry's ${fmtIn(x.industry_pe, 1)}`}>Costly now</Badge>}
+            {x.loss_making && <Badge variant="muted">Loss-making</Badge>}
+          </div>
+          <p className="truncate text-xs text-muted-foreground">{x.company}</p>
+          <p className="truncate text-[11px] text-muted-foreground">{x.industry}</p>
+        </div>
+        <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
+          <Dots checks={x.checks} />
+          <span className="text-[11px] text-muted-foreground tabular-nums">{cr(x.mcap_cr)}</span>
+        </div>
+        <div className="w-20 shrink-0 text-right">
+          <p className="text-sm font-semibold tabular-nums">{x.price != null ? `₹${fmtIn(x.price, 2)}` : '—'}</p>
+          <p className="text-[11px] text-muted-foreground tabular-nums">PE {x.pe > 0 ? fmtIn(x.pe, 1) : '—'}</p>
+        </div>
+        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="space-y-2 border-t border-border/70 p-3 sm:p-4">
+          {x.checks.map((c, i) => (
+            <div key={c.label} className="flex items-start gap-3">
+              <Mark ok={c.ok} na={c.na} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{i + 1}. {c.label} <span className="font-normal text-muted-foreground">— needs: {c.need}</span></p>
+                <p className="text-sm text-muted-foreground">{valueText(i, c, x)}</p>
+              </div>
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-muted/60 p-2.5 text-xs">
+            <span><b>Price sense:</b> PE {x.pe > 0 ? fmtIn(x.pe, 1) : '—'} vs industry {x.industry_pe ? fmtIn(x.industry_pe, 1) : '—'}
+              {x.costly ? ' → more than 2×, costly now: keep on the watchlist and wait.' : x.pe > 0 && x.industry_pe ? ' → fine.' : ''}</span>
+            <a href={`https://www.screener.in/company/${encodeURIComponent(x.symbol)}/`} target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
+              Pledge &amp; full numbers on screener.in<ExternalLink className="size-3" />
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* The graded list: tabs per group, search, industry, "hide costly", sort.
+   Tap a stock to see its 6 checks. `grade` / `onGrade` let the page drive the tab. */
+export function QualityList({ grade, onGrade, className }) {
+  const { rows, sectors, counts, total, state, building } = useQualityList()
+  const [own, setOwn] = useState('investable')
+  const g = grade ?? own
+  const setG = onGrade ?? setOwn
+  const [f, setF] = useState({ q: '', sector: '', hideCostly: false, sort: 'passed' })
+  const [open, setOpen] = useState(null)
+  const shown = useMemo(() => filterQuality(rows, { ...f, grade: g }), [rows, f, g])
+  const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
+  const tabCount = { ...counts, all: total }
+
+  if (!rows.length && (state === 'loading' || building)) {
+    return (
+      <Card className={cn('p-6', className)}>
+        <p className="text-sm text-muted-foreground">{building ? 'Checking all 500 companies for the first time — this takes under a minute…' : 'Loading…'}</p>
+        <Skeleton className="mt-4 h-64 w-full rounded-2xl" />
+      </Card>
+    )
+  }
+  return (
+    <Card className={cn('p-4 sm:p-6', className)}>
+      <div className="flex flex-wrap items-center gap-2 pb-3">
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5" />Part 1 result — your stock list</h3>
+        <span className="text-xs text-muted-foreground">tap a stock to see its 6 checks</span>
+      </div>
+
+      <div role="tablist" aria-label="Group" className="flex flex-wrap gap-2">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={g === k} type="button" onClick={() => { setG(k); setOpen(null) }}
+            className={cn('rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              g === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
+            {label} <span className="tabular-nums opacity-70">{tabCount[k] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+      {GRADES[g] && <p className="mt-2 text-sm text-muted-foreground">{GRADES[g].text}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <SearchInput wrapperClassName="w-full min-w-0 flex-1 sm:basis-64" className="bg-muted/60" placeholder="Search company or symbol"
+          value={f.q} onChange={(e) => set('q')(e.target.value)} aria-label="Search company or symbol" />
+        <Select aria-label="Industry" value={f.sector} onChange={(e) => set('sector')(e.target.value)} className="w-full sm:w-auto sm:min-w-[12rem]">
+          <option value="">All industries</option>
+          {sectors.map((s) => <option key={s} value={s}>{s}</option>)}
+        </Select>
+        <Select aria-label="Sort by" value={f.sort} onChange={(e) => set('sort')(e.target.value)} className="w-full sm:w-auto">
+          <option value="passed">Sort: most checks passed</option>
+          <option value="mcap">Sort: biggest company</option>
+          <option value="roe">Sort: highest ROE</option>
+          <option value="pe">Sort: cheapest PE</option>
+          <option value="name">Sort: name A–Z</option>
+        </Select>
+        <Label className="flex items-center gap-2 text-sm"><Switch checked={f.hideCostly} onCheckedChange={set('hideCostly')} />Hide “Costly now”</Label>
+      </div>
+
+      <p className="mt-3 text-xs text-muted-foreground">{shown.length} stock{shown.length === 1 ? '' : 's'}</p>
+      {!shown.length && <p className="mt-2 rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock matches these filters.</p>}
+      <div className="mt-2 grid grid-cols-1 items-start gap-2 xl:grid-cols-2 min-[1800px]:grid-cols-3">
+        {shown.map((x) => (
+          <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)} />
+        ))}
+      </div>
+    </Card>
+  )
+}

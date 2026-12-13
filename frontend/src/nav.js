@@ -34,7 +34,7 @@ export const NAV = [
   ] },
   { label: 'Analysis', icon: LineChart, children: [
     { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change, support and resistance walls and OI build-up — via Kite.' },
-    { label: 'My Analysis', to: '/app/analysis/mine', note: 'The owner\'s own analysis page. What goes on it will be decided together with the owner first.' },
+    { label: 'My Analysis', to: '/app/analysis/mine', note: 'Part 1: NIFTY 500 checked with 6 company checks → Investable / Watchlist / Avoid. Part 2: chart entry scan on the Investable list (coming).' },
   ] },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },
