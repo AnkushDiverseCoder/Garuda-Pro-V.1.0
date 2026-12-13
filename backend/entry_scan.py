@@ -1,0 +1,411 @@
+"""entry_scan.py — My Analysis, Part 2: the owner's H_M entry scan (ON TRIAL from 13 Dec 2026).
+
+The owner may change, replace or delete Part 2 after the trial (1–3 months). It is kept
+self-contained so that is easy. TO REMOVE PART 2 COMPLETELY:
+  backend : delete entry_scan.py, entry_scan_api.py, hm_calc.py and the two
+            "entry_scan_api" lines in main.py (data: entry_scan*.json, entry_scan_daily/)
+  frontend: delete hooks/useEntryScan.js, widgets/entry-scan/, its line in
+            widgets/index.js and the <EntryScan /> line in pages/MyAnalysis.jsx
+Part 1 (quality_list.py) does not depend on any of it.
+
+THE OWNER'S METHOD (13 Dec 2026). Stocks = the Part 1 "Strong company" list (6/6).
+Three pairs: Monthly → Weekly (investing), Weekly → Daily (swing), Daily → 75-minute (short swing).
+Only CLOSED candles are used, so a signal never appears and then disappears.
+
+HIGHER timeframe, H_M (Red = RSI 9, Green = EMA 3 of it, Blue = WMA 21 of it):
+  Red > Green > Blue, Blue at or below 50 → STARTED    → small quantity (33%), tight stop
+  Red > Green > Blue, all three above 50 → CONFIRMED  → full quantity
+  anything else                          → no trade (Red < Green < Blue → "exit")
+LOWER timeframe entry = H_M turns back to Red > Green > Blue after a dip (Red < Green < Blue),
+  the GATE open (close above the KISS line OR HalfTrend green), at most 5 candles after the turn:
+  PULLBACK   higher CONFIRMED, the whole dip stayed above 50             → full quantity
+  AGGRESSIVE higher CONFIRMED, the turn came below 50                    → full quantity, care
+  SMALL      higher STARTED, any such turn                               → 33%
+  (higher CONFIRMED + a dip that went below 50 but turned above 50 → no entry: no edge in the test)
+Trade plan: stop = 2nd swing low (nearest if the 2nd is more than 35% away), targets 1:3 and 1:5.
+Exits tracked from the last entry: stop hit, 1:3 / 1:5 reached, higher H_M turned down,
+KISS weekly verdict BEARISH, and a "slow trade" note (the test showed a forced time exit LOWERS
+profit, so it is a note only). Test: backtests/myanalysis_bt/part2_owner_bt.py.
+"""
+import datetime as dt
+import json
+import threading
+import time
+from pathlib import Path
+
+import config
+import ctx
+import hm_calc as hc
+import kite_client as kite
+import kite_history
+import market_hours as mh
+import quality_list
+
+VERSION = 1
+_DIR = Path(config.data_path("entry_scan_daily"))
+_FILE = {"daily": Path(config.data_path("entry_scan.json")), "d75": Path(config.data_path("entry_scan_d75.json"))}
+FRESH = 5            # an entry may fire up to 5 candles after the H_M turn
+MAX_STOP = 35        # % — a 2nd swing low further than this falls back to the nearest one
+QTY_SMALL = "33%"
+PAIRS = {            # key: (title, lower, higher, candles a trade is tracked, "slow" note after)
+    "mw": ("Monthly → Weekly", "W", "M", 156, 52),
+    "wd": ("Weekly → Daily", "D", "W", 750, 60),
+    "d75": ("Daily → 75 min", "75", "D", 300, 60),
+}
+_lock = threading.Lock()
+_state = {k: {"building": False, "done": 0, "total": 0, "error": "", "last_try": 0.0} for k in _FILE}
+
+
+# ---------------------------------------------------------------- storage
+def _read(group: str) -> dict:
+    try:
+        return json.loads(_FILE[group].read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _write(group: str, data: dict) -> None:
+    f = _FILE[group]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(f)
+
+
+# ---------------------------------------------------------------- candles
+def _row(c) -> dict:
+    d = c["date"]
+    return {"t": d.isoformat() if hasattr(d, "isoformat") else str(d),
+            "o": c["open"], "h": c["high"], "l": c["low"], "c": c["close"]}
+
+
+def _daily(sym: str, token: int) -> list:
+    """~10 years of daily candles, kept on disk and topped up (only the new days are fetched)."""
+    f = _DIR / f"{sym}.json"
+    try:
+        rows = json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        rows = []
+    today = mh.today_ist()
+    if rows:
+        frm = dt.date.fromisoformat(rows[-1]["t"][:10]) - dt.timedelta(days=10)
+        rows = [r for r in rows if r["t"][:10] < frm.isoformat()]
+    else:
+        frm = today - dt.timedelta(days=3650)
+    new = [_row(c) for c in kite_history.fetch(token, frm, today + dt.timedelta(days=1), "day")]
+    for r in new:
+        r["t"] = r["t"][:10]
+    rows += new
+    _DIR.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
+    return rows
+
+
+def _closed_daily(rows: list) -> list:
+    """Drop today's candle until it is final."""
+    if rows and rows[-1]["t"] == mh.today_ist().isoformat() and not mh.daily_candle_final():
+        return rows[:-1]
+    return rows
+
+
+def _next_trading_day(d: dt.date) -> dt.date:
+    d += dt.timedelta(days=1)
+    while d.weekday() >= 5 or mh.nse_holiday(d):
+        d += dt.timedelta(days=1)
+    return d
+
+
+def _group(rows: list, kind: str) -> list:
+    """Daily → weekly ("W") or monthly ("M") candles; the last one only if its period is over.
+    Each candle carries the LAST trading day inside it."""
+    key = (lambda d: d - dt.timedelta(days=d.weekday())) if kind == "W" else (lambda d: (d.year, d.month))
+    out = []
+    for r in rows:
+        d = dt.date.fromisoformat(r["t"])
+        k = key(d)
+        if not out or out[-1]["k"] != k:
+            out.append({"k": k, "t": r["t"], "o": r["o"], "h": r["h"], "l": r["l"], "c": r["c"]})
+        else:
+            x = out[-1]; x.update(t=r["t"], h=max(x["h"], r["h"]), l=min(x["l"], r["l"]), c=r["c"])
+    if out:
+        last = dt.date.fromisoformat(out[-1]["t"])
+        if key(_next_trading_day(last)) == out[-1]["k"]:      # the period still has trading days
+            out.pop()
+    for x in out:
+        x.pop("k")
+    return out
+
+
+def _m75(token: int) -> list:
+    """75-minute candles (09:15, 10:30, 11:45, 13:00, 14:15) built from 15-minute ones; closed only."""
+    raw = kite_history.fetch_days(token, 120, "15minute")
+    now = mh.now_ist().replace(tzinfo=None)
+    out = []
+    for c in raw:
+        t = mh.to_ist(c["date"]).replace(tzinfo=None)
+        slot = max(0, (t.hour * 60 + t.minute - (9 * 60 + 15)) // 75)
+        start = t.replace(hour=9, minute=15, second=0, microsecond=0) + dt.timedelta(minutes=75 * slot)
+        k = start.isoformat(timespec="minutes")
+        if not out or out[-1]["t"] != k:
+            out.append({"t": k, "o": c["open"], "h": c["high"], "l": c["low"], "c": c["close"],
+                        "end": start + dt.timedelta(minutes=min(75, 15 * 60 + 30 - (start.hour * 60 + start.minute)))})
+        else:
+            x = out[-1]; x.update(h=max(x["h"], c["high"]), l=min(x["l"], c["low"]), c=c["close"])
+    if out and out[-1]["end"] > now:
+        out.pop()
+    for x in out:
+        x.pop("end")
+    return out
+
+
+# ---------------------------------------------------------------- the rules
+def _prep(rows: list) -> dict:
+    h = [r["h"] for r in rows]; l = [r["l"] for r in rows]; c = [r["c"] for r in rows]
+    E, _, REG = hc.f_trend(h, l, c)
+    HT, TR = hc.halftrend(h, l, c, 2)
+    R, G, B = hc.hm(c)
+    return dict(t=[r["t"] for r in rows], h=h, l=l, c=c, E=E, REG=REG, HT=HT, TR=TR, R=R, G=G, B=B, n=len(c))
+
+
+def _up(x, i): return i >= 0 and None not in (x["R"][i], x["G"][i], x["B"][i]) and x["R"][i] > x["G"][i] > x["B"][i]
+def _dn(x, i): return i >= 0 and None not in (x["R"][i], x["G"][i], x["B"][i]) and x["R"][i] < x["G"][i] < x["B"][i]
+def _gate(x, i): return (x["E"][i] is not None and x["c"][i] > x["E"][i]) or x["TR"][i] == 0
+
+
+def _closed_map(lo, hi) -> list:
+    """For each lower candle: the last higher candle already closed by then (-1 = none)."""
+    out, j = [], -1
+    for t in lo["t"]:
+        d = t[:10]
+        while j + 1 < hi["n"] and hi["t"][j + 1][:10] <= d:
+            j += 1
+        # same-day higher candle (e.g. Friday's week) closes with the day: not usable intraday
+        if j >= 0 and len(t) > 10 and hi["t"][j][:10] == d:
+            out.append(j - 1)
+        else:
+            out.append(j)
+    return out
+
+
+def _weekly_verdict(lo, W) -> list:
+    m = _closed_map(lo, W)
+    out = []
+    for k in m:
+        if k < 0 or W["E"][k] is None:
+            out.append(0); continue
+        bull = W["REG"][k] == 1 and W["c"][k] > W["E"][k]
+        bear = W["REG"][k] == -1 and W["c"][k] < W["E"][k]
+        out.append(1 if bull else -1 if bear else 0)
+    return out
+
+
+def _leg(lo, i, fresh=True):
+    """(turn index, dip candles) if candle i is in an up-leg that began with a turn after a real dip."""
+    if not _up(lo, i):
+        return None
+    t = i
+    while t - 1 > 0 and _up(lo, t - 1):
+        t -= 1
+    if fresh and i - t > FRESH:
+        return None
+    j, dip = t - 1, []
+    while j > 0 and not _up(lo, j):
+        dip.append(j); j -= 1
+    if not any(_dn(lo, d) for d in dip) or len(dip) > 40:
+        return None
+    return t, dip
+
+
+def _htf(hi, k) -> str:
+    if k < 0:
+        return "none"
+    if _up(hi, k):
+        return "confirmed" if hi["B"][k] > 50 else "started"
+    return "down" if _dn(hi, k) else "mixed"
+
+
+def _kind(lo, hi, hmap, i):
+    ls = _leg(lo, i)
+    if not ls:
+        return None
+    t, dip = ls
+    st = _htf(hi, hmap[i])
+    if st not in ("started", "confirmed") or not _gate(lo, i):
+        return None
+    if st == "started":
+        return "small"
+    if lo["B"][t] > 50:
+        return "pullback" if all(min(lo["R"][d], lo["G"][d], lo["B"][d]) > 50 for d in dip) else None
+    return "aggressive"
+
+
+def _pivots(lo, i, k=2) -> list:
+    """Swing lows confirmed by candle i, newest first."""
+    l = lo["l"]
+    return [l[j] for j in range(i - k, max(k, i - 80), -1)
+            if all(l[j] < l[j - a] and l[j] <= l[j + a] for a in range(1, k + 1))]
+
+
+def _plan(lo, i, kind) -> dict | None:
+    e = lo["c"][i]
+    p = [v for v in _pivots(lo, i) if v < e]
+    if not p:
+        return None
+    s1 = p[0]; s2 = p[1] if len(p) > 1 else None
+    stop = s2 if s2 and (e - s2) / e * 100 <= MAX_STOP else s1
+    risk = e - stop
+    return {"kind": kind, "date": lo["t"][i], "price": e, "stop": stop, "stop_nearest": s1, "stop_second": s2,
+            "risk_pct": risk / e * 100, "t3": e + 3 * risk, "t5": e + 5 * risk,
+            "qty": QTY_SMALL if kind == "small" else "Full"}
+
+
+def _track(lo, hi, hmap, wv, i, plan, maxhold, slow) -> dict:
+    """What happened since the last entry, on closed candles."""
+    stop, t3, t5 = plan["stop"], plan["t3"], plan["t5"]
+    hit3 = None; trail = stop
+    armed = wv[i] != -1          # a weekly verdict already BEARISH at entry exits only after it recovers and turns again
+    for j in range(i + 1, lo["n"]):
+        if j - i > maxhold:
+            return {"status": "old", "date": lo["t"][j - 1], "hit3": hit3}
+        if lo["l"][j] <= stop:
+            return {"status": "stop_hit", "date": lo["t"][j], "hit3": hit3}
+        if lo["h"][j] >= t5:
+            return {"status": "target5", "date": lo["t"][j], "hit3": hit3 or lo["t"][j]}
+        if not hit3 and lo["h"][j] >= t3:
+            hit3 = lo["t"][j]
+        if hmap[j] >= 0 and _dn(hi, hmap[j]):
+            return {"status": "exit_htf", "date": lo["t"][j], "hit3": hit3, "price": lo["c"][j]}
+        if wv[j] != -1:
+            armed = True
+        elif armed:
+            return {"status": "exit_trend", "date": lo["t"][j], "hit3": hit3, "price": lo["c"][j]}
+    piv = [v for v in _pivots(lo, lo["n"] - 1) if v > stop]
+    if piv:
+        trail = piv[0]
+    held = lo["n"] - 1 - i
+    return {"status": "open", "hit3": hit3, "held": held, "slow": held >= slow,
+            "trail": trail if trail > stop else None, "last": lo["c"][-1]}
+
+
+def _lower_status(lo, hi, hmap, i) -> str:
+    st = _htf(hi, hmap[i])
+    if st not in ("started", "confirmed"):
+        return "exit" if st == "down" else "no_trade"
+    if _up(lo, i):
+        ls = _leg(lo, i)
+        if ls and not _gate(lo, i):
+            return "gate_closed"
+        return "running"
+    j, stretch = i, []
+    while j > 0 and not _up(lo, j):
+        stretch.append(j); j -= 1
+    if any(min(lo["R"][d], lo["G"][d], lo["B"][d]) <= 50 for d in stretch):
+        return "deep_dip"
+    return "pullback"
+
+
+def _lines(x, i) -> dict | None:
+    if i < 0 or None in (x["R"][i], x["G"][i], x["B"][i]):
+        return None
+    return {"date": x["t"][i], "R": round(x["R"][i], 1), "G": round(x["G"][i], 1), "B": round(x["B"][i], 1)}
+
+
+def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | None:
+    _, _, _, maxhold, slow = PAIRS[pair]
+    if len(lo_rows) < 60 or len(hi_rows) < 30:
+        return None
+    lo, hi, W = _prep(lo_rows), _prep(hi_rows), _prep(w_rows)
+    hmap = _closed_map(lo, hi); wv = _weekly_verdict(lo, W)
+    i = lo["n"] - 1
+    # the latest entry (one per up-leg), searched back over the tracking window
+    last = None
+    for j in range(max(30, i - maxhold), i + 1):
+        k = _kind(lo, hi, hmap, j)
+        if k and (not last or _leg(lo, j)[0] != _leg(lo, last[0])[0]):
+            last = (j, k)
+    entry = track = None
+    if last:
+        entry = _plan(lo, *last)
+        if entry:
+            entry["ago"] = i - last[0]
+            track = _track(lo, hi, hmap, wv, last[0], entry, maxhold, slow)
+    status = _lower_status(lo, hi, hmap, i)
+    if entry and track and track["status"] == "open" and entry["ago"] <= FRESH and _leg(lo, i):
+        status = "entry"
+    k = hmap[i]
+    return {"htf": _htf(hi, k), "htf_lines": _lines(hi, k), "ltf_lines": _lines(lo, i),
+            "gate": _gate(lo, i), "kiss_line": lo["E"][i], "halftrend": "green" if lo["TR"][i] == 0 else "pink",
+            "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[i]],
+            "status": status, "entry": entry, "track": track, "as_of": lo["t"][i], "close": lo["c"][i]}
+
+
+# ---------------------------------------------------------------- the build
+def _stocks() -> list:
+    rows = (quality_list._read() or {}).get("rows") or []
+    return [r for r in rows if r.get("grade") == "investable"]
+
+
+def _build(group: str, uid: str):
+    ctx.set_current_user(uid)
+    s = _state[group]
+    try:
+        stocks = _stocks()
+        if not stocks:
+            raise RuntimeError("Part 1 has no Strong companies yet — open Part 1 first and let it finish.")
+        s.update(total=len(stocks), done=0)
+        out, failed = [], []
+        for r in stocks:
+            sym = r["symbol"]
+            try:
+                tok = kite.get_token(sym)
+                if not tok:
+                    raise RuntimeError("no Kite token")
+                D = _closed_daily(_daily(sym, tok))
+                W, M = _group(D, "W"), _group(D, "M")
+                res = {}
+                if group == "daily":
+                    res["mw"] = analyse("mw", W, M, W)
+                    res["wd"] = analyse("wd", D, W, W)
+                else:
+                    res["d75"] = analyse("d75", _m75(tok), D, W)
+                out.append({"symbol": sym, "company": r.get("company"), "industry": r.get("industry"),
+                            "price_tag": r.get("price_tag"), **res})
+            except Exception as e:
+                failed.append(f"{sym}: {e}")
+            s["done"] += 1
+        old = _read(group)
+        _write(group, {"version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
+                       "built_day": mh.today_ist().isoformat(), "rows": out, "failed": failed[:30],
+                       "pairs": {k: v[0] for k, v in PAIRS.items()}} if out else old)
+        s["error"] = "" if out else ("Kite gave no candles. " + "; ".join(failed[:3]))
+    except Exception as e:
+        s["error"] = str(e) or "The scan could not run."
+    finally:
+        s["building"] = False
+
+
+def start(group: str, uid: str, force: bool = False) -> dict:
+    """Start a scan in the background if needed (needs this user's Kite connection)."""
+    s = _state[group]
+    with _lock:
+        if s["building"]:
+            return {"started": False, "note": "Already scanning."}
+        d = _read(group)
+        if not force and d.get("version") == VERSION:
+            fresh = d.get("built_day") == mh.today_ist().isoformat() and (group == "daily" or time.time() - d.get("built_ts", 0) < 75 * 60)
+            if fresh:
+                return {"started": False, "note": "Already scanned today."}
+        if time.time() - s["last_try"] < 60:
+            return {"started": False, "note": "Please wait a minute before scanning again."}
+        if not kite.is_connected(uid=uid).get("connected"):
+            return {"started": False, "note": "Connect Zerodha (Kite) first — the scan reads candles from Kite."}
+        s.update(building=True, last_try=time.time(), error="", done=0, total=0)
+    threading.Thread(target=_build, args=(group, uid), daemon=True, name=f"entry-scan-{group}").start()
+    return {"started": True}
+
+
+def get(group: str) -> dict:
+    d = _read(group)
+    s = _state[group]
+    meta = {"building": s["building"], "done": s["done"], "total": s["total"], "error": s["error"]}
+    return {**d, **meta} if d.get("version") == VERSION else {"rows": [], **meta}

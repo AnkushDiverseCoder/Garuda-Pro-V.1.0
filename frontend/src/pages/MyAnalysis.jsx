@@ -2,12 +2,13 @@ import { useSearchParams } from 'react-router-dom'
 import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { useQualityList } from '@/hooks/useQualityList'
-import { AnalysisSteps, QualityChanges, QualityList } from '@/widgets'
+import { AnalysisSteps, EntryScan, QualityChanges, QualityList } from '@/widgets'
 
 /* Analysis → My Analysis (owner, 13 Dec 2026). Layout only.
    Part 1: NIFTY 500 → 6 company checks → Strong company / Watchlist / Avoid,
    what changed, my stars, Excel + TradingView list.
-   Part 2: chart entry scan on the Investable list — after the owner's rules.
+   Part 2: the owner's H_M entry scan on the Strong list — ON TRIAL (13 Dec 2026);
+   remove = delete the <EntryScan /> line (see backend/entry_scan.py).
    ?g=investable|watch|avoid|stars|all opens that group. */
 const CHECKS = [
   ['Sales & profit growing', 'Rising in most of the last 5 years, and higher than 5 years ago'],
@@ -59,6 +60,7 @@ export default function MyAnalysis() {
       <div id="part1-list" className="scroll-mt-20">
         <QualityList grade={grade} onGrade={(g) => setParams({ g }, { replace: true })} />
       </div>
+      <div id="part2" className="scroll-mt-20"><EntryScan /></div>
       <p className="text-xs text-muted-foreground">
         The list is NIFTY 500 from NSE. Company figures come from TradingView’s free stock screener and promoter holding from NSE’s shareholding list.
         Promoter pledge is not in any free list at the moment — check it on screener.in (link inside each stock) before you buy.

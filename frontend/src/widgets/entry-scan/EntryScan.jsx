@@ -1,0 +1,186 @@
+import { useMemo, useState } from 'react'
+import { ChevronDown, Crosshair, FlaskConical, Loader2, RefreshCw, Star } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
+import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, useEntryScan } from '@/hooks/useEntryScan'
+import { PRICE_TAGS, tvName, useAnalysisStars } from '@/hooks/useQualityList'
+
+/* My Analysis → Part 2 entry scan (owner's H_M method, ON TRIAL from 13 Dec 2026).
+   One widget for all three timeframe pairs; each pair is a config row in useEntryScan.
+   Delete this folder (and the hook) to remove Part 2. */
+const FILTERS = [['entry', 'Entry'], ['ready', 'Get ready'], ['wait', 'Wait'], ['exit', 'Exit'], ['all', 'All']]
+const rs = (v, d = 2) => (v == null ? '—' : `₹${fmtIn(v, d)}`)
+const day = (t) => {
+  if (!t) return '—'
+  const d = new Date(t.length > 10 ? t : `${t}T00:00:00`)
+  const s = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+  return t.length > 10 ? `${s} ${t.slice(11, 16)}` : s
+}
+const lines = (l) => (l ? `Red ${fmtIn(l.R, 1)} · Green ${fmtIn(l.G, 1)} · Blue ${fmtIn(l.B, 1)}` : '—')
+
+function Plan({ e, cfg }) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+      <span>Buy ≈ <b>{rs(e.price)}</b></span>
+      <span>Stop <b className="text-danger">{rs(e.stop)}</b> <span className="text-muted-foreground">(−{fmtIn(e.risk_pct, 1)}%)</span></span>
+      <span>1:3 <b className="text-success">{rs(e.t3)}</b></span>
+      <span>1:5 <b className="text-success">{rs(e.t5)}</b></span>
+      <span>Qty <b>{e.qty}</b></span>
+      <span className="text-muted-foreground">{day(e.date)} · {e.ago === 0 ? 'last closed ' + cfg.unit : `${e.ago} ${cfg.unit}${e.ago === 1 ? '' : 's'} ago`}</span>
+    </div>
+  )
+}
+
+function Row({ x, cfg, open, onToggle, star, onStar }) {
+  const a = x[cfg.key]
+  const s = STATUS[a.status] || STATUS.no_trade
+  const h = HTF[a.htf] || HTF.none
+  const tr = a.track && TRACK[a.track.status]
+  const showPlan = a.entry && a.track?.status === 'open'
+  return (
+    <div className={cn('rounded-2xl border border-border/70 bg-card', open && 'ring-1 ring-ring/40')}>
+      <div className="flex items-start">
+        <button type="button" onClick={onStar} aria-pressed={star} title={star ? 'Remove from my stars' : 'Add to my stars'}
+          aria-label={`${star ? 'Remove' : 'Add'} ${x.symbol} ${star ? 'from' : 'to'} my stars`}
+          className="mt-3 ml-2 rounded-full p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Star className={cn('size-4', star && 'fill-primary text-foreground')} />
+        </button>
+        <button type="button" onClick={onToggle} aria-expanded={open}
+          className="flex min-w-0 flex-1 flex-col gap-2 p-3 text-left focus-visible:outline-none sm:flex-row sm:items-center">
+          <span className="min-w-0 sm:w-56 sm:shrink-0">
+            <span className="flex items-center gap-2"><b className="truncate">{x.symbol}</b><TvLink name={x.symbol} tf={cfg.tvTf} /></span>
+            <span className="block truncate text-xs text-muted-foreground">{x.company}</span>
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={h.tone} title={h.qty}>{cfg.hi} {h.label}</Badge>
+              <Badge variant={s.tone} title={s.text}>{a.status === 'entry' && a.entry ? `ENTRY · ${KINDS[a.entry.kind]?.split(' (')[0]}` : s.label}</Badge>
+              {x.price_tag && PRICE_TAGS[x.price_tag] && <Badge variant={PRICE_TAGS[x.price_tag].tone}>{PRICE_TAGS[x.price_tag].label}</Badge>}
+              {tr && a.track.status !== 'open' && <Badge variant={tr.tone}>Last signal: {tr.label}</Badge>}
+              {a.track?.slow && <Badge variant="muted" title="Target not reached for a long time. The test showed a forced time exit lowers profit — your call.">Slow trade</Badge>}
+            </span>
+            {showPlan && <Plan e={a.entry} cfg={cfg} />}
+          </span>
+          <span className="flex items-center gap-3 sm:justify-end">
+            <span className="text-right tabular-nums"><b>{rs(a.close)}</b><span className="block text-xs text-muted-foreground">{day(a.as_of)}</span></span>
+            <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+          </span>
+        </button>
+      </div>
+      {open && (
+        <div className="space-y-2 border-t border-border/60 p-3 text-sm sm:pl-12">
+          <p><b>{cfg.hi} H_M:</b> {h.label} — {lines(a.htf_lines)} <span className="text-muted-foreground">(closed {cfg.hi.toLowerCase()} candle {day(a.htf_lines?.date)})</span> → <b>{h.qty}</b></p>
+          <p><b>{cfg.lo} H_M:</b> {lines(a.ltf_lines)} → {s.text}</p>
+          <p><b>Gate:</b> {a.gate ? 'open' : 'closed'} — KISS line {rs(a.kiss_line)} (close {a.close > a.kiss_line ? 'above' : 'below'}), HalfTrend {a.halftrend}. <span className="text-muted-foreground">KISS weekly verdict: {a.weekly}.</span></p>
+          {a.entry ? (
+            <div className="rounded-xl bg-muted/60 p-2.5">
+              <p className="font-semibold">Last signal: {KINDS[a.entry.kind]} on {day(a.entry.date)} at {rs(a.entry.price)}</p>
+              <p className="text-muted-foreground">
+                Stop: 2nd swing low {rs(a.entry.stop_second)} · nearest swing low {rs(a.entry.stop_nearest)} → used {rs(a.entry.stop)} (−{fmtIn(a.entry.risk_pct, 1)}%).
+                Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {a.entry.qty}.
+              </p>
+              {a.track && (
+                <p className="mt-1">
+                  {a.track.status === 'open'
+                    ? <>Trade still open ({a.track.held} {cfg.unit}s){a.track.hit3 && <>, <b className="text-success">1:3 reached {day(a.track.hit3)}</b></>}{a.track.trail && <> · trail the stop up to <b>{rs(a.track.trail)}</b> (newest higher swing low)</>}{a.track.slow && ' · slow trade: target not reached for a long time'}.</>
+                    : <><b>{TRACK[a.track.status]?.label}</b> on {day(a.track.date)}{a.track.price ? ` at ${rs(a.track.price)}` : ''}{a.track.hit3 && ` (1:3 had been reached ${day(a.track.hit3)})`}.</>}
+                </p>
+              )}
+            </div>
+          ) : <p className="text-muted-foreground">No entry signal in the tracking window.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function EntryScan({ className }) {
+  const [pk, setPk] = useState('mw')
+  const cfg = ENTRY_PAIRS.find((p) => p.key === pk)
+  const scan = useEntryScan(cfg.group)
+  const { stars, isStar, toggle } = useAnalysisStars()
+  const [f, setF] = useState({ status: 'entry', q: '', price: '', starsOnly: false })
+  const [open, setOpen] = useState(null)
+  const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }))
+  const shown = useMemo(() => filterEntry(scan.rows, pk, f, stars), [scan.rows, pk, f, stars])
+  const counts = useMemo(() => entryCounts(scan.rows, pk), [scan.rows, pk])
+
+  return (
+    <Card className={cn('p-4 sm:p-6', className)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Part 2 — Entry scan</h3>
+        <Badge variant="sand" className="gap-1"><FlaskConical className="size-3" />On trial</Badge>
+        <span className="text-xs text-muted-foreground">your H_M method on the Strong companies · may change after the trial</span>
+      </div>
+
+      <div role="tablist" aria-label="Timeframe" className="mt-3 flex flex-wrap gap-2">
+        {ENTRY_PAIRS.map((p) => (
+          <button key={p.key} role="tab" aria-selected={pk === p.key} type="button" onClick={() => { setPk(p.key); setOpen(null) }}
+            className={cn('rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              pk === p.key ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
+            {p.label} <span className="font-normal opacity-70">{p.tf}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{cfg.note} <b className={cn(cfg.key === 'd75' && 'text-warning')}>{cfg.tested}</b></p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
+        <span className="mr-auto">
+          {scan.building ? `Scanning ${scan.done} of ${scan.total || '…'} Strong companies…`
+            : scan.builtAt ? `Last scan ${scan.builtAt} IST · ${scan.rows.length} Strong companies` : 'Not scanned yet.'}
+        </span>
+        <Button variant="outline" size="sm" onClick={scan.scan} disabled={scan.building}>
+          {scan.building ? <Loader2 className="animate-spin" /> : <RefreshCw />}Scan now
+        </Button>
+      </div>
+      {(scan.note || scan.error) && <p className="mt-2 text-sm text-warning">{scan.note || scan.error}</p>}
+
+      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Status">
+        {FILTERS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={f.status === k} type="button" onClick={() => set('status')(k)}
+            className={cn('rounded-full border px-3 py-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              f.status === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
+            {label} <span className="tabular-nums opacity-70">{counts[k] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <SearchInput wrapperClassName="w-full min-w-0 flex-1 sm:basis-64" className="bg-muted/60" placeholder="Search company or symbol"
+          value={f.q} onChange={(e) => set('q')(e.target.value)} aria-label="Search company or symbol" />
+        <Select aria-label="Price tag" value={f.price} onChange={(e) => set('price')(e.target.value)} className="w-full sm:w-auto">
+          <option value="">Any price tag</option>
+          {Object.entries(PRICE_TAGS).map(([k, t]) => <option key={k} value={k}>Only {t.label}</option>)}
+        </Select>
+        <Label className="flex items-center gap-2 text-sm"><Switch checked={f.starsOnly} onCheckedChange={set('starsOnly')} />★ My stars only</Label>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-xs text-muted-foreground">{shown.length} stock{shown.length === 1 ? '' : 's'}</p>
+        {!!shown.length && <TvWatchlist small names={shown.map((x) => tvName(x.symbol))} file={`Garuda Part2 ${cfg.label} ${FILTERS.find((y) => y[0] === f.status)[1]}`} />}
+      </div>
+
+      <div className="mt-3 space-y-2">
+        {!scan.rows.length && (scan.state === 'loading' || scan.building) && <Skeleton className="h-48 w-full rounded-2xl" />}
+        {!!scan.rows.length && !shown.length && <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock in this group right now.</p>}
+        {shown.map((x) => (
+          <Row key={x.symbol} x={x} cfg={cfg} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
+            star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
+        ))}
+      </div>
+
+      <details className="mt-4 rounded-2xl bg-muted/60 p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">The rules used (your H_M method, 13 Dec 2026)</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <li><b>Higher timeframe H_M</b> (closed candle): Red &gt; Green &gt; Blue below 50 = STARTED → 33% quantity; all three above 50 = CONFIRMED → full quantity; otherwise no trade.</li>
+          <li><b>Pullback buy:</b> higher CONFIRMED; the lower H_M dipped (Red &lt; Green &lt; Blue) while staying above 50, then turned back to Red &gt; Green &gt; Blue.</li>
+          <li><b>Aggressive entry:</b> higher CONFIRMED; the lower H_M turned to Red &gt; Green &gt; Blue below 50. <b>Small entry:</b> higher only STARTED.</li>
+          <li><b>Gate:</b> close above the KISS line, or HalfTrend green. An entry counts up to 5 candles after the turn.</li>
+          <li><b>Stop:</b> 2nd swing low (nearest if the 2nd is more than 35% away). <b>Targets</b> 1:3 and 1:5 — trail with each new higher swing low.</li>
+          <li><b>Exit:</b> stop hit, higher H_M turns Red &lt; Green &lt; Blue, or KISS weekly verdict turns BEARISH. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>
+        </ul>
+      </details>
+    </Card>
+  )
+}

@@ -65,7 +65,7 @@ export function tvSymbol(name) {
 }
 
 /* Timeframes, for the scans that mean a particular one. */
-export const TV_INTERVAL = { '1hour': '60', hourly: '60', daily: 'D', weekly: 'W', monthly: 'M' }
+export const TV_INTERVAL = { '1hour': '60', hourly: '60', '75': '75', daily: 'D', weekly: 'W', monthly: 'M' }
 
 export function tvUrl(name, tf) {
   const sym = tvSymbol(name)

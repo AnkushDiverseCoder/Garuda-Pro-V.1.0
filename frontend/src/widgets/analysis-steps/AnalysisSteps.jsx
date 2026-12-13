@@ -46,15 +46,15 @@ export function AnalysisSteps({ onPick, className }) {
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Part 2 · When to buy</p>
             <h3 className="text-lg font-semibold">Final entry scan</h3>
-            <p className="text-sm text-muted-foreground">Our own chart concepts — H_M Combo, Garuda KISS Pro and more — will scan <b>only the {counts.investable ?? 0} Strong companies</b> and say Ready to buy, Wait or Exit.</p>
+            <p className="text-sm text-muted-foreground">Your H_M method scans <b>only the {counts.investable ?? 0} Strong companies</b> on two timeframes and says Entry, Get ready, Wait or Exit — with stop and targets.</p>
           </div>
         </div>
         <ul className="mt-4 space-y-1.5 text-sm">
-          {['Long term (weekly chart) and Swing (daily chart)', 'Runs once a day after the market closes', 'Rules to be settled together with you first'].map((t) => (
+          {['Investing: Monthly → Weekly · Swing: Weekly → Daily', 'Short swing: Daily → 75 min (not tested yet)', 'Higher STARTED = 33% quantity · CONFIRMED = full'].map((t) => (
             <li key={t} className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />{t}</li>
           ))}
         </ul>
-        <Badge variant="ink" className="mt-4">Coming after our discussion</Badge>
+        <a href="#part2" className="mt-4 inline-block"><Badge variant="ink">On trial — see Part 2 below</Badge></a>
       </Card>
     </div>
   )

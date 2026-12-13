@@ -78,3 +78,4 @@ export * from './zerodha-raw/ZerodhaRaw'
 export * from './analysis-steps/AnalysisSteps'
 export * from './quality-list/QualityList'
 export * from './quality-changes/QualityChanges'
+export * from './entry-scan/EntryScan' // My Analysis Part 2 — ON TRIAL

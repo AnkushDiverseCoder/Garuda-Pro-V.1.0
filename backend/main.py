@@ -112,6 +112,7 @@ import calc_api
 import screener_api
 import screener_data
 import analysis_api
+import entry_scan_api  # My Analysis Part 2 — ON TRIAL (delete with entry_scan.py)
 import usage
 
 # Windows' registry often lacks .webp, so it would go out as text/plain.
@@ -1012,6 +1013,7 @@ app.include_router(panchang_api.router)  # Panchang (panchang_api.py)
 app.include_router(calc_api.router)  # Calculator (calc_api.py)
 app.include_router(screener_api.router)  # Stock Screener (screener_api.py)
 app.include_router(analysis_api.router)  # My Analysis (analysis_api.py)
+app.include_router(entry_scan_api.router)  # My Analysis Part 2 — ON TRIAL (entry_scan.py)
 
 
 @app.on_event("startup")

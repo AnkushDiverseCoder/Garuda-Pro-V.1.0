@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { req } from '@/lib/api'
+import { useShared } from './useShared'
+
+/*
+  My Analysis → Part 2 entry scan (owner's H_M method, ON TRIAL from 13 Dec 2026) —
+  the ONE place this logic lives (server: backend/entry_scan.py). To remove Part 2,
+  delete this file and widgets/entry-scan/ (see entry_scan.py for the full list).
+  Every timeframe pair is one config row below; the widget is the same for all three.
+*/
+export const ENTRY_PAIRS = [
+  { key: 'mw', group: 'daily', label: 'Investing', tf: 'Monthly → Weekly', hi: 'Monthly', lo: 'Weekly', unit: 'week', tvTf: 'weekly',
+    note: 'Monthly H_M decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
+    tested: 'Tested 2014–2026 on the Strong list: the best of the three.' },
+  { key: 'wd', group: 'daily', label: 'Swing', tf: 'Weekly → Daily', hi: 'Weekly', lo: 'Daily', unit: 'day', tvTf: 'daily',
+    note: 'Weekly H_M decides the quantity, the daily chart gives the entry. Scanned once a day after the close.',
+    tested: 'Tested 2014–2026. Weekly only STARTED gave no edge in the test — keep those very small.' },
+  { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
+    note: 'Daily H_M decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
+    tested: 'NOT tested yet — use with extra care.' },
+]
+
+export const HTF = {
+  confirmed: { label: 'CONFIRMED', tone: 'success', qty: 'Full quantity' },
+  started: { label: 'STARTED', tone: 'butter', qty: 'Small quantity (33%)' },
+  down: { label: 'DOWN', tone: 'danger', qty: 'Stay away' },
+  mixed: { label: 'Not ready', tone: 'muted', qty: 'No trade' },
+  none: { label: 'No data', tone: 'muted', qty: 'No trade' },
+}
+
+export const STATUS = {
+  entry: { label: 'ENTRY', tone: 'success', group: 'entry', text: 'All conditions met on the last closed candle — see the trade plan.' },
+  pullback: { label: 'Pullback running — get ready', tone: 'butter', group: 'ready', text: 'H_M is dipping but still above 50. Buy when Red > Green > Blue comes back with the gate open.' },
+  gate_closed: { label: 'Gate closed', tone: 'sand', group: 'wait', text: 'H_M has turned up, but the price is below the KISS line and HalfTrend is not green yet.' },
+  running: { label: 'Running up — wait for a pullback', tone: 'muted', group: 'wait', text: 'Already moving up above 50. Do not chase; wait for the next dip.' },
+  deep_dip: { label: 'Deep dip (below 50)', tone: 'warning', group: 'wait', text: 'The dip went below 50. Only an aggressive entry (higher CONFIRMED, turn below 50) is allowed from here.' },
+  no_trade: { label: 'No trade', tone: 'muted', group: 'none', text: 'The higher timeframe H_M is not Red > Green > Blue.' },
+  exit: { label: 'Higher H_M down — exit / stay away', tone: 'danger', group: 'exit', text: 'Red < Green < Blue on the higher timeframe.' },
+}
+
+export const KINDS = {
+  pullback: 'Pullback buy (dip stayed above 50)',
+  aggressive: 'Aggressive entry (turn below 50)',
+  small: 'Small entry (higher only STARTED)',
+}
+
+export const TRACK = {
+  open: { label: 'Trade open', tone: 'neutral' },
+  stop_hit: { label: 'Stop hit', tone: 'danger' },
+  target5: { label: '1:5 target reached', tone: 'success' },
+  exit_htf: { label: 'Exit — higher H_M turned down', tone: 'danger' },
+  exit_trend: { label: 'Exit — KISS weekly BEARISH', tone: 'danger' },
+  old: { label: 'Old signal', tone: 'muted' },
+}
+
+export function useEntryScan(group) {
+  const r = useShared(`analysis:entry:${group}`, () => req(`/api/analysis/entry?group=${group}`))
+  const d = r.data || {}
+  const building = !!d.building
+
+  useEffect(() => {
+    if (!building) return undefined
+    const id = setTimeout(() => r.reload({ quiet: true }), 4000)
+    return () => clearTimeout(id)
+  }, [building, d, r.reload]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [note, setNote] = useState('')
+  const scan = async () => {
+    setNote('')
+    const res = await req(`/api/analysis/entry/scan?group=${group}`, { method: 'POST', body: '{}' })
+    if (res && !res.started && res.note) setNote(res.note)
+    await r.reload({ quiet: true })
+  }
+  return {
+    state: r.state, error: r.error || d.error || '', note, scan, building,
+    done: d.done || 0, total: d.total || 0, rows: d.rows || [], builtAt: d.built_at || '', failed: d.failed || [],
+  }
+}
+
+/* rows of one pair, filtered for the screen. f = { status: 'entry'|'ready'|'wait'|'exit'|'all', q, price, starsOnly } */
+export function filterEntry(rows, pair, f, stars = []) {
+  const q = (f.q || '').trim().toLowerCase()
+  const order = { entry: 0, ready: 1, wait: 2, exit: 3, none: 4 }
+  return rows
+    .filter((x) => x[pair])
+    .filter((x) => f.status === 'all' || STATUS[x[pair].status]?.group === f.status)
+    .filter((x) => !f.price || x.price_tag === f.price)
+    .filter((x) => !f.starsOnly || stars.includes(x.symbol))
+    .filter((x) => !q || x.symbol.toLowerCase().includes(q) || (x.company || '').toLowerCase().includes(q))
+    .sort((a, b) => (order[STATUS[a[pair].status]?.group] ?? 9) - (order[STATUS[b[pair].status]?.group] ?? 9)
+      || (a[pair].entry?.ago ?? 999) - (b[pair].entry?.ago ?? 999) || a.symbol.localeCompare(b.symbol))
+}
+
+export function entryCounts(rows, pair) {
+  const c = { entry: 0, ready: 0, wait: 0, exit: 0, all: 0 }
+  rows.forEach((x) => { const g = x[pair] && STATUS[x[pair].status]?.group; if (g) { c.all += 1; if (g in c) c[g] += 1 } })
+  return c
+}
