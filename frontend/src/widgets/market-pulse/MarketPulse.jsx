@@ -28,11 +28,13 @@ export function MarketPulse({ title = 'Market Pulse for Today', className }) {
     <PromoCard className={className} title={title} description={breadth.universe} 
       corner={<PulseColourPicker colours={colours} onPick={setColour} onLook={setAll} onReset={reset}
         rows={[{ key: 'adv', label: 'Advancing stocks' }, { key: 'dec', label: 'Declining stocks' }, { key: 'vix', label: 'India VIX' }]} />}>
-      <div className="flex h-full flex-col-reverse gap-4 sm:flex-row sm:items-end">
+      {/* fills the card's height (it matches the Market Session card beside it);
+          legend at the bottom-left, bubbles centred and grown to the space */}
+      <div className="flex h-full min-h-60 flex-col-reverse gap-4 sm:flex-row sm:items-end">
         <BubbleLegend className="shrink-0 sm:pb-4" items={[
           { label: 'Advancing stocks', tone: colours.adv, icon: ICON.adv }, { label: 'Declining stocks', tone: colours.dec, icon: ICON.dec }, { label: 'India VIX', tone: colours.vix, icon: ICON.vix },
         ]} />
-        <GlowBubbles className="h-60 w-full flex-none sm:flex-1" items={items} />
+        <GlowBubbles fit className="h-60 w-full flex-none sm:h-full sm:flex-1" items={items} />
       </div>
     </PromoCard>
   )
