@@ -1,12 +1,22 @@
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Radar } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Card, Skeleton } from '@/components/ui'
+import { Badge, Card, Skeleton } from '@/components/ui'
 import { useScanBoard } from '@/hooks/useScanBoard'
 
 const TARGETS = [['NIFTY', 'Nifty50', 'nifty'], ['BANKNIFTY', 'BankNifty', 'banknifty'], ['SENSEX', 'Sensex', 'sensex'], ['STOCK', 'Stock (F&O)', 'stock']]
 const SIDES = [['buying', 'Options Buying'], ['selling', 'Options Selling']]
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+
+/* Calendar days between a scan's IST date and today (0 = today). */
+function daysAgo(iso) {
+  const d = new Date(iso)
+  if (!iso || isNaN(d)) return null
+  const day = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  return Math.round((new Date(todayIso() + 'T00:00:00') - new Date(day + 'T00:00:00')) / 86_400_000)
+}
+const agoText = (n) => (n === 1 ? '1 day ago' : `${n} days ago`)
+const shortDate = (iso) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })
 
 function when(iso) {
   if (!iso) return ''
@@ -34,6 +44,8 @@ function Result({ x, decision, runAt }) {
 
 /* The team's latest report on every Options Buying / Selling tab: decision,
    when, who, SELL (red) / BUY (green) strikes and the evening result.
+   A report from an earlier day is tagged "Previous scan · date" and faded,
+   with "Not scanned today · N days ago"; a tab never scanned says so.
    Each box opens that scanner tab. */
 export function TodayScans({ className }) {
   const { tabs, state } = useScanBoard()
@@ -59,16 +71,23 @@ export function TodayScans({ className }) {
                   const dec = t?.decision || ''
                   const none = !dec || dec.includes('NO TRADE')
                   const best = t?.best && t.probs ? t.probs[t.best] : null
+                  const ago = t?.found ? daysAgo(t.run_at) : null
+                  const old = ago != null && ago > 0
                   return (
-                    <Link key={target} to={to} className="group min-w-0 rounded-xl border border-border/70 bg-muted/40 p-3 transition-colors hover:bg-muted">
+                    <Link key={target} to={to} className={cn('group min-w-0 rounded-xl border p-3 transition-colors hover:bg-muted',
+                      t?.found && !old ? 'border-border/70 bg-muted/40' : 'border-dashed border-border bg-muted/20')}>
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-xs font-semibold text-muted-foreground">{target === 'STOCK' && t?.found ? t.label : label}</p>
                         <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                       </div>
+                      {old && <Badge variant="butter" className="mt-1 text-[10px] font-semibold">Previous scan · {shortDate(t.run_at)}</Badge>}
                       {!t?.found ? (
-                        <p className="mt-1 text-sm text-muted-foreground">No scan yet</p>
-                      ) : (
                         <>
+                          <p className="mt-1 text-sm font-semibold text-muted-foreground">Not scanned yet</p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">No scan on this tab so far.</p>
+                        </>
+                      ) : (
+                        <div className={cn(old && 'opacity-60')}>
                           <p className={cn('mt-0.5 truncate text-base font-bold', none && 'text-muted-foreground')}>{dec || 'See report'}</p>
                           {!none && t.legs?.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-1">
@@ -84,8 +103,9 @@ export function TodayScans({ className }) {
                             <span className="text-[11px] text-muted-foreground">{when(t.run_at)}{t.run_by ? ` · ${t.run_by}` : ''}{best != null && !none ? ` · ${best}%` : ''}</span>
                             <Result x={t.result} decision={dec} runAt={t.run_at} />
                           </div>
-                        </>
+                        </div>
                       )}
+                      {old && <p className="mt-1.5 text-[11px] font-semibold text-foreground">Not scanned today · last scan {agoText(ago)}</p>}
                     </Link>
                   )
                 })}
