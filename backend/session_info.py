@@ -7,7 +7,6 @@ session_info.py — the extra facts on the Dashboard's Market Session card.
                  (live quote, only once today's session has started)
   opening_range  high / low of the first 15-minute candle (9:15–9:30) and where
                  NIFTY is now: above, below or inside it
-  expiry         the next NIFTY option expiry and the days left
   last_session   when the market is closed: the last finished day's O/H/L/C and change
 
 Nothing is invented: a figure that cannot be read comes back as None and the
@@ -20,7 +19,6 @@ import time
 import kite_client as kc
 import kite_history
 import market_hours as mh
-import nifty_options as no
 
 _NIFTY = "NIFTY 50"
 _NIFTY_TOKEN = 256265          # Kite's token for NIFTY 50, used if the lookup fails
@@ -74,16 +72,6 @@ def _calendar(today: datetime.date) -> dict:
             "next_holiday": holiday, "list_missing_for": missing}
 
 
-def _expiry():
-    def read():
-        exps = no._expiries()
-        if not exps:
-            return None
-        e, dte = exps[0]
-        return {"date": e.isoformat(), "days": dte}
-    return _cached("expiry", 3600, read)
-
-
 def _last_session(today: datetime.date):
     """The last FINISHED trading day from daily candles (today only once it is final)."""
     def read():
@@ -120,16 +108,11 @@ def info() -> dict:
     now = mh.now_ist()
     today, m = now.date(), mh.minutes(now)
     out = {"as_of": mh.stamp(), "calendar": _calendar(today), "nifty": None, "opening_range": None,
-           "expiry": None, "last_session": None, "connected": False, "errors": []}
+           "last_session": None, "connected": False, "errors": []}
     if not kc.is_connected().get("connected"):
         return out
     out["connected"] = True
     session_started = out["calendar"]["trading_today"] and m >= 9 * 60 + 15
-
-    try:
-        out["expiry"] = _expiry()
-    except Exception as e:
-        out["errors"].append(f"expiry: {e}")
 
     if session_started:
         try:

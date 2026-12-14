@@ -5,8 +5,8 @@ import { DAY_END, DAY_MARKS, DAY_START, inr, istMinutes, nextMark, sign } from '
 
 /* Dark card: NSE session status + IST clock, the trading day on one timeline
    (scan windows marked), NIFTY today (or the last session when closed), gap at
-   the open, the 15-minute opening range, next expiry and next trading day /
-   holiday. Data: useMarketSession (clock) + useSessionInfo (server). */
+   the open and the 15-minute opening range (expiry / next trading day removed
+   by the owner, 14 Dec). Data: useMarketSession (clock) + useSessionInfo (server). */
 
 const pctOf = (m) => Math.min(100, Math.max(0, ((m - DAY_START) / (DAY_END - DAY_START)) * 100))
 const num = (v) => (v == null ? '—' : inr(v))
@@ -83,7 +83,6 @@ export function MarketSession({ className }) {
   const n = info?.nifty
   const last = info?.last_session
   const or = info?.opening_range
-  const ex = info?.expiry
   const showLive = sessionDay && n
 
   return (
@@ -150,26 +149,6 @@ export function MarketSession({ className }) {
           ) : <p className="text-xs text-white/50">{sessionDay ? 'From 9:15' : 'Shown on a trading day'}</p>}
         </Tile>
 
-        <Tile title="NIFTY expiry">
-          {ex ? (
-            ex.days === 0
-              ? <><p className="font-semibold text-primary">Expiry today</p><p className="text-xs text-white/50">{dayName(ex.date)}</p></>
-              : <><p className="font-semibold">{dayName(ex.date)}</p><p className="text-xs text-white/50">{ex.days === 1 ? '1 day left' : `${ex.days} days left`}</p></>
-          ) : <p className="text-xs text-white/50">{connected ? 'Reading…' : 'Connect Zerodha'}</p>}
-        </Tile>
-
-        <Tile title="Next trading day">
-          {cal?.next_trading ? (
-            <>
-              <p className="font-semibold">{dayName(cal.next_trading.date)}{cal.next_trading.sure ? '' : ' *'}</p>
-              <p className="text-xs text-white/50">
-                {cal.next_holiday ? <>Holiday: {cal.next_holiday.name}, {dayName(cal.next_holiday.date, { day: '2-digit', month: 'short' })} ({cal.next_holiday.days === 1 ? 'tomorrow' : `in ${cal.next_holiday.days} days`})</>
-                  : cal.list_missing_for ? `${cal.list_missing_for} holiday list not added yet` : 'No holiday ahead in the list'}
-              </p>
-              {!cal.next_trading.sure && <p className="text-[10px] text-white/40">* {cal.list_missing_for} holiday list not added yet</p>}
-            </>
-          ) : <p className="text-xs text-white/50">—</p>}
-        </Tile>
       </div>
     </Card>
   )
