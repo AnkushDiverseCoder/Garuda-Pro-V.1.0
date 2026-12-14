@@ -473,9 +473,9 @@ def summary() -> dict:
         "size": group("size"),
     }
 
-    try:                       # holdings events (watchlist.py) need to know what this member holds
-        import watchlist
-        watchlist.remember_holdings(uid, stocks)
+    try:                       # holdings events (holdings_events.py) need to know what this member holds
+        import holdings_events
+        holdings_events.remember_holdings(uid, stocks)
     except Exception:
         pass
     hist = _history(uid)

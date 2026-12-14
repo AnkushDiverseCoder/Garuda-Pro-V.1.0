@@ -19,7 +19,7 @@ export function AlertSettings({ className }) {
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><BellRing className="size-6" /></span>
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="text-lg font-semibold">Phone alerts</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Get Garuda's alerts on this phone or computer even when the app is closed — market bells, new scans, results, your swing trades and watchlist prices.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Get Garuda's alerts on this phone or computer even when the app is closed — market bells, new scans, results, your swing trades and news on shares you hold.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {a.subscribed

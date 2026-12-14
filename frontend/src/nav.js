@@ -1,5 +1,5 @@
 import {
-  Building2, Calculator, Eye, History, LayoutDashboard,
+  Building2, Calculator, History, LayoutDashboard,
   LineChart, MoonStar, NotebookPen, Radar, Settings, Wallet,
 } from 'lucide-react'
 
@@ -41,7 +41,6 @@ export const NAV = [
     { label: 'Swing Scan (Stocks)', to: '/app/swing', note: 'Breakout and pullback stocks for 2–15 day trades, made after every close — buy above, stop loss and target.' },
   ] },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
-  { label: 'My Watchlist', icon: Eye, to: '/app/watchlist', note: 'Stocks I am waiting for, with a price alert to my phone.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },
   { label: 'Calculator', icon: Calculator, to: '/app/calculator', note: 'Trading & investing calculators — position sizing, risk, SIP, SWP and loan EMI, with charts.' },
   { label: 'Scan History', icon: History, to: '/app/history', note: 'Every completed scan saved with name, date & time — re-open any report as a PDF.' },

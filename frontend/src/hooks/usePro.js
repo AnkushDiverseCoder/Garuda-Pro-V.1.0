@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { downloadFile, req } from '@/lib/api'
 import { useRequest } from './useRequest'
-import { refreshShared, useShared } from './useShared'
+import { useShared } from './useShared'
 
 /* Data hooks for the 14 Dec 2026 additions (server: backend/pro_api.py). */
 const post = (path, body = {}) => req(path, { method: 'POST', body: JSON.stringify(body) })
@@ -27,24 +27,6 @@ export function useSwing() {
     return { ok: true }
   }
   return { ...r, running, run }
-}
-
-/* My Watchlist with price alerts. */
-export function useWatchlist() {
-  const r = useShared('watchlist', () => req('/api/watchlist'), { pollMs: 60_000 })
-  const act = async (path, body) => {
-    const x = await post(path, body)
-    if (fail(x)) return { ok: false, error: fail(x) }
-    refreshShared('watchlist')
-    return { ok: true }
-  }
-  return {
-    ...r,
-    rows: r.data?.rows || [], rules: r.data?.rules || [], live: !!r.data?.live,
-    save: (row) => act('/api/watchlist', row),
-    remove: (id) => act('/api/watchlist/remove', { id }),
-    rearm: (id) => act('/api/watchlist/rearm', { id }),
-  }
 }
 
 /* Admin: download a backup now, list / download the nightly ones. */

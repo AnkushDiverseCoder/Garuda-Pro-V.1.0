@@ -1,6 +1,6 @@
 """
 alerts.py — personal alerts made by the background checks (owner, 14 Dec 2026):
-swing trade watch, watchlist price alerts, holdings events, swing scan ready.
+swing trade watch, holdings events, swing scan ready.
 
 Each alert belongs to one member and is made once (a `key` stops repeats).
 The bell shows them next to the scans; phone alerts send them too.

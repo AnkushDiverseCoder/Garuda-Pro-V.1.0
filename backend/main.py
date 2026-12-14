@@ -66,7 +66,7 @@ Endpoints:
                                            connects that user and returns to Settings
     GET  /api/admin/team                -> logins + online + last active (admin)
     GET|POST /api/broker                -> my broker: Zerodha or Dhan (members only; Admin stays Zerodha)
-    (pro_api.py) alerts/bells, scorecard, swing scan, watchlist, Admin backup — see that file
+    (pro_api.py) alerts/bells, scorecard, swing scan, Admin backup — see that file
     POST /api/dhan/token | /api/dhan/app | /api/dhan/consume | /api/dhan/disconnect
     GET  /api/dhan/login-url  GET /dhan/callback -> one-click Dhan login (tokenId back to the Garuda tab)
     GET|POST /api/admin/kite-sharing    -> who may use the shared Zerodha key (admin)
@@ -1172,7 +1172,7 @@ def admin_history_ledger(start: str, end: str, side: str = "", target: str = "",
 app.include_router(journal_api.router)   # Trade Journal (journal_api.py)
 app.include_router(panchang_api.router)  # Panchang (panchang_api.py)
 app.include_router(calc_api.router)  # Calculator (calc_api.py)
-app.include_router(pro_api.router)  # phone alerts, bells, scorecard, swing scan, watchlist, backup (pro_api.py)
+app.include_router(pro_api.router)  # phone alerts, bells, scorecard, swing scan, backup (pro_api.py)
 app.include_router(screener_api.router)  # Stock Screener (screener_api.py)
 app.include_router(analysis_api.router)  # My Analysis (analysis_api.py)
 app.include_router(entry_scan_api.router)  # My Analysis Part 2 — ON TRIAL (entry_scan.py)
@@ -1184,7 +1184,7 @@ def _start_result_checker():
     scan_results.start_auto()
     journal.init()                  # Trade Journal tables (+ one-time copy of the old journal)
     option_chain.start_trail()      # Option Chain intraday OI trail (market hours only)
-    jobs.start()                    # bells, phone alerts, watchlist, trade watch, swing scan, nightly backup (jobs.py)
+    jobs.start()                    # bells, phone alerts, trade watch, holdings news, swing scan, nightly backup (jobs.py)
     # screener_data.start_auto()    # Stock Screener nightly build — PAUSED: screener on hold (owner, 12 Dec 2026)
 
 

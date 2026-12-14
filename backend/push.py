@@ -29,7 +29,6 @@ KINDS = {
     "result": "Evening results (won / lost)",
     "reminder": "Scan-time reminders",
     "watch": "My swing trades (stop loss / target)",
-    "price": "My watchlist price alerts",
     "holding": "News on shares I hold",
     "alert": "Account alerts (AI balance, Zerodha)",
 }

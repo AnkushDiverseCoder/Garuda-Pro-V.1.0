@@ -7,7 +7,6 @@ pro_api.py — routes for the 14 Dec 2026 additions:
   Scorecard  GET  /api/scorecard?period=1m|3m|12m|all&instrument=
   Swing      GET  /api/swing                      latest picks, picks being followed, closed ones
              POST /api/admin/swing/run            run it now (Admin)
-  Watchlist  GET  /api/watchlist   POST /api/watchlist | /api/watchlist/remove | /api/watchlist/rearm
   Backup     GET  /api/admin/backup               download a fresh backup (.zip)
              GET  /api/admin/backups              nightly backups kept on the server
              GET  /api/admin/backups/{name}       download one of them
@@ -23,7 +22,6 @@ import jobs
 import push
 import scorecard
 import swing_trades
-import watchlist
 
 router = APIRouter()
 
@@ -79,27 +77,6 @@ def swing_get():
 @router.post("/api/admin/swing/run")
 def swing_run(request: Request):
     return swing_trades.start(_uid(request))
-
-
-# ---------------- watchlist ----------------
-@router.get("/api/watchlist")
-def watchlist_get(request: Request):
-    return watchlist.view(_uid(request))
-
-
-@router.post("/api/watchlist")
-def watchlist_save(request: Request, payload: dict = Body(...)):
-    return watchlist.save(_uid(request), payload)
-
-
-@router.post("/api/watchlist/remove")
-def watchlist_remove(request: Request, payload: dict = Body(...)):
-    return watchlist.remove(_uid(request), str(payload.get("id") or ""))
-
-
-@router.post("/api/watchlist/rearm")
-def watchlist_rearm(request: Request, payload: dict = Body(...)):
-    return watchlist.rearm(_uid(request), str(payload.get("id") or ""))
 
 
 # ---------------- backup (Admin — the /api/admin/ gate) ----------------

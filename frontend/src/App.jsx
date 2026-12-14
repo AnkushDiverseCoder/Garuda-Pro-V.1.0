@@ -21,7 +21,6 @@ import MyZerodha from './pages/MyZerodha.jsx'
 import MyAnalysis from './pages/MyAnalysis.jsx'
 import Scorecard from './pages/Scorecard.jsx'
 import SwingScanPage from './pages/SwingScanPage.jsx'
-import MyWatchlist from './pages/MyWatchlist.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
 
@@ -72,7 +71,6 @@ export default function App() {
         <Route path="scanner/stock-screener" element={<StockScreener />} />
         <Route path="scorecard" element={<Scorecard />} />
         <Route path="swing" element={<SwingScanPage />} />
-        <Route path="watchlist" element={<MyWatchlist />} />
         {/* old Garuda scanner addresses → the two new pages (owner, 11 Dec) */}
         <Route path="scanner/nifty50/buying" element={<Navigate to="/app/scanner/options/buying" replace />} />
         <Route path="scanner/nifty50/selling" element={<Navigate to="/app/scanner/options/selling" replace />} />

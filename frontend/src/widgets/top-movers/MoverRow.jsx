@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ArrowDownRight, ArrowUpRight, BellPlus, LineChart, Radar } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, LineChart, Radar } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { tvUrl } from '@/lib/tradingview'
 import { inr, sign } from '@/lib/market'
@@ -7,8 +7,7 @@ import { SegmentedProgress } from '@/components/ui'
 import { WidgetMenu } from '@/components/common'
 
 /* One stock row (Be.run "My Habits" style). `actions` overrides the … menu.
-   Default menu (14 Dec 2026): chart on TradingView, option scan of this stock,
-   price alert in My Watchlist. */
+   Default menu (14 Dec 2026): chart on TradingView, option scan of this stock. */
 export function MoverRow({ sym, ltp, pct, actions, className }) {
   const go = useNavigate()
   const chart = tvUrl(sym)
@@ -33,7 +32,6 @@ export function MoverRow({ sym, ltp, pct, actions, className }) {
       <WidgetMenu label={`${sym} actions`} items={actions ?? [
         ...(chart ? [{ label: 'Open chart', icon: <LineChart />, onSelect: () => window.open(chart, '_blank', 'noopener,noreferrer') }] : []),
         { label: 'Run a scan', icon: <Radar />, onSelect: () => go(`/app/scanner/options/buying?t=stock&s=${encodeURIComponent(sym)}`) },
-        { label: 'Set alert', icon: <BellPlus />, onSelect: () => go(`/app/watchlist?add=${encodeURIComponent(sym)}`) },
       ]} />
     </div>
   )

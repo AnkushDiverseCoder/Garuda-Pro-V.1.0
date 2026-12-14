@@ -21,7 +21,7 @@ export function BackupCard({ className }) {
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-ink-foreground"><Archive className="size-6" /></span>
         <div className="min-w-0 flex-1 basis-64">
           <h3 className="text-lg font-semibold">Backup</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Everything the team saved — logins, Trade Journal, scan history, watchlists, settings — in one file. Keep a copy every week on your computer or Google Drive.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Everything the team saved — logins, Trade Journal, scan history, settings — in one file. Keep a copy every week on your computer or Google Drive.</p>
         </div>
         <Button onClick={async () => show(await b.now())} disabled={!!b.busy}><Download />{b.busy === 'now' ? 'Making the backup…' : 'Download backup now'}</Button>
       </div>

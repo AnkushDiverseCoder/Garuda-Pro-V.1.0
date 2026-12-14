@@ -3,7 +3,6 @@ jobs.py — the background clock for the new automatic checks (owner, 14 Dec 202
 One thread, waking every 30 seconds:
 
   every minute            market bells due now · phone alerts for new bell items
-  every 5 min, 9:15–15:30 watchlist price alerts
   12:30 and 15:35         open-trade watch (swing / positional trades)
   from 15:50              swing scan (once a day; retried until 18:00 if Zerodha
                           was not connected)
@@ -92,8 +91,8 @@ def _loop():
     import bells
     import push
     import trade_watch
-    import watchlist
-    last_min = last5 = ""
+    import holdings_events
+    last_min = ""
     while True:
         try:
             now = mh.now_ist()
@@ -103,9 +102,6 @@ def _loop():
                 last_min = hm
                 _run("bells", lambda: bells.ring(_users()))
                 _run("push", lambda: push.send_new(_feed_for))
-            if trading and "09:15" <= hm <= "15:30" and now.minute % 5 == 0 and hm != last5:
-                last5 = hm
-                _run("watchlist", watchlist.check)
             if trading and "12:30" <= hm < "13:30" and not _done("watch1"):
                 _mark("watch1"); _run("trade-watch", trade_watch.check)
             if trading and "15:35" <= hm < "18:00" and not _done("watch2"):
@@ -113,7 +109,7 @@ def _loop():
             if trading and "15:50" <= hm < "18:00" and not _done("swing") and now.minute % 10 == 0:
                 _run("swing-scan", _swing)
             if trading and "16:05" <= hm < "20:00" and not _done("holdings"):
-                _mark("holdings"); _run("holdings", watchlist.holdings_events)
+                _mark("holdings"); _run("holdings", holdings_events.check)
             if "02:30" <= hm < "05:00" and not _done("backup"):
                 _mark("backup"); _run("backup", backup.save_nightly)
         except Exception:

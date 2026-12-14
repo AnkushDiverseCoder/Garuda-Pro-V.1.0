@@ -3,7 +3,7 @@ backup.py — Admin backup (owner, 14 Dec 2026).
 
 One .zip with everything the team has entered: logins, Trade Journal, scan
 history and results, AI wallets, broker settings (keys stay encrypted),
-calculator plans, watchlists, alerts… Market-data caches are left out (they
+calculator plans, alerts… Market-data caches are left out (they
 rebuild by themselves).
 
   * Download now: Settings → Backup → "Download backup".

@@ -1,7 +1,7 @@
 """
 daily_candles.py — one year of daily candles per NSE stock, read once a day
 from the team's Zerodha data and kept in memory. Used by the swing scan, the
-watchlist (200-day average, 52-week low) and holdings events.
+holdings events (200-day average, 52-week low).
 """
 
 import threading

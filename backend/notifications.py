@@ -121,7 +121,7 @@ def feed(uid: str, role: str, names: dict) -> dict:
     except Exception:
         pass
 
-    # personal alerts from the background checks: swing trades, watchlist,
+    # personal alerts from the background checks: swing trades,
     # holdings, swing scan (alerts.py, 14 Dec 2026)
     try:
         items += alerts.items(uid, cutoff)
