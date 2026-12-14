@@ -16,10 +16,12 @@ export const OPTION_TABS = [
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-function ScanTab({ side, tab }) {
+function ScanTab({ side, tab, symbol = '' }) {
   const { result, running, seconds, error, run, teamRunning, loading } = useOptionScan(side, tab.id)
   const isStock = tab.id === 'STOCK'
   const fno = useFnoStocks(isStock)
+  /* opened from another page with a stock already chosen (?t=stock&s=ITC) */
+  const noOptions = isStock && symbol && fno.stocks?.length > 0 && !fno.stocks.includes(symbol)
 
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
@@ -32,7 +34,7 @@ function ScanTab({ side, tab }) {
           </p>
         </div>
         {isStock ? (
-          <SymbolPicker list={fno.stocks} action={running ? 'Scanning…' : 'Run scan'} disabled={running}
+          <SymbolPicker list={fno.stocks} initial={noOptions ? '' : symbol} action={running ? 'Scanning…' : 'Run scan'} disabled={running}
             placeholder="Search an F&O stock…" onPick={(s) => !running && run(s)} className="w-full sm:w-auto" />
         ) : (
           <Button variant="ink" onClick={() => run()} disabled={running}>
@@ -41,6 +43,8 @@ function ScanTab({ side, tab }) {
         )}
       </Card>
       {isStock && fno.error && <Alert tone="warning" title={fno.error} />}
+      {noOptions && <Alert tone="warning" title={`${symbol} has no options to trade — pick another F&O stock.`} />}
+      {isStock && symbol && !noOptions && !running && <Alert tone="info" title={`${symbol} is ready — press Run scan.`} />}
       {running && (
         <Alert tone="info" icon={<Loader2 className="animate-spin" />} title={`Reading live data and asking Claude… ${clock(seconds)}`}>
           Usually 1–3 minutes. You can leave this page — the report is saved to Scan History and shows here when you come back today.
@@ -79,7 +83,7 @@ export function OptionScanPage({ side, title, intro, notice }) {
       {notice && <Alert tone="warning" icon={<ShieldCheck />} title={notice.title}>{notice.text}</Alert>}
       <ScanTiming />
       <KiteGate what={`the ${title} scan`}>
-        <ScanTab key={`${side}:${tab.id}`} side={side} tab={tab} />
+        <ScanTab key={`${side}:${tab.id}`} side={side} tab={tab} symbol={tab.id === 'STOCK' ? (params.get('s') || '').toUpperCase() : ''} />
       </KiteGate>
     </div>
   )

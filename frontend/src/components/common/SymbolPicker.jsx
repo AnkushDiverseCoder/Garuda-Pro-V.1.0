@@ -5,11 +5,11 @@ import { Button, SearchInput } from '@/components/ui'
 import { useSymbols } from '@/hooks/useSymbols'
 
 /* One stock / index search box for every page: type or pick from every NSE
-   symbol, plus optional quick chips. Calls onPick('RELIANCE'). */
-export function SymbolPicker({ onPick, chips = [], placeholder = 'Search a stock or index…', action = 'Analyse', list, disabled = false, className }) {
+   symbol, plus optional quick chips. Calls onPick('RELIANCE'). `initial` = already typed in. */
+export function SymbolPicker({ onPick, chips = [], placeholder = 'Search a stock or index…', action = 'Analyse', list, disabled = false, initial = '', className }) {
   const all = useSymbols().symbols
   const symbols = list || all   /* `list` = pick only from these (e.g. F&O stocks) */
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(initial)
   const listId = useId()
   const submit = (e) => { e?.preventDefault(); const v = input.trim().toUpperCase(); if (v) onPick?.(v) }
 

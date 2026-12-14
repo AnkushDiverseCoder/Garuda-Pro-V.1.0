@@ -19,9 +19,9 @@ function ruleText(r, rules) {
   return label
 }
 
-export function Watchlist({ className }) {
+export function Watchlist({ initialSymbol = '', className }) {
   const w = useWatchlist()
-  const [f, setF] = useState(EMPTY)
+  const [f, setF] = useState({ ...EMPTY, symbol: initialSymbol.toUpperCase() })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const add = async (e) => {
@@ -44,7 +44,7 @@ export function Watchlist({ className }) {
               {w.rules.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </Select></label>
           <label className="space-y-1 text-sm"><span className="font-medium">{NEEDS[f.rule] || 'Value'}</span>
-            <Input type="number" step="any" min="0" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} disabled={!NEEDS[f.rule]} required={!!NEEDS[f.rule]} placeholder={NEEDS[f.rule] ? '' : 'not needed'} /></label>
+            <Input autoFocus={!!initialSymbol} type="number" step="any" min="0" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} disabled={!NEEDS[f.rule]} required={!!NEEDS[f.rule]} placeholder={NEEDS[f.rule] ? '' : 'not needed'} /></label>
           <label className="space-y-1 text-sm"><span className="font-medium">My note <span className="font-normal text-muted-foreground">(optional)</span></span>
             <Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="why I am watching it" maxLength={120} /></label>
           <Button type="submit" disabled={busy}><Plus />{busy ? 'Adding…' : 'Add'}</Button>

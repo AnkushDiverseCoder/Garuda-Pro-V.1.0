@@ -1,11 +1,17 @@
+import { useNavigate } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, BellPlus, LineChart, Radar } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { tvUrl } from '@/lib/tradingview'
 import { inr, sign } from '@/lib/market'
 import { SegmentedProgress } from '@/components/ui'
 import { WidgetMenu } from '@/components/common'
 
-/* One stock row (Be.run "My Habits" style). `actions` overrides the … menu. */
+/* One stock row (Be.run "My Habits" style). `actions` overrides the … menu.
+   Default menu (14 Dec 2026): chart on TradingView, option scan of this stock,
+   price alert in My Watchlist. */
 export function MoverRow({ sym, ltp, pct, actions, className }) {
+  const go = useNavigate()
+  const chart = tvUrl(sym)
   const up = pct >= 0
   const seg = Math.min(10, Math.max(1, Math.round(Math.abs(pct) * 2)))
   return (
@@ -25,9 +31,9 @@ export function MoverRow({ sym, ltp, pct, actions, className }) {
         {up ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}{sign(pct)}{pct.toFixed(2)}%
       </span>
       <WidgetMenu label={`${sym} actions`} items={actions ?? [
-        { label: 'Open chart', icon: <LineChart /> },
-        { label: 'Run a scan', icon: <Radar /> },
-        { label: 'Set alert', icon: <BellPlus /> },
+        ...(chart ? [{ label: 'Open chart', icon: <LineChart />, onSelect: () => window.open(chart, '_blank', 'noopener,noreferrer') }] : []),
+        { label: 'Run a scan', icon: <Radar />, onSelect: () => go(`/app/scanner/options/buying?t=stock&s=${encodeURIComponent(sym)}`) },
+        { label: 'Set alert', icon: <BellPlus />, onSelect: () => go(`/app/watchlist?add=${encodeURIComponent(sym)}`) },
       ]} />
     </div>
   )
