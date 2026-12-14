@@ -3,10 +3,12 @@ import { Bot, Plug, UserRound, Users } from 'lucide-react'
 import * as T from '@radix-ui/react-tabs'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthContext.jsx'
-import { AccountCard, AiBalanceCard, AiKeyCard, PasswordCard, StorageCard, TeamTable, ZerodhaConnect } from '@/widgets'
+import { useBroker } from '@/hooks/useBroker'
+import { AccountCard, AiBalanceCard, AiKeyCard, BrokerChoice, DhanConnect, PasswordCard, StorageCard, TeamTable, ZerodhaConnect } from '@/widgets'
 
 /* Settings — layout only: four tabs, each one an independent widget.
-   ?tab=zerodha|ai|account|team opens a tab directly (Zerodha returns here). */
+   ?tab=zerodha|ai|account|team opens a tab directly (Zerodha returns here).
+   14 Dec 2026: a member picks their broker (Zerodha or Dhan) on the first tab. */
 const TABS = [
   { id: 'zerodha', label: 'Zerodha', hint: 'Live data connection', icon: Plug },
   { id: 'ai', label: 'AI', hint: 'Claude key & balance', icon: Bot },
@@ -17,9 +19,12 @@ const TABS = [
 export default function Settings() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
+  const broker = useBroker()
   const tabs = TABS.filter((t) => !t.admin || user?.role === 'admin')
+    .map((t) => (t.id === 'zerodha' && broker.canChoose ? { ...t, label: 'Broker', hint: 'Zerodha or Dhan' } : t))
   const tab = tabs.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'zerodha'
   const kiteNotice = params.get('kite')
+  const dhanToken = params.get('dhan_token') || ''
 
   return (
     <T.Root value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })} orientation="vertical"
@@ -41,7 +46,10 @@ export default function Settings() {
 
       <div className="min-w-0">
         <T.Content value="zerodha" className="animate-fade-in space-y-4 focus-visible:outline-none lg:space-y-5">
-          <ZerodhaConnect notice={kiteNotice} />
+          <BrokerChoice />
+          {broker.broker === 'dhan' || dhanToken
+            ? <DhanConnect tokenFromUrl={dhanToken} onTokenUsed={() => setParams({ tab: 'zerodha' }, { replace: true })} />
+            : <ZerodhaConnect notice={kiteNotice} />}
           {user?.role === 'admin' && <StorageCard />}
         </T.Content>
         <T.Content value="ai" className="animate-fade-in focus-visible:outline-none">

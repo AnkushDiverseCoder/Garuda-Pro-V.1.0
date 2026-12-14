@@ -126,6 +126,23 @@ def _classify(symbol: str):
     return "Equity", ""
 
 
+def _normalise_symbol(sym: str) -> str:
+    """Dhan / Angel style option names ("NIFTY 26 DEC 25900 PUT",
+    "NIFTY-Dec2026-25900-PE") → NIFTY…25900PE, so options are read as options
+    and the scan match works (14 Dec 2026). Zerodha symbols are left as they are."""
+    u = (sym or "").upper().strip()
+    m = re.search(r"[\s\-](\d+(?:\.\d+)?)[\s\-]*(CALL|PUT|CE|PE)$", u)
+    if not m:
+        return u
+    base = (re.match(r"[A-Z&]+", u) or [""])[0]
+    if not base:
+        return u
+    mid = re.sub(r"[^A-Z0-9]", "", u[len(base):m.start()])   # the expiry, kept so two expiries never mix
+    k = m.group(1)
+    k = k[:-2] if k.endswith(".0") else k
+    return f"{base}{mid}{k}{'CE' if m.group(2) in ('CALL', 'CE') else 'PE'}"
+
+
 # ---------- readers ----------
 def _rows_from_csv(text: str) -> list[dict]:
     text = text.lstrip("﻿")
@@ -216,7 +233,7 @@ def parse_upload(filename: str, content_b64: str) -> dict:
     fills = []
     for r in rows:
         side = _side(r.get(cols["side"]))
-        sym = str(r.get(cols["symbol"]) or "").strip().upper()
+        sym = _normalise_symbol(str(r.get(cols["symbol"]) or ""))
         qty = _num(r.get(cols["qty"]))
         price = _num(r.get(cols["price"]))
         if not (side and sym and qty > 0 and price > 0):

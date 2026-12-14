@@ -16,7 +16,7 @@ const COLS = [
 
 /* Every stock you hold — sort by any column; search by name. */
 export function ZerodhaHoldings({ className }) {
-  const { stocks, state } = usePortfolio()
+  const { stocks, state, broker } = usePortfolio()
   const { per } = usePortfolioTrend()
   const { bySymbol, changes } = useQualityList()
   const RANK = { investable: 3, watch: 2, avoid: 1 }
@@ -85,7 +85,7 @@ export function ZerodhaHoldings({ className }) {
           ))}
         </TBody>
       </Table>
-      <p className="mt-2 text-xs text-muted-foreground">Qty = free + pledged + MTF + T1, the same as Zerodha. P&amp;L is Zerodha’s own figure. Weight = share of your total (holdings + funds). “From 52w high” and “200-day avg” fill in once one year of prices is read. “Company check” = the 6 company checks of My Analysis (Strong / Watch / Avoid).</p>
+      <p className="mt-2 text-xs text-muted-foreground">{broker === 'Zerodha' ? 'Qty = free + pledged + MTF + T1, the same as Zerodha. P&L is Zerodha’s own figure.' : `Qty = total quantity as ${broker} gives it.`} Weight = share of your total (holdings + funds). “From 52w high” and “200-day avg” fill in once one year of prices is read. “Company check” = the 6 company checks of My Analysis (Strong / Watch / Avoid).</p>
     </Card>
   )
 }

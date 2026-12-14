@@ -216,7 +216,7 @@ function StartPick({ s, set, mine, label = 'Money I already have' }) {
   const on = s.useMine
   return (
     <div className="space-y-2">
-      <CalcTick checked={on} onChange={(v) => set({ useMine: v })} label={`${label}: my Zerodha value`} note={`${rupees(mine)} (holdings + mutual funds) — it keeps growing too.`} />
+      <CalcTick checked={on} onChange={(v) => set({ useMine: v })} label={`${label}: my account value`} note={`${rupees(mine)} (holdings + mutual funds) — it keeps growing too.`} />
       {!on && <CalcField label={label} value={s.start} onChange={(v) => set({ start: v })} suffix="₹" hint="0 = start from nothing." />}
     </div>
   )
@@ -232,7 +232,7 @@ function Two({ inputs, results }) {
 }
 
 export function ZerodhaFuture({ className }) {
-  const { totals: t, state } = usePortfolio()
+  const { totals: t, state, broker } = usePortfolio()
   const [mode, setMode] = useState('grow')
   const [st, setSt] = useState({})
   const mine = t?.value || 0
@@ -249,7 +249,7 @@ export function ZerodhaFuture({ className }) {
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <h3 className="flex items-center gap-2 text-lg font-semibold"><PiggyBank className="size-5" />Money planner</h3>
-        <span className="text-xs text-muted-foreground">starts from your Zerodha value {short(mine)} · a projection, not a promise</span>
+        <span className="text-xs text-muted-foreground">starts from your {broker} value {short(mine)} · a projection, not a promise</span>
       </div>
       <div className="mb-4 flex flex-wrap gap-1.5">
         {MODES.map(({ k, l, icon: I }) => (

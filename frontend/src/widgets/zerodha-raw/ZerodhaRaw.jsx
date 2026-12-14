@@ -21,7 +21,7 @@ function Box({ label, value, className }) {
    no calculation of ours, so anyone can match them with Kite / Coin.
    Totals here are only Zerodha's own fields added up. */
 export function ZerodhaRaw({ className }) {
-  const { raw, state, asOf } = usePortfolio()
+  const { raw, state, asOf, broker } = usePortfolio()
   const [json, setJson] = useState(false)
   if (!raw) return state === 'loading' ? <Skeleton className={cn('h-96 w-full rounded-3xl', className)} /> : null
   const H = raw.holdings || [], M = raw.mf_holdings || [], P = raw.positions || [], S = raw.sips || []
@@ -39,11 +39,11 @@ export function ZerodhaRaw({ className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold"><Database className="size-5" />Exactly as Zerodha gives it</h3>
-        <span className="text-xs text-muted-foreground">Zerodha’s own figures, unchanged · {asOf}</span>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Database className="size-5" />Exactly as {broker} gives it</h3>
+        <span className="text-xs text-muted-foreground">{broker}’s own figures, unchanged · {asOf}</span>
       </div>
 
-      <Head note="Kite → Holdings (shares, ETFs, bonds)">Holdings</Head>
+      <Head note={`${broker === 'Zerodha' ? 'Kite' : broker} → Holdings (shares, ETFs, bonds)`}>Holdings</Head>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Box label="Invested" value={rupees(value - pnl, { d: 2 })} />
         <Box label="Current value" value={rupees(value, { d: 2 })} />
@@ -131,7 +131,7 @@ export function ZerodhaRaw({ className }) {
         </Table>
       ) : <p className="text-sm text-muted-foreground">Zerodha returned no SIPs.</p>}
 
-      <Head note="Kite → Funds → Equity">Funds</Head>
+      <Head note={`${broker === 'Zerodha' ? 'Kite' : broker} → Funds`}>Funds</Head>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 min-[1800px]:grid-cols-7">
         <Box label="Opening balance" value={rupees(av.opening_balance, { d: 2 })} />
         <Box label="Live cash balance" value={rupees(av.live_balance ?? av.cash, { d: 2 })} />
@@ -142,7 +142,7 @@ export function ZerodhaRaw({ className }) {
         <Box label="Available margin" value={rupees(eq.net, { d: 2 })} />
       </div>
 
-      <Head note="Kite → Positions (net)">Positions</Head>
+      <Head note={`${broker === 'Zerodha' ? 'Kite' : broker} → Positions (net)`}>Positions</Head>
       {P.length ? (
         <Table>
           <THead><TR>{['Instrument', 'Product', 'Qty', 'Avg.', 'LTP', 'P&L', 'M2M'].map((h, i) => <TH key={h} className={cn(i > 1 && 'text-right')}>{h}</TH>)}</TR></THead>
@@ -160,7 +160,7 @@ export function ZerodhaRaw({ className }) {
       ) : <p className="text-sm text-muted-foreground">No positions.</p>}
 
       <button type="button" onClick={() => setJson((v) => !v)} className="no-print mt-5 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground">
-        <ChevronDown className={cn('size-4 transition-transform', json && 'rotate-180')} />{json ? 'Hide' : 'Show'} Zerodha’s full reply (every field)
+        <ChevronDown className={cn('size-4 transition-transform', json && 'rotate-180')} />{json ? 'Hide' : 'Show'} {broker}’s full reply (every field)
       </button>
       {json && <pre className="no-print mt-2 max-h-96 overflow-auto rounded-2xl bg-muted/60 p-3 text-[11px] leading-relaxed">{JSON.stringify(raw, null, 2)}</pre>}
     </Card>

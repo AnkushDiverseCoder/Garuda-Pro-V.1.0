@@ -65,6 +65,9 @@ Endpoints:
     GET  /api/kite/login-url            -> link carries a signed state; /kite/callback
                                            connects that user and returns to Settings
     GET  /api/admin/team                -> logins + online + last active (admin)
+    GET|POST /api/broker                -> my broker: Zerodha or Dhan (members only; Admin stays Zerodha)
+    POST /api/dhan/token | /api/dhan/app | /api/dhan/consume | /api/dhan/disconnect
+    GET  /api/dhan/login-url  GET /dhan/callback -> one-click Dhan login (tokenId back to the Garuda tab)
     GET|POST /api/admin/kite-sharing    -> who may use the shared Zerodha key (admin)
     GET|POST /api/ai/settings  POST /api/ai/test-key  GET /api/ai/wallet
     POST /api/admin/ai-wallet/recharge | /api/admin/ai-wallet/low-alert | /api/admin/ai-wallet/allot (admin)
@@ -92,6 +95,7 @@ from pydantic import BaseModel
 import auth
 import config
 import kite_client as kite
+import dhan_client
 import portfolio
 import dashboard_data
 import session_info
@@ -534,6 +538,86 @@ def kite_callback(request: Request):
     """)
 
 
+# ---- Dhan as a member's own broker (owner, 14 Dec 2026) ----
+# Live prices still come from the Admin's Zerodha; the member's own account
+# (holdings, funds, trades) comes from their own Dhan login.
+class BrokerBody(BaseModel):
+    broker: str = "zerodha"
+
+
+@app.get("/api/broker")
+def broker_get(request: Request):
+    return dhan_client.settings(_uid(request))
+
+
+@app.post("/api/broker")
+def broker_set(request: Request, body: BrokerBody):
+    r = dhan_client.set_broker(_uid(request), body.broker)
+    kite._sessions.pop(_uid(request), None)
+    return r
+
+
+class DhanTokenBody(BaseModel):
+    client_id: str = ""
+    access_token: str = ""
+
+
+@app.post("/api/dhan/token")
+def dhan_token(request: Request, body: DhanTokenBody):
+    return dhan_client.connect_with_token(_uid(request), body.client_id, body.access_token)
+
+
+class DhanAppBody(BaseModel):
+    client_id: str = ""
+    app_id: str = ""
+    app_secret: str = ""
+
+
+@app.post("/api/dhan/app")
+def dhan_app(request: Request, body: DhanAppBody):
+    return dhan_client.save_app(_uid(request), body.client_id, body.app_id, body.app_secret)
+
+
+@app.get("/api/dhan/login-url")
+def dhan_login_url(request: Request):
+    return dhan_client.login_url(_uid(request))
+
+
+class DhanConsumeBody(BaseModel):
+    token_id: str = ""
+
+
+@app.post("/api/dhan/consume")
+def dhan_consume(request: Request, body: DhanConsumeBody):
+    return dhan_client.consume(_uid(request), body.token_id.strip())
+
+
+@app.post("/api/dhan/disconnect")
+def dhan_disconnect(request: Request):
+    return dhan_client.disconnect(_uid(request))
+
+
+@app.get("/dhan/callback")
+def dhan_callback(request: Request):
+    """Dhan's redirect URL points here with ?tokenId=. This public page hands
+    the code to the member's open Garuda tab (same site), which finishes the
+    login with its own sign-in — so the code is only ever used by its owner."""
+    token_id = re.sub(r"[^A-Za-z0-9_\-.]", "", request.query_params.get("tokenId", "") or request.query_params.get("token_id", ""))[:400]
+    back = "/app/settings?tab=zerodha" + (f"&dhan_token={urllib.parse.quote(token_id)}" if token_id else "&dhan=failed")
+    text = "Dhan login received — taking you back to Garuda…" if token_id else "Dhan did not send a login back — please try again."
+    return HTMLResponse(f"""<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Garuda Pro · Dhan</title></head>
+    <body style="background:#E3DFD8;color:#212121;font-family:Manrope,Arial,sans-serif;display:grid;place-items:center;height:100vh;text-align:center;margin:0">
+      <div style="background:#212121;color:#fff;border-radius:36px;padding:40px 56px;max-width:80vw">
+      <h2 style="margin:0 0 8px">Garuda<span style="color:#FF6B5B">.pro</span></h2>
+      <p style="color:#FFD43B;font-weight:600">{text}</p></div>
+    <script>
+      var sent = false;
+      try {{ var bc = new BroadcastChannel('garuda-dhan'); bc.postMessage({{ tokenId: {json.dumps(token_id)} }}); sent = true }} catch (e) {{}}
+      setTimeout(function () {{ if (sent && {json.dumps(bool(token_id))}) window.close(); setTimeout(function () {{ location.replace({json.dumps(back)}) }}, 600) }}, 900)
+    </script></body></html>""")
+
+
 # ---------------- Dashboard: live numbers (old Garuda logic, unchanged) ----------------
 @app.get("/api/option-chain/underlyings")
 def oc_underlyings():
@@ -693,7 +777,12 @@ def markets_sector_leaders(sector: str, capital: float = 0, risk_pct: float = 1.
 @app.get("/api/setup/status")
 def setup_status(request: Request):
     uid = _uid(request)
-    ks = kite.get_settings(uid)
+    if dhan_client.broker_of(uid) == "dhan":
+        # live data comes from the Admin's Zerodha — nothing for the member to set up here
+        ks = kite.get_settings("admin")
+        ks["shared_allowed"] = True
+    else:
+        ks = kite.get_settings(uid)
     kite_shared_av = bool(config.KITE_API_KEY and config.KITE_API_SECRET)
     kite_own_ready = ks["mode"] == "own" and ks["api_key"] and ks["has_secret"]
     kite_shared_ready = ks["shared_allowed"] and kite_shared_av
@@ -720,7 +809,7 @@ def setup_status(request: Request):
         claude_reason = "Claude shared key isn't configured — ask the Admin, or add your own key in Settings → AI."
 
     return {
-        "kite": {"ok": kite_ok, "reason": kite_reason},
+        "kite": {"ok": kite_ok, "reason": kite_reason, "team": dhan_client.broker_of(uid) == "dhan"},
         "claude": {"ok": claude_ok, "reason": claude_reason},
     }
 

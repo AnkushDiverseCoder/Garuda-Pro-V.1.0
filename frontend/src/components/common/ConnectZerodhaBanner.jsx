@@ -19,6 +19,16 @@ export function ConnectZerodhaBanner({ hideOn = ['/app/settings'], className }) 
   if (hideOn.some((p) => pathname.startsWith(p))) return null
 
   const go = async () => { setErr(''); const r = await login.open(); if (!r.ok) setErr(r.error) }
+  if (setup.kite.team) {
+    // a Dhan member: nothing to connect here — the Admin's Zerodha login feeds live data
+    return (
+      <div role="status" className={cn('mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-hero px-4 py-3 text-white lg:mb-5', className)}>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4"><Plug /></span>
+        <p className="min-w-0 flex-1 basis-56 text-sm"><b>Live prices are not on yet today.</b>{' '}
+          <span className="text-white/70">They come from the team’s Zerodha, which the Admin connects each morning. This page unlocks by itself.</span></p>
+      </div>
+    )
+  }
   return (
     <div role="alert" className={cn('mb-4 flex flex-wrap items-center gap-3 rounded-2xl bg-hero px-4 py-3 text-white sm:flex-nowrap lg:mb-5', className)}>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground [&_svg]:size-4"><Plug /></span>

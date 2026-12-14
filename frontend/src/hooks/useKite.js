@@ -7,7 +7,8 @@ import { refreshShared, useShared } from './useShared'
    The server caches the answer for 30 s, so polling every minute is cheap. */
 export function useKiteStatus() {
   const r = useShared('kite-status', api.kiteStatus, { pollMs: 60_000 })
-  return { ...r, connected: !!r.data?.connected, kiteUser: r.data?.user || '', source: r.data?.source || '' }
+  // team = a Dhan member: live data comes from the Admin's Zerodha login (14 Dec 2026)
+  return { ...r, connected: !!r.data?.connected, kiteUser: r.data?.user || '', source: r.data?.source || '', team: !!r.data?.team }
 }
 
 /* Is Kite / Claude set up for this user? {kite:{ok,reason}, claude:{ok,reason}} */

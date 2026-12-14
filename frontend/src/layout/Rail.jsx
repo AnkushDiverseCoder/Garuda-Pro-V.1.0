@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthContext.jsx'
-import { NAV, contains } from '@/nav.js'
+import { contains } from '@/nav.js'
+import { useNav } from '@/hooks/useBroker'
 import { Popover, PopoverContent, PopoverTrigger, ThemeToggle, Tooltip } from '@/components/ui'
 import { Logo } from './Logo'
 import { AccountMenu } from './AccountMenu'
@@ -68,7 +69,9 @@ export const RailGroup = ({ children, className }) => (
 
 /* Desktop left rail: logo, every menu section (scrolls if the screen is short),
    utilities, account. Built entirely from nav.js. */
-export function Rail({ items = NAV.filter((n) => n.to !== '/app/settings'), className }) {
+export function Rail({ items: given, className }) {
+  const menu = useNav()
+  const items = given || menu.filter((n) => n.to !== '/app/settings')
   const { logout } = useAuth()
   const nav = useNavigate()
   return (

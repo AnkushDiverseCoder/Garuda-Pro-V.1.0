@@ -27,6 +27,7 @@ export function usePortfolio() {
     ordersCount: d?.orders_count || 0, allocation: d?.allocation || { kind: [], sector: [], size: [] },
     history: d?.history || [], health: d?.health || [], notes: d?.notes || [],
     raw: d?.raw || null,     // exactly what Zerodha sent
+    broker: d?.broker || 'Zerodha',   // 14 Dec 2026: or Dhan — names the page and its notes
   }
 }
 

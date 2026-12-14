@@ -21,13 +21,13 @@ function Body() {
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-2xl font-semibold tracking-tight">My Zerodha</h1>
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Lock className="size-3.5" />Your own Zerodha account — only you can see this page’s figures.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">My {p.broker}</h1>
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Lock className="size-3.5" />Your own {p.broker} account — only you can see this page’s figures.</p>
         </div>
         <Button variant="soft" size="sm" onClick={() => { p.reload({ quiet: true }); tr.reload({ quiet: true }) }}>
           {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}Refresh
         </Button>
-        <PdfButton title="My Zerodha" file={() => pdfFileName('My Zerodha')} getElement={() => ref.current} variant="default" />
+        <PdfButton title={`My ${p.broker}`} file={() => pdfFileName(`My ${p.broker}`)} getElement={() => ref.current} variant="default" />
       </div>
       {(p.state === 'error' || p.state === 'offline') && <Alert tone="danger" title={p.error} />}
       {p.notes.map((n) => <Alert key={n} tone="warning" title={n} />)}
@@ -49,7 +49,7 @@ function Body() {
         <ZerodhaToday />
         <ZerodhaFuture />
       </div>
-      <p className="text-xs text-muted-foreground">Prices refresh every minute while Zerodha is connected. Zerodha does not share buy dates or dividends, so yearly return (XIRR) is not shown.</p>
+      <p className="text-xs text-muted-foreground">Prices refresh every minute while {p.broker} is connected. {p.broker} does not share buy dates or dividends, so yearly return (XIRR) is not shown.</p>
     </div>
   )
 }

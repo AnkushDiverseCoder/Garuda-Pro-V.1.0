@@ -9,7 +9,7 @@ const nice = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-
 
 /* Mutual funds (Zerodha Coin) and SIPs. */
 export function ZerodhaFunds({ className }) {
-  const { funds, sips, totals: t, state } = usePortfolio()
+  const { funds, sips, totals: t, state, broker } = usePortfolio()
   if (!t) return state === 'loading' ? <Skeleton className={cn('h-72 w-full rounded-3xl', className)} /> : null
   const active = sips.filter((s) => s.status === 'ACTIVE')
   return (
@@ -38,7 +38,7 @@ export function ZerodhaFunds({ className }) {
             ))}
           </TBody>
         </Table>
-      ) : <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">No mutual funds in Zerodha Coin.</p>}
+      ) : <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">{broker === 'Zerodha' ? 'No mutual funds in Zerodha Coin.' : `${broker} does not share mutual funds with Garuda.`}</p>}
 
       {active.length > 0 && (<>
       <h4 className="mt-6 flex items-center gap-2 pb-2 font-semibold"><CalendarClock className="size-4" />Running SIPs <span className="text-sm font-normal text-muted-foreground">· {active.length} · {rupees(t.monthly_sip)} a month</span></h4>

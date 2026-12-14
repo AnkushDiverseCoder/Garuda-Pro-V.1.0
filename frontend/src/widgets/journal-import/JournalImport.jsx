@@ -3,6 +3,7 @@ import { FileSpreadsheet, Plug, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Select } from '@/components/ui'
 import { journalImportFile, journalImportZerodha } from '@/hooks/useJournal'
+import { useBroker } from '@/hooks/useBroker'
 import { inr, num } from '@/lib/journal'
 
 /* Import trades: today's executed Zerodha trades, or any broker's tradebook
@@ -24,8 +25,9 @@ export function JournalImport({ open, onOpenChange, onApply }) {
     if (r._error || r.error) { setErr(r._error || r.error); return }
     setRows(r.preview || []); setNote(r.note || ''); setErr('')
   }
+  const { label: brokerName } = useBroker()   // Zerodha or Dhan (14 Dec 2026)
   const fromZerodha = async () => { setBusy('z'); take(await journalImportZerodha()); setBusy('') }
-  const fromFile = async (f) => { if (!f) return; setBusy('f'); take(await journalImportFile(f, f.name.toLowerCase().includes('zerodha') ? 'Zerodha' : 'Tradebook')); setBusy('') }
+  const fromFile = async (f) => { if (!f) return; setBusy('f'); take(await journalImportFile(f, f.name.toLowerCase().includes('zerodha') ? 'Zerodha' : f.name.toLowerCase().includes('dhan') ? 'Dhan' : 'Tradebook')); setBusy('') }
   const setKind = (i, kind) => setRows((x) => x.map((r, j) => (j === i ? { ...r, kind } : r)))
   const save = async () => {
     setBusy('s')
@@ -47,7 +49,7 @@ export function JournalImport({ open, onOpenChange, onApply }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <button type="button" onClick={fromZerodha} disabled={!!busy} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-soft transition hover:border-primary hover:bg-primary-soft disabled:opacity-60">
                 <span className="flex size-10 items-center justify-center rounded-full bg-ink text-primary"><Plug className="size-5" /></span>
-                <span><b className="block text-sm">{busy === 'z' ? 'Reading Zerodha…' : "Today's Zerodha trades"}</b><span className="text-xs text-muted-foreground">Executed orders from your connected account</span></span>
+                <span><b className="block text-sm">{busy === 'z' ? `Reading ${brokerName}…` : `Today's ${brokerName} trades`}</b><span className="text-xs text-muted-foreground">Executed orders from your connected account</span></span>
               </button>
               <button type="button" onClick={() => file.current?.click()} disabled={!!busy} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-soft transition hover:border-primary hover:bg-primary-soft disabled:opacity-60">
                 <span className="flex size-10 items-center justify-center rounded-full bg-ink text-primary"><FileSpreadsheet className="size-5" /></span>

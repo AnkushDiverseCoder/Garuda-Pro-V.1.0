@@ -10,7 +10,7 @@ const day = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { d
    "Daily record": saved once a day from the day this page went live;
    "Last 1 year vs Nifty 50": today's holdings priced on every past day. */
 export function ZerodhaValue({ className }) {
-  const { history } = usePortfolio()
+  const { history, broker } = usePortfolio()
   const tr = usePortfolioTrend()
   const [view, setView] = useState('year')
 
@@ -43,7 +43,7 @@ export function ZerodhaValue({ className }) {
             <GrowthChart data={yr} zero={false} height={260} fmtY={(v) => v.toFixed(0)} hint="· both start at 100 · hover for any day"
               series={[{ name: 'Your current holdings', key: 'mine', tone: 'coral', area: true }, { name: 'Nifty 50', key: 'nifty', tone: 'ink' }]} />
             <p className="mt-2 text-xs text-muted-foreground">
-              Shows how the stocks you hold TODAY (same quantities) moved over the last year{tr.from ? `, from ${day(tr.from)}` : ''}, next to Nifty 50. It is not your real past return — Zerodha does not give buy dates.
+              Shows how the stocks you hold TODAY (same quantities) moved over the last year{tr.from ? `, from ${day(tr.from)}` : ''}, next to Nifty 50. It is not your real past return — {broker} does not give buy dates.
               {tr.shortHistory.length ? ` Left out (less than a year listed): ${tr.shortHistory.join(', ')}.` : ''}
             </p>
           </>

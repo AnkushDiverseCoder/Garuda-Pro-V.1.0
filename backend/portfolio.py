@@ -27,6 +27,7 @@ from pathlib import Path
 import config
 import market_hours
 import kite_client as kite
+import dhan_client
 import kite_history
 import secure_store as ss
 import stock_universe
@@ -254,14 +255,17 @@ def _safe(fn, default):
 
 def summary() -> dict:
     uid = current_user()
-    if not kite.is_connected().get("connected"):
-        return {"error": "Connect Zerodha Kite first (Settings → Zerodha)."}
-    k = kite.get_kite()
+    # 14 Dec 2026: the member's OWN broker — Zerodha, or Dhan through an adapter
+    k, err, label = dhan_client.account(uid)
+    if err:
+        return {"error": err}
     notes = []
 
     raw = _safe(k.holdings, None)
     if raw is None:
-        return {"error": "Zerodha did not return your holdings just now. Please try again in a minute."}
+        return {"error": f"{label} did not return your holdings just now. Please try again in a minute."}
+    if label == "Dhan":
+        notes.append("Dhan's API does not share mutual funds or SIPs, so only shares, cash and today's trading are shown.")
     mf_raw = _safe(k.mf_holdings, None)
     if mf_raw is None:
         notes.append("Mutual fund holdings could not be read from Zerodha Coin just now.")
@@ -474,7 +478,8 @@ def summary() -> dict:
         hist = _save_today(uid, s_inv + f_inv, total_val, s_val, f_val)
 
     return {
-        "user": profile.get("user_name") or kite.is_connected().get("user") or "",
+        "user": profile.get("user_name") or (kite.is_connected().get("user") if label == "Zerodha" else "") or "",
+        "broker": label,
         "broker_id": profile.get("user_id") or "",
         "as_of": market_hours.stamp("%Y-%m-%d %H:%M"),
         "totals": totals, "stocks": stocks, "funds": funds, "sips": sips, "cash": cash,
@@ -562,12 +567,12 @@ def _year(token) -> list:
 
 
 def trend() -> dict:
-    if not kite.is_connected().get("connected"):
-        return {"error": "Connect Zerodha Kite first (Settings → Zerodha)."}
-    k = kite.get_kite()
+    k, err, label = dhan_client.account()
+    if err:
+        return {"error": err}
     raw = _safe(k.holdings, None)
     if raw is None:
-        return {"error": "Zerodha did not return your holdings just now."}
+        return {"error": f"{label} did not return your holdings just now."}
     def _shares(h):
         return (_f(h.get("quantity")) + _f(h.get("t1_quantity")) + _f(h.get("collateral_quantity"))
                 + _f((h.get("mtf") or {}).get("quantity")))

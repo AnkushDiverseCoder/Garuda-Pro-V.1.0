@@ -142,8 +142,24 @@ def _stored_token(uid: str):
 _sessions: dict = {}
 
 
-def _session(uid=None) -> dict:
+def data_uid(uid=None) -> str:
+    """Whose Zerodha login feeds this user's LIVE MARKET DATA. A Dhan member
+    (owner, 14 Dec 2026) borrows the Admin's daily login for prices only —
+    their own account always comes from Dhan (dhan_client.account)."""
     uid = uid or current_user()
+    try:
+        import dhan_client
+        if dhan_client.broker_of(uid) == "dhan":
+            return "admin"
+    except Exception:
+        pass
+    return uid
+
+
+def _session(uid=None, data: bool = True) -> dict:
+    uid = uid or current_user()
+    if data:
+        uid = data_uid(uid)
     api_key, _ = _creds(uid)
     s = _sessions.get(uid)
     if not s or s.get("api_key") != api_key:
@@ -185,7 +201,7 @@ def save_token(tok: str, uid=None) -> None:
 
 def login_url(uid=None) -> str:
     """The Kite login URL this user opens to authorise for the day."""
-    return _session(uid)["kite"].login_url()
+    return _session(uid, data=False)["kite"].login_url()
 
 
 def connect_with_request_token(request_token: str, uid=None) -> dict:
@@ -195,7 +211,7 @@ def connect_with_request_token(request_token: str, uid=None) -> dict:
     if not api_secret:
         return {"connected": False, "user": None,
                 "error": "API secret is missing — add it in Settings (or switch to Garuda's app)."}
-    data = _session(uid)["kite"].generate_session(request_token, api_secret=api_secret)
+    data = _session(uid, data=False)["kite"].generate_session(request_token, api_secret=api_secret)
     save_token(data["access_token"], uid)
     st = is_connected(force=True, uid=uid)
     if st.get("user"):
@@ -208,19 +224,25 @@ def connect_with_request_token(request_token: str, uid=None) -> dict:
 def is_connected(force: bool = False, uid=None) -> dict:
     """Return {connected, user, source} for this user (30s cache)."""
     uid = uid or current_user()
+    team = data_uid(uid) != uid
     s = _session(uid)
     now = time.time()
-    if not force and now - s["ts"] < 30:
+
+    def out():
+        if team:   # a Dhan member: say whose data it is, never the Admin's name
+            return {"connected": s["ok"], "user": "Team live data", "source": "the team's Zerodha (Admin)", "team": True}
         return {"connected": s["ok"], "user": s["user"], "source": s["source"]}
+    if not force and now - s["ts"] < 30:
+        return out()
     if not s["token"]:
         s.update(ok=False, user=None, ts=now)
-        return {"connected": False, "user": None, "source": ""}
+        return out()
     try:
         profile = s["kite"].profile()   # real call — raises if token invalid/expired
         s.update(ok=True, user=profile.get("user_name"), ts=now)
     except Exception:
         s.update(ok=False, user=None, ts=now)
-    return {"connected": s["ok"], "user": s["user"], "source": s["source"]}
+    return out()
 
 
 # ---- A tiny bit of real data, to prove the live feed once connected ----

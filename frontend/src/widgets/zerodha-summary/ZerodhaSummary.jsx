@@ -15,7 +15,7 @@ function Tile({ icon, label, value, sub, className }) {
 
 /* My Zerodha — the top: current value, invested, profit, today, cash, SIP. */
 export function ZerodhaSummary({ className }) {
-  const { totals: t, user, brokerId, asOf, state } = usePortfolio()
+  const { totals: t, user, brokerId, asOf, state, broker } = usePortfolio()
   if (!t) return state === 'loading' ? <Skeleton className={cn('h-44 w-full rounded-3xl', className)} /> : null
   return (
     <div className={cn('grid gap-4 lg:grid-cols-12 lg:gap-5 2xl:gap-6', className)}>
@@ -39,13 +39,13 @@ export function ZerodhaSummary({ className }) {
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-primary" />Holdings {rupees(t.stocks_value, { short: true })}</span>
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-coral" />Mutual funds {rupees(t.mf_value, { short: true })}</span>
         </div>
-        <p className="mt-4 text-[11px] opacity-60">Live from your Zerodha account · {asOf}</p>
+        <p className="mt-4 text-[11px] opacity-60">Live from your {broker} account · {asOf}</p>
       </Card>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-7 lg:gap-5 2xl:gap-6 min-[1800px]:col-span-8 min-[1800px]:grid-cols-4">
         <Tile icon={<PiggyBank />} label="Invested" value={rupees(t.invested)}
           sub={`Holdings ${rupees(t.stocks_invested, { short: true })} · Funds ${rupees(t.mf_invested, { short: true })}`} />
-        <Tile icon={<Wallet />} label="Cash in Zerodha" value={rupees(t.cash)} sub={`Trading margin ${rupees(t.margin, { short: true })} (cash + ${rupees(t.pledge_margin, { short: true })} from pledged holdings)`} />
-        <Tile icon={<Banknote />} label="Net worth in Zerodha" value={rupees(t.net_worth)} sub={t.mtf_loan ? `Holdings + funds + cash − ${rupees(t.mtf_loan, { short: true })} MTF funding` : 'Holdings + mutual funds + cash'} />
+        <Tile icon={<Wallet />} label={`Cash in ${broker}`} value={rupees(t.cash)} sub={`Trading margin ${rupees(t.margin, { short: true })} (cash + ${rupees(t.pledge_margin, { short: true })} from pledged holdings)`} />
+        <Tile icon={<Banknote />} label={`Net worth in ${broker}`} value={rupees(t.net_worth)} sub={t.mtf_loan ? `Holdings + funds + cash − ${rupees(t.mtf_loan, { short: true })} MTF funding` : 'Holdings + mutual funds + cash'} />
         {t.monthly_sip > 0
           ? <Tile icon={<Repeat />} label="Monthly SIP" value={rupees(t.monthly_sip)} sub={`${t.count_stocks} holdings · ${t.count_funds} funds`} />
           : <Tile icon={<Repeat />} label="Mutual funds" value={rupees(t.mf_value)} sub={`${t.count_funds} funds · no running SIP`} />}

@@ -29,6 +29,7 @@ import charges
 import history
 import journal
 import kite_client as kite
+import dhan_client
 import market_hours as mh
 
 router = APIRouter()
@@ -174,18 +175,20 @@ def _preview(uid, trades, note):
 
 @router.post("/api/journal/import/zerodha")
 def journal_import_zerodha(request: Request):
+    # 14 Dec 2026: the member's OWN broker — Zerodha, or Dhan (same shapes)
     uid = _me(request).get("id")
-    if not kite.is_connected().get("connected"):
-        return {"error": "Zerodha is not connected — open Settings and connect first."}
+    k, err, label = dhan_client.account(uid)
+    if err:
+        return {"error": err}
     try:
-        raw = kite.get_kite().trades()
+        raw = k.trades()
     except Exception as e:
-        return {"error": f"Could not fetch trades from Zerodha: {e}"}
+        return {"error": f"Could not fetch trades from {label}: {e}"}
     fills = broker_import.fills_from_kite(raw)
     if not fills:
-        return {"preview": [], "count": 0, "note": "No executed trades in your Zerodha account today."}
-    trades = broker_import.net_to_trades(fills, source="Zerodha")
-    return _preview(uid, trades, f"{len(fills)} fills from Zerodha netted into {len(trades)} rows (today).")
+        return {"preview": [], "count": 0, "note": f"No executed trades in your {label} account today."}
+    trades = broker_import.net_to_trades(fills, source=label)
+    return _preview(uid, trades, f"{len(fills)} fills from {label} netted into {len(trades)} rows (today).")
 
 
 @router.post("/api/journal/import/file")

@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Menu, Radar, LineChart, NotebookPen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { NAV, contains } from '@/nav.js'
+import { useNav } from '@/hooks/useBroker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui'
 import { NavTree } from './NavTree'
 
@@ -10,12 +11,13 @@ import { NavTree } from './NavTree'
 export function MenuSheet({ open, onOpenChange }) {
   const { pathname } = useLocation()
   const close = () => onOpenChange(false)
+  const nav = useNav()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent side="right" className="w-full max-w-md rounded-l-3xl p-5">
         <DialogHeader><DialogTitle>Menu</DialogTitle><DialogDescription>Every Garuda page</DialogDescription></DialogHeader>
         <div className="space-y-2">
-          {NAV.map((s) => (s.children ? (
+          {nav.map((s) => (s.children ? (
             <details key={s.label} open={contains(s, pathname)} className="group rounded-2xl bg-muted p-2">
               <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-full px-2 py-1.5 text-sm font-semibold">
                 <span className="flex size-8 items-center justify-center rounded-full bg-card [&_svg]:size-4"><s.icon /></span>{s.label}
