@@ -37,7 +37,7 @@ function Result({ x, decision, runAt }) {
       </span>
     )
   }
-  if (x?.status === 'pending') return <span className="text-[11px] text-muted-foreground" title={x.how}>result waiting — Zerodha not connected</span>
+  if (x?.status === 'pending') return <span className="text-[11px] text-muted-foreground" title={x.how}>result waiting — checks by itself once Zerodha is connected</span>
   if (String(runAt || '').slice(0, 10) === todayIso()) return <span className="text-[11px] text-muted-foreground">result after 3:45 pm</span>
   return null
 }

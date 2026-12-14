@@ -328,9 +328,38 @@ def _last_auto() -> str:
         return ""
 
 
+RETRY_EVERY = 15 * 60                  # seconds between retries of a waiting result
+
+
+def _waiting_ready(now) -> tuple[str, str] | None:
+    """Scans still WAITING for a result (e.g. Zerodha was not connected at
+    3:45 pm) that can be checked now: from the past 7 days, today's only after
+    3:45 pm, and only when the Zerodha of the member who ran it — or the
+    Admin's — is connected. Returns the (first, last) day to check, or None.
+    (owner, 14 Dec 2026: "i want the result to be perfect as any can connect it")"""
+    today = now.date()
+    last = today if (now.hour, now.minute) >= AUTO_AT else today - datetime.timedelta(days=1)
+    first = today - datetime.timedelta(days=7)
+    days, owners = [], set()
+    for r in history._read():
+        m = r.get("meta") or {}
+        day = (r.get("created_at") or "")[:10]
+        if m.get("side") and (m.get("result") or {}).get("status") == "pending" and first.isoformat() <= day <= last.isoformat():
+            days.append(day)
+            owners.add(r.get("user_id") or "admin")
+    if not days:
+        return None
+    if not any(kc.is_connected(uid=w).get("connected") for w in owners | {"admin"}):
+        return None
+    return min(days), max(days)
+
+
 def _auto_loop():
     """Every 5 minutes: after 15:45 IST on a weekday, check today's scans once
-    (and retry any from the past 7 days that are still waiting)."""
+    (and retry any from the past 7 days that are still waiting). Then, any
+    time, a result still waiting is checked again as soon as a Zerodha that
+    can read it is connected (at most every 15 minutes)."""
+    last_retry = 0.0
     while True:
         try:
             now = mh.now_ist()
@@ -341,6 +370,12 @@ def _auto_loop():
                 run((now.date() - datetime.timedelta(days=7)).isoformat(), today, by="auto")
                 with open(_STATE, "w", encoding="utf-8") as f:
                     json.dump({"last_auto": today}, f)
+                last_retry = time.time()
+            elif time.time() - last_retry >= RETRY_EVERY and not _job["running"]:
+                span = _waiting_ready(now)
+                if span:
+                    last_retry = time.time()
+                    run(span[0], span[1], by="auto-retry")
         except Exception:
             pass
         time.sleep(300)
