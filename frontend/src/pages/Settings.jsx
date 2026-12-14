@@ -1,19 +1,21 @@
 import { useSearchParams } from 'react-router-dom'
-import { Bot, Plug, UserRound, Users } from 'lucide-react'
+import { Archive, BellRing, Bot, Plug, UserRound, Users } from 'lucide-react'
 import * as T from '@radix-ui/react-tabs'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { useBroker } from '@/hooks/useBroker'
-import { AccountCard, AiBalanceCard, AiKeyCard, BrokerChoice, DhanConnect, PasswordCard, StorageCard, TeamTable, ZerodhaConnect } from '@/widgets'
+import { AccountCard, AiBalanceCard, AiKeyCard, AlertSettings, BackupCard, BrokerChoice, DhanConnect, MarketBells, PasswordCard, StorageCard, TeamTable, ZerodhaConnect } from '@/widgets'
 
 /* Settings — layout only: four tabs, each one an independent widget.
-   ?tab=zerodha|ai|account|team opens a tab directly (Zerodha returns here).
+   ?tab=zerodha|alerts|ai|account|team|backup opens a tab directly (Zerodha returns here).
    14 Dec 2026: a member picks their broker (Zerodha or Dhan) on the first tab. */
 const TABS = [
   { id: 'zerodha', label: 'Zerodha', hint: 'Live data connection', icon: Plug },
+  { id: 'alerts', label: 'Alerts & bells', hint: 'Phone alerts, market bells', icon: BellRing },
   { id: 'ai', label: 'AI', hint: 'Claude key & balance', icon: Bot },
   { id: 'account', label: 'My account', hint: 'Password', icon: UserRound },
   { id: 'team', label: 'Team', hint: 'Logins & online', icon: Users, admin: true },
+  { id: 'backup', label: 'Backup', hint: 'Download all data', icon: Archive, admin: true },
 ]
 
 export default function Settings() {
@@ -58,6 +60,8 @@ export default function Settings() {
         <T.Content value="account" className="animate-fade-in focus-visible:outline-none">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:gap-5 2xl:gap-6"><AccountCard /><PasswordCard /></div>
         </T.Content>
+        <T.Content value="alerts" className="animate-fade-in space-y-4 focus-visible:outline-none lg:space-y-5"><MarketBells /><AlertSettings /></T.Content>
+        {user?.role === 'admin' && <T.Content value="backup" className="animate-fade-in focus-visible:outline-none"><BackupCard /></T.Content>}
         {user?.role === 'admin' && <T.Content value="team" className="animate-fade-in focus-visible:outline-none"><TeamTable /></T.Content>}
       </div>
     </T.Root>

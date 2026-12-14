@@ -7,6 +7,7 @@ Nothing new is stored for the feed: it is read from what the app already keeps.
   reminder  first scan window opens (9:40–9:45); no Nifty50 scan yet after 10:00
   alert     Admin: company AI balance low, Zerodha not connected today
             Member: own AI wallet low
+  + personal alerts (alerts.py): swing / watch / price / holding
 Read state: the time this person last opened the bell (notif_seen.json);
 anything newer is "unread".
 """
@@ -15,6 +16,7 @@ import datetime
 import json
 from pathlib import Path
 
+import alerts
 import config
 import history
 import kite_client as kite
@@ -116,6 +118,13 @@ def feed(uid: str, role: str, names: dict) -> dict:
                 items.append({"id": f"alert:myai:{today}", "ts": day0, "kind": "alert",
                               "title": f"Your AI balance is low — ₹{w['balance_inr']:,.0f} left",
                               "text": "See Settings → AI", "link": "/app/settings?tab=ai"})
+    except Exception:
+        pass
+
+    # personal alerts from the background checks: swing trades, watchlist,
+    # holdings, swing scan (alerts.py, 14 Dec 2026)
+    try:
+        items += alerts.items(uid, cutoff)
     except Exception:
         pass
 

@@ -1,5 +1,5 @@
 import {
-  Building2, Calculator, History, LayoutDashboard,
+  Building2, Calculator, Eye, History, LayoutDashboard,
   LineChart, MoonStar, NotebookPen, Radar, Settings, Wallet,
 } from 'lucide-react'
 
@@ -31,12 +31,16 @@ export const NAV = [
   { label: 'Scanner', icon: Radar, children: [
     { label: 'Options Buying (Intraday)', to: '/app/scanner/options/buying', note: 'Call Buy, Put Buy or Long Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
     { label: 'Options Selling (Intraday)', to: '/app/scanner/options/selling', note: 'Hedged Call Sell, Put Sell or Short Straddle on Nifty50, BankNifty, Sensex or one F&O stock — live Zerodha data and Claude.' },
+    // owner, 14 Dec 2026
+    { label: 'Swing Scan (Stocks)', to: '/app/swing', note: 'Breakout and pullback stocks for 2–15 day trades, made after every close — buy above, stop loss and target.' },
+    { label: 'Scan Scorecard', to: '/app/scorecard', note: 'Which scan, which time and which call has worked — from real evening results.' },
   ] },
   { label: 'Analysis', icon: LineChart, children: [
     { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change, support and resistance walls and OI build-up — via Kite.' },
     { label: 'My Analysis', to: '/app/analysis/mine', note: 'Part 1: NIFTY 500 checked with 6 company checks → Investable / Watchlist / Avoid. Part 2: chart entry scan on the Investable list (coming).' },
   ] },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
+  { label: 'My Watchlist', icon: Eye, to: '/app/watchlist', note: 'Stocks I am waiting for, with a price alert to my phone.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },
   { label: 'Calculator', icon: Calculator, to: '/app/calculator', note: 'Trading & investing calculators — position sizing, risk, SIP, SWP and loan EMI, with charts.' },
   { label: 'Scan History', icon: History, to: '/app/history', note: 'Every completed scan saved with name, date & time — re-open any report as a PDF.' },

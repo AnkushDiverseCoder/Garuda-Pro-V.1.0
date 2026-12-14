@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom'
-import { AiBalanceBanner, ConnectZerodhaBanner, DataLossBanner, SetupBanner } from '@/components/common'
+import { AiBalanceBanner, ConnectZerodhaBanner, DataLossBanner, MarketBellRinger, SetupBanner } from '@/components/common'
 import { Rail } from './Rail'
 import { GreetingHeader, MobileTopBar } from './TopBar'
 import { BottomTabBar } from './BottomTabBar'
@@ -24,6 +24,7 @@ export default function AppShell() {
         </div>
       </div>
       <BottomTabBar />
+      <MarketBellRinger />
     </div>
   )
 }

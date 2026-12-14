@@ -473,6 +473,11 @@ def summary() -> dict:
         "size": group("size"),
     }
 
+    try:                       # holdings events (watchlist.py) need to know what this member holds
+        import watchlist
+        watchlist.remember_holdings(uid, stocks)
+    except Exception:
+        pass
     hist = _history(uid)
     if total_val > 0:
         hist = _save_today(uid, s_inv + f_inv, total_val, s_val, f_val)

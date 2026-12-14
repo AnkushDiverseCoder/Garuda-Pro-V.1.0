@@ -99,3 +99,16 @@ backend/*.bak
 backend/screener_snapshot.json
 backend/screener_indices.json
 backend/screener_screens.json
+# phone alerts, bells, watchlist, swing scan, backups (14 Dec 2026) - user data / keys, never committed
+backend/vapid.json
+backend/push_subs.json
+backend/alerts.json
+backend/bells.json
+backend/watchlist.json
+backend/holdings_seen.json
+backend/jobs_state.json
+backend/swing_trades.json
+backend/backups/
+backend/user_dhan.json
+backend/ai_wallets.json
+backend/notif_seen.json
