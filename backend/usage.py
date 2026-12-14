@@ -134,6 +134,9 @@ def can_spend(uid: str):
     # Garuda Pro: the whole team shares ONE prepaid balance (owner, 11 Dec 2026)
     if team_wallet()["balance_inr"] <= 0:
         return False, "AI balance finished — please ask the Admin to recharge."
+    why = limit_block(uid)
+    if why:
+        return False, why
     return True, ""
 
 
@@ -336,6 +339,92 @@ def set_low_alert(amount_inr: float) -> dict:
     w["low_alert_inr"] = max(0.0, round(float(amount_inr), 2))
     _wallet_save(w)
     return team_wallet()
+
+
+# ======================================================================
+#  Personal AI wallets (owner, 14 Dec 2026): each member sees ONLY their own
+#  balance, never the company's.
+#    own key      → the member records their own recharges on Anthropic;
+#                   their scans count down from it (never blocked — they pay
+#                   Anthropic directly).
+#    company key  → the Admin may give the member a limit (₹). Once given,
+#                   their scans stop when it is used up. No limit given = they
+#                   use the company balance as before, without seeing it.
+#  Spend counts only from the first recharge/limit ("since"), so older scans
+#  don't make a new wallet negative. Stored in ai_wallets.json.
+# ======================================================================
+_PW = Path(config.data_path("ai_wallets.json"))
+PERSONAL_LOW_DEFAULT = 100.0
+
+
+def _pw_all() -> dict:
+    if _PW.exists():
+        try:
+            return json.loads(_PW.read_text(encoding="utf-8")) or {}
+        except Exception:
+            pass
+    return {}
+
+
+def _pw_save(d: dict) -> None:
+    ss.write_text_atomic(_PW, json.dumps(d, indent=1))
+
+
+def my_wallet(uid: str) -> dict:
+    """This member's own wallet, in the same shape as team_wallet()."""
+    row = _pw_all().get(uid) or {}
+    mode = _ai_row(uid).get("mode", "prepaid")
+    billed = "own" if mode == "own" else "team"
+    credits = row.get("credits", [])
+    since = row.get("since", "")
+    mine = [r for r in _read_log() if (r.get("user") or "admin") == uid and r.get("billed", "team") == billed]
+    spent = sum(r.get("cost_usd", 0.0) for r in mine if since and str(r.get("ts", "")) >= since) * USD_INR
+    credit_inr = round(sum(float(c.get("amount_inr", 0)) for c in credits), 2)
+    balance = round(credit_inr - spent, 2)
+    low = round(float(row.get("low_alert_inr", PERSONAL_LOW_DEFAULT)), 2)
+    today = mh.today_ist()
+    month = [r for r in mine if str(r.get("ts", ""))[:7] == today.isoformat()[:7]]
+    return {
+        "personal": True, "mode": mode, "has_wallet": bool(credits),
+        "credit_inr": credit_inr, "spent_inr": round(spent, 2), "balance_inr": balance,
+        "low_alert_inr": low, "is_low": bool(credits) and balance < low,
+        "month_spent_inr": round(sum(r.get("cost_usd", 0.0) for r in month) * USD_INR, 2),
+        "month_scans": len(month), "month_label": today.strftime("%B %Y"),
+        "history": list(credits)[-10:][::-1],
+        "has_company_key": bool(config.ANTHROPIC_API_KEY),
+    }
+
+
+def add_to_wallet(uid: str, amount_inr: float, note: str = "", by: str = "") -> dict:
+    """A recharge (own key) or a limit from the Admin (company key)."""
+    d = _pw_all()
+    row = d.get(uid) or {}
+    now = mh.now_ist().isoformat(timespec="seconds")
+    row.setdefault("since", now)
+    row.setdefault("credits", []).append({"ts": now, "amount_inr": round(float(amount_inr), 2),
+                                          "by": by or uid, "note": (note or "").strip()[:120]})
+    d[uid] = row
+    _pw_save(d)
+    return my_wallet(uid)
+
+
+def set_my_low_alert(uid: str, amount_inr: float) -> dict:
+    d = _pw_all()
+    row = d.get(uid) or {}
+    row["low_alert_inr"] = max(0.0, round(float(amount_inr), 2))
+    d[uid] = row
+    _pw_save(d)
+    return my_wallet(uid)
+
+
+def limit_block(uid: str):
+    """Company-key member whose Admin-given limit is used up → message, else None."""
+    if _ai_row(uid).get("mode") == "own":
+        return None
+    w = my_wallet(uid)
+    if w["has_wallet"] and w["balance_inr"] <= 0:
+        return "Your AI limit is used up — please ask the Admin to add more."
+    return None
 
 
 ss.migrate_json(_AI, ("api_key",))

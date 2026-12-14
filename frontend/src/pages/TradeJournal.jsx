@@ -9,7 +9,8 @@ import { printElement } from '@/lib/pdf'
 import { CloseTrade, JournalImport, JournalInsights, JournalOverview, JournalRegister, JournalTeam, JournalTrades, RiskSettings, TradeForm } from '@/widgets'
 
 /* Trade Journal (owner, 12 Dec 2026: all seven Pro additions, Admin team
-   view, 2% risk, F&O + equity + swing). URL: ?m=YYYY-MM|all &tab= &user= &scan= */
+   view, 2% risk, F&O + equity + swing). URL: ?m=YYYY-MM|all &tab= &user= &scan=
+   &k=scan|own — scan trades and my own trades kept apart (owner, 14 Dec 2026). */
 export default function TradeJournal() {
   const { user } = useAuth()
   const admin = user?.role === 'admin'
@@ -19,15 +20,17 @@ export default function TradeJournal() {
   const tab = params.get('tab') || 'overview'
   const member = admin ? params.get('user') || '' : ''
   const scanId = params.get('scan') || ''
+  const kind = ['scan', 'own'].includes(params.get('k')) ? params.get('k') : ''
   const setP = (patch) => setParams((p) => { const n = new URLSearchParams(p); Object.entries(patch).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k))); return n }, { replace: true })
 
   const [status, setStatus] = useState('')
   const [style, setStyle] = useState('')
   const [q, setQ] = useState('')
   const range = m === 'all' ? { start: '', end: '' } : monthRange(m)
-  const query = { ...range, status, style, q, ...(member ? { user: member } : {}) }
+  const kq = kind ? { kind } : {}
+  const query = { ...range, status, style, q, ...kq, ...(member ? { user: member } : {}) }
   const j = useJournal(query)
-  const all = useJournal({ ...range, ...(member ? { user: member } : {}) })   // stats ignore the list filters
+  const all = useJournal({ ...range, ...kq, ...(member ? { user: member } : {}) })   // stats ignore the list filters
   const team = useJournalTeam(range, admin && tab === 'team')
   const pre = useScanPrefill(scanId)
 
@@ -58,6 +61,11 @@ export default function TradeJournal() {
             {months.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
             <option value="all">All time</option>
           </Select>
+          <Select value={kind} onChange={(e) => setP({ k: e.target.value })} aria-label="Which trades" className="w-48">
+            <option value="">Scan + my own trades</option>
+            <option value="scan">Scan trades only</option>
+            <option value="own">My own trades only</option>
+          </Select>
           {!readOnly && <Button size="sm" variant="outline" onClick={() => setRiskOpen(true)}><ShieldCheck />Risk {all.meta?.settings?.risk_pct ?? 2}%</Button>}
           {!readOnly && <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Import />Import</Button>}
           <Button size="sm" variant="outline" onClick={() => all.excel()}><Download />Excel</Button>
@@ -84,7 +92,7 @@ export default function TradeJournal() {
       </Tabs>
 
       {all.state === 'loading' && !all.stats && <Skeleton className="h-[420px] w-full rounded-2xl" />}
-      {tab === 'overview' && all.stats && <JournalOverview stats={all.stats} period={period} name={member ? all.userName : ''} />}
+      {tab === 'overview' && all.stats && <JournalOverview stats={all.stats} period={kind ? `${period} · ${kind === 'scan' ? 'scan trades' : 'my own trades'}` : period} name={member ? all.userName : ''} compare={!kind} />}
       {tab === 'insights' && all.stats && <JournalInsights stats={all.stats} onOpenTrade={(id) => { setFocus(id); setP({ tab: 'trades' }) }} />}
       {tab === 'trades' && (
         <div className="space-y-3">
@@ -119,7 +127,7 @@ export default function TradeJournal() {
       {all.stats && (
         <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[1100px]">
           <div ref={report} className="space-y-4">
-            <JournalOverview stats={all.stats} period={period} name={all.userName} />
+            <JournalOverview stats={all.stats} period={kind ? `${period} · ${kind === 'scan' ? 'scan trades' : 'my own trades'}` : period} name={all.userName} compare={!kind} />
             <JournalInsights stats={all.stats} />
             <JournalRegister trades={all.trades} />
           </div>

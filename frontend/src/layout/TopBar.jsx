@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { Wallet } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { Button, SearchInput, ThemeToggle } from '@/components/ui'
-import { QuickCalc } from '@/components/common'
+import { NotificationBell, QuickCalc } from '@/components/common'
 import { Logo } from './Logo'
 import { AccountMenu } from './AccountMenu'
 
@@ -13,6 +13,7 @@ export function MobileTopBar() {
     <div className="mb-4 flex items-center gap-2 lg:hidden">
       <NavLink to="/app/dashboard" aria-label="Garuda Pro home"><Logo withText={false} /></NavLink>
       <div className="ml-auto flex items-center gap-1.5">
+        <NotificationBell side="bottom" align="end" />
         <QuickCalc />
         <ThemeToggle />
         <Button variant="ink" size="sm" className="h-9" onClick={() => nav('/app/settings?tab=ai')}><Wallet />Top-Up</Button>

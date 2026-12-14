@@ -37,6 +37,7 @@ Endpoints:
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
     GET  /api/dashboard/indices         -> live index tiles + market phase
+    GET  /api/notifications | POST /api/notifications/seen -> the bell (scans, results, reminders, alerts)
     GET  /api/dashboard/session         -> Market Session card: NIFTY day, opening range, expiry, holidays
     GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
     GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
@@ -66,7 +67,8 @@ Endpoints:
     GET  /api/admin/team                -> logins + online + last active (admin)
     GET|POST /api/admin/kite-sharing    -> who may use the shared Zerodha key (admin)
     GET|POST /api/ai/settings  POST /api/ai/test-key  GET /api/ai/wallet
-    POST /api/admin/ai-wallet/recharge | /api/admin/ai-wallet/low-alert (admin)
+    POST /api/admin/ai-wallet/recharge | /api/admin/ai-wallet/low-alert | /api/admin/ai-wallet/allot (admin)
+    POST /api/ai/my-wallet/recharge | /api/ai/my-wallet/low-alert  (member's own wallet)
 """
 
 import base64
@@ -93,6 +95,7 @@ import kite_client as kite
 import portfolio
 import dashboard_data
 import session_info
+import notifications
 import sector_leaders
 import sector_rotation
 import fii_flows
@@ -589,6 +592,18 @@ def dashboard_indices():
             "connected": bool(kite.is_connected().get("connected"))}
 
 
+@app.get("/api/notifications")
+def notifications_feed(request: Request):
+    """The bell: new scans, evening results, scan reminders and alerts (last 3 days)."""
+    u = getattr(request.state, "user", None) or {}
+    return notifications.feed(_uid(request), u.get("role", ""), _user_names())
+
+
+@app.post("/api/notifications/seen")
+def notifications_seen(request: Request):
+    return notifications.mark_seen(_uid(request))
+
+
 @app.get("/api/dashboard/session")
 def dashboard_session():
     """Market Session card: NIFTY day figures, opening range, expiry, next trading day / holiday."""
@@ -786,10 +801,56 @@ def ai_test_key(request: Request, body: AiTestBody):
 
 @app.get("/api/ai/wallet")
 def ai_wallet(request: Request):
-    w = usage.team_wallet()
+    """Admin: the company balance + every member's own wallet.
+    Member: ONLY their own wallet (owner, 14 Dec 2026) — never the company's."""
     if (getattr(request.state, "user", None) or {}).get("role") != "admin":
-        w.pop("history", None)     # the team sees the balance; only the Admin sees recharges
+        return usage.my_wallet(_uid(request))
+    w = usage.team_wallet()
+    names = _user_names()
+    w["members"] = [{"id": u["id"], "name": names.get(u["id"], u["id"]), **usage.my_wallet(u["id"])}
+                    for u in auth.list_users() if u.get("role") != "admin" and u.get("active", True)]
     return w
+
+
+class MyRechargeBody(BaseModel):
+    amount_inr: float
+    note: str = ""
+
+
+@app.post("/api/ai/my-wallet/recharge")
+def ai_my_recharge(request: Request, body: MyRechargeBody):
+    """A member on their OWN Claude key records a recharge they did on Anthropic."""
+    uid = _uid(request)
+    if usage.get_ai_settings(uid).get("mode") != "own":
+        return {"error": "You use the company key — the Admin gives your AI limit."}
+    if body.amount_inr <= 0 or body.amount_inr > 1_000_000:
+        return {"error": "Enter the amount you recharged, in rupees."}
+    return usage.add_to_wallet(uid, body.amount_inr, body.note, uid)
+
+
+class MyLowBody(BaseModel):
+    amount_inr: float
+
+
+@app.post("/api/ai/my-wallet/low-alert")
+def ai_my_low(request: Request, body: MyLowBody):
+    return usage.set_my_low_alert(_uid(request), body.amount_inr)
+
+
+class AllotBody(BaseModel):
+    uid: str
+    amount_inr: float
+    note: str = ""
+
+
+@app.post("/api/admin/ai-wallet/allot")
+def admin_ai_allot(request: Request, body: AllotBody):
+    """Admin gives a company-key member an AI limit (or adds to it)."""
+    if body.amount_inr <= 0 or body.amount_inr > 1_000_000:
+        return {"error": "Enter the limit in rupees."}
+    if not any(u["id"] == body.uid for u in auth.list_users()):
+        return {"error": "No such member."}
+    return usage.add_to_wallet(body.uid, body.amount_inr, body.note or "limit from Admin", _uid(request))
 
 
 class RechargeBody(BaseModel):

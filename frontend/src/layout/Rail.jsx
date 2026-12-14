@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, LogOut, Settings } from 'lucide-react'
+import { LogOut, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { NAV, contains } from '@/nav.js'
 import { Popover, PopoverContent, PopoverTrigger, ThemeToggle, Tooltip } from '@/components/ui'
 import { Logo } from './Logo'
 import { AccountMenu } from './AccountMenu'
-import { QuickCalc } from '@/components/common'
+import { NotificationBell, QuickCalc } from '@/components/common'
 import { NavTree } from './NavTree'
 
 const railIcon = (active) => cn('flex size-10 shrink-0 items-center justify-center rounded-full transition-all [&_svg]:size-[18px]',
@@ -80,7 +80,7 @@ export function Rail({ items = NAV.filter((n) => n.to !== '/app/settings'), clas
         </RailGroup>
       </nav>
       <RailGroup className="shrink-0">
-        <RailButton label="Notifications" icon={Bell} dot />
+        <NotificationBell side="right" align="end" />
         <RailLink to="/app/settings" label="Settings" icon={Settings} />
         <QuickCalc side="right" align="end" />
         <ThemeToggle />

@@ -43,6 +43,9 @@ EMOTIONS = ("Calm", "Confident", "Fear", "Greed", "FOMO", "Revenge", "Bored")
 MISTAKES = ("No stop loss", "Moved stop loss", "Exited early", "Held a loser too long", "Oversized",
             "Against the plan", "Late entry", "Chased the price", "Over-trading")
 INSTRUMENTS = ("EQ", "FUT", "CE", "PE")
+# reasons offered for an OWN trade (free text is allowed too)
+SETUPS = ("Breakout", "Breakdown", "Support bounce", "Resistance rejection", "Trend pullback",
+          "Gap play", "News / results", "Option writing (theta)", "Hedge", "Other")
 DEFAULT_RISK_PCT = 2.0
 _WD = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
@@ -68,6 +71,9 @@ def init() -> None:
             emotion TEXT, mistakes TEXT, scan_id TEXT, scan_followed TEXT,
             notes TEXT, source TEXT, status TEXT, created_at TEXT, updated_at TEXT)""")
         c.execute("CREATE INDEX IF NOT EXISTS ix_user ON trades(user, entry_at)")
+        # 14 Dec 2026: why I took an OWN trade (not from a scan) — breakout, news…
+        if "setup" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
+            c.execute("ALTER TABLE trades ADD COLUMN setup TEXT")
         c.execute("CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, capital REAL, risk_pct REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS migrated (what TEXT PRIMARY KEY, at TEXT)")
     _copy_old()
@@ -158,12 +164,13 @@ def _clean(d: dict) -> dict:
             "scan_id": (str(d.get("scan_id") or "").strip() or None),
             "scan_followed": d.get("scan_followed") if d.get("scan_followed") in ("followed", "changed") else None,
             "notes": str(d.get("notes") or "").strip(), "source": str(d.get("source") or "Manual").strip(),
+            "setup": "" if str(d.get("scan_id") or "").strip() else str(d.get("setup") or "").strip()[:60],
             "status": "Closed" if closed else "Open"}
 
 
 _COLS = ("underlying", "segment", "style", "strategy", "legs", "entry_at", "exit_at", "stop_loss", "target",
          "risk_inr", "charges", "charges_auto", "emotion", "mistakes", "scan_id", "scan_followed", "notes",
-         "source", "status")
+         "source", "status", "setup")
 
 
 # ---------------------------------------------------------------- read
@@ -196,7 +203,7 @@ def _ser(r, scan_lookup=None) -> dict:
     return out
 
 
-def _rows(user, start="", end="", status="", underlying="", strategy="", style="", q=""):
+def _rows(user, start="", end="", status="", underlying="", strategy="", style="", q="", kind=""):
     sql, args = "SELECT * FROM trades WHERE user=?", [user]
     if start:
         sql += " AND substr(entry_at,1,10)>=?"; args.append(start)
@@ -210,6 +217,10 @@ def _rows(user, start="", end="", status="", underlying="", strategy="", style="
         sql += " AND strategy=?"; args.append(strategy)
     if style:
         sql += " AND style=?"; args.append(style)
+    if kind == "scan":          # 14 Dec 2026: scan trades and own trades kept apart
+        sql += " AND scan_id IS NOT NULL AND scan_id<>''"
+    elif kind == "own":
+        sql += " AND (scan_id IS NULL OR scan_id='')"
     if q:
         sql += " AND (underlying LIKE ? OR notes LIKE ? OR legs LIKE ? OR strategy LIKE ?)"; args += [f"%{q}%"] * 4
     sql += " ORDER BY entry_at DESC, id DESC"
@@ -232,7 +243,7 @@ def meta(user) -> dict:
         und = [x[0] for x in c.execute("SELECT DISTINCT underlying FROM trades WHERE user=? ORDER BY 1", (user,))]
         strat = [x[0] for x in c.execute("SELECT DISTINCT strategy FROM trades WHERE user=? AND strategy<>'' ORDER BY 1", (user,))]
     return {"underlyings": und, "strategies": strat, "styles": STYLES, "segments": SEGMENTS,
-            "emotions": EMOTIONS, "mistakes": MISTAKES, "instruments": INSTRUMENTS, "settings": settings(user),
+            "emotions": EMOTIONS, "mistakes": MISTAKES, "instruments": INSTRUMENTS, "settings": settings(user), "setups": SETUPS,
             "charges_note": chg.RATES_NOTE}
 
 
@@ -258,7 +269,7 @@ def update(user, tid, d):
 
 def _carry(t) -> dict:
     return {**{k: t[k] for k in ("underlying", "segment", "style", "strategy", "stop_loss", "target", "emotion",
-                                 "mistakes", "scan_id", "scan_followed", "notes", "source")},
+                                 "mistakes", "scan_id", "scan_followed", "notes", "source", "setup")},
             "charges_auto": t["charges_auto"], "charges": t["charges"], "entry_at": t["entry_at"]}
 
 
@@ -338,7 +349,9 @@ def apply_import(user, rows: list[dict], style: str = "Intraday") -> dict:
                        "legs": [{"symbol": sym, "instrument": _inst(r), "side": "BUY" if r.get("direction") == "Long" else "SELL",
                                  "qty": left, "entry": r.get("entry_price"), "exit": r.get("exit_price")}],
                        "entry_at": when, "exit_at": (r.get("exit_date") or "")[:10] or None,
-                       "source": r.get("source") or "Import", "notes": r.get("notes") or ""})
+                       "source": r.get("source") or "Import", "notes": r.get("notes") or "",
+                       "scan_id": r.get("scan_id") or None, "scan_followed": "followed" if r.get("scan_id") else None,
+                       "setup": r.get("setup") or ""})
             added += 1
     return {"added": added, "closed": closed}
 
@@ -468,6 +481,9 @@ def stats(user, trades=None, **f) -> dict:
         "emotions": sorted(_group(closed, lambda t: t["emotion"]), key=lambda x: -x["trades"]), "mistakes": mis,
         "mistakes_cost": round(sum(-t["net_pl"] for t in tagged if t["net_pl"] < 0), 2),
         "clean": side(clean), "tagged": side(tagged),
+        "scan_vs_own": {"scan": side([t for t in closed if t["scan_id"]]), "own": side([t for t in closed if not t["scan_id"]])},
+        "by_setup": sorted(_group([t for t in closed if not t["scan_id"]], lambda t: t.get("setup") or "No reason given"),
+                           key=lambda x: -x["net_pl"]),
         "settings": setts, "risk_limit": round(limit, 2) if limit else None, "risk_breaches": breaches,
         "no_stop": sum(1 for t in trades if not t["risk_inr"] and t["stop_loss"] is None),
     }

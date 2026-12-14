@@ -114,7 +114,7 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, readOnly = fa
                         <p className="font-semibold">{t.scan_followed === 'changed' ? 'Changed the scan' : 'Followed the scan'}</p>
                         {t.scan.result && <p className="text-muted-foreground">scan <b className={SCAN_RES[t.scan.result]?.[1]}>{SCAN_RES[t.scan.result]?.[0]}</b>{t.scan.result_pnl != null ? ` ${inr(t.scan.result_pnl, { sign: true })}` : ''}</p>}
                       </div>
-                    ) : <span className="whitespace-nowrap text-[11px] text-muted-foreground">own trade</span>}
+                    ) : <span className="whitespace-nowrap text-[11px] text-muted-foreground">own trade{t.setup ? ` · ${t.setup}` : ''}</span>}
                   </td>
                   {!readOnly && (
                     <td className="whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>

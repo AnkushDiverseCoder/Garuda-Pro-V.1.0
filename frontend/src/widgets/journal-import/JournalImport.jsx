@@ -7,6 +7,8 @@ import { inr, num } from '@/lib/journal'
 
 /* Import trades: today's executed Zerodha trades, or any broker's tradebook
    (CSV / Excel). Nothing is saved until the user reviews the rows.
+   Each row is marked Scan trade (matches a team scan of that day — same index,
+   strike and CE/PE) or My own trade; the member can change it.
    onApply(rows, style) → { added, closed } or { error }. */
 export function JournalImport({ open, onOpenChange, onApply }) {
   const [rows, setRows] = useState(null)
@@ -24,9 +26,10 @@ export function JournalImport({ open, onOpenChange, onApply }) {
   }
   const fromZerodha = async () => { setBusy('z'); take(await journalImportZerodha()); setBusy('') }
   const fromFile = async (f) => { if (!f) return; setBusy('f'); take(await journalImportFile(f, f.name.toLowerCase().includes('zerodha') ? 'Zerodha' : 'Tradebook')); setBusy('') }
+  const setKind = (i, kind) => setRows((x) => x.map((r, j) => (j === i ? { ...r, kind } : r)))
   const save = async () => {
     setBusy('s')
-    const r = await onApply?.(rows, style)
+    const r = await onApply?.(rows.map((x) => (x.kind === 'scan' && x.scan_id ? x : { ...x, scan_id: null })), style)
     setBusy('')
     if (r?.error) setErr(r.error); else setDone(r)
   }
@@ -63,8 +66,8 @@ export function JournalImport({ open, onOpenChange, onApply }) {
                 </div>
                 {!rows.length ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing to import.</p> : (
                   <div className="overflow-x-auto rounded-2xl border border-border">
-                    <table className="w-full min-w-[720px] text-xs">
-                      <thead><tr className="border-b border-border text-left text-muted-foreground [&>th]:px-3 [&>th]:py-2 [&>th]:font-semibold"><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>Exit</th><th>What happens</th><th /></tr></thead>
+                    <table className="w-full min-w-[860px] text-xs">
+                      <thead><tr className="border-b border-border text-left text-muted-foreground [&>th]:px-3 [&>th]:py-2 [&>th]:font-semibold"><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>Exit</th><th>What happens</th><th>Type</th><th /></tr></thead>
                       <tbody>
                         {rows.map((r, i) => (
                           <tr key={i} className="border-b border-border/50 [&>td]:px-3 [&>td]:py-2">
@@ -75,6 +78,16 @@ export function JournalImport({ open, onOpenChange, onApply }) {
                             <td className="tabular-nums">{r.action === 'close' ? num(r.entry_price) : r.exit_price != null ? num(r.exit_price) : '—'}</td>
                             <td><span className={cn('rounded-full px-2 py-0.5 font-semibold', r.action === 'close' ? 'bg-primary-soft' : 'bg-muted')}>{r.action === 'close' ? 'Closes' : 'New'}</span> <span className="text-muted-foreground">{r.match_text}</span>
                               {r.exit_price != null && <span className="ml-1 font-semibold">({inr((r.exit_price - r.entry_price) * r.qty * (r.direction === 'Long' ? 1 : -1), { sign: true })})</span>}</td>
+                            <td>
+                              {r.action === 'close' ? <span className="text-muted-foreground">—</span> : r.scan_id ? (
+                                <div className="space-y-0.5">
+                                  <Select value={r.kind || 'scan'} onChange={(e) => setKind(i, e.target.value)} aria-label="Trade type" className="h-8 w-36 text-xs">
+                                    <option value="scan">Scan trade</option><option value="own">My own trade</option>
+                                  </Select>
+                                  {r.kind !== 'own' && <p className="max-w-[12rem] truncate text-[10px] text-muted-foreground" title={r.scan_label}>{r.scan_label}</p>}
+                                </div>
+                              ) : <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 font-semibold">My own trade</span>}
+                            </td>
                             <td><Button size="icon-sm" variant="ghost" className="text-danger" title="Leave this row out" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}><Trash2 /></Button></td>
                           </tr>
                         ))}

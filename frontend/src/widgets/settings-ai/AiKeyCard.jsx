@@ -22,7 +22,7 @@ function Choice({ value, mode, setMode, title, text }) {
   )
 }
 
-/* Claude key: company key (paid from the team balance) or my own key,
+/* Claude key: company key (paid by the company; Admin may set a limit) or my own key,
    with a free "Test key" check before leaving the page. */
 export function AiKeyCard({ className }) {
   const { data: s, state, save, test } = useAiSettings()
@@ -57,7 +57,7 @@ export function AiKeyCard({ className }) {
         </div>
       </div>
       <Choice value="prepaid" mode={m} setMode={setMode} title="Company key (recommended)"
-        text={s.shared_available ? 'Paid from the team’s shared AI balance.' : 'Not set on the server yet — ask the Admin.'} />
+        text={s.shared_available ? 'Paid by the company — the Admin may give you a limit.' : 'Not set on the server yet — ask the Admin.'} />
       <Choice value="own" mode={m} setMode={setMode} title="My own key" text="Billed straight to your own Anthropic account." />
       {s.has_key && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-muted/70 px-4 py-3 text-sm">

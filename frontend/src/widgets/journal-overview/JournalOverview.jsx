@@ -77,6 +77,29 @@ function Curve({ pts }) {
   )
 }
 
+/* Scan trades vs my own trades, side by side (owner, 14 Dec 2026): the two are
+   kept apart so the team sees which one actually makes money. */
+function ScanVsOwn({ data }) {
+  const box = (title, note, x) => (
+    <div className="min-w-0 rounded-2xl border border-border/60 bg-card p-4 shadow-soft">
+      <p className="text-sm font-semibold">{title}</p>
+      <p className="text-[11px] text-muted-foreground">{note}</p>
+      {x.trades ? (
+        <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-1">
+          <p className={cn('text-2xl font-bold tabular-nums', plTone(x.net_pl))}>{inr(x.net_pl, { sign: true })}</p>
+          <p className="text-xs text-muted-foreground"><b className="text-foreground">{x.win_rate}%</b> win · {x.trades} closed trade{x.trades === 1 ? '' : 's'}</p>
+        </div>
+      ) : <p className="mt-2 text-sm text-muted-foreground">No closed trades yet.</p>}
+    </div>
+  )
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:gap-5 print:grid-cols-2">
+      {box('Scan trades', 'Taken from a team scan report', data.scan)}
+      {box('My own trades', 'Taken from your own analysis', data.own)}
+    </div>
+  )
+}
+
 /* Daily P&L calendar: one month grid per month that has trades (latest first). */
 function PnlCalendar({ days }) {
   const months = useMemo(() => {
@@ -125,7 +148,7 @@ function PnlCalendar({ days }) {
 
 /* Trade Journal overview: dark hero (net P&L, win-rate ring, key numbers),
    equity curve and daily P&L calendar. `stats` = /api/journal stats. */
-export function JournalOverview({ stats: s, period, name, className }) {
+export function JournalOverview({ stats: s, period, name, className, compare = false }) {
   if (!s) return null
   const tiles = [
     ['Closed trades', num(s.closed, 0), `${s.wins} won · ${s.losses} lost${s.open ? ` · ${s.open} open` : ''}`, <Activity key="a" />],
@@ -164,6 +187,7 @@ export function JournalOverview({ stats: s, period, name, className }) {
           ))}
         </div>
       </section>
+      {compare && s.scan_vs_own && <ScanVsOwn data={s.scan_vs_own} />}
       <div className="grid gap-4 lg:grid-cols-12 lg:gap-5 print:grid-cols-1">
         <Panel title="Equity curve" icon={<TrendingUp />} className="lg:col-span-7 2xl:col-span-8"
           aside={<span className={cn('text-sm font-bold tabular-nums', plTone(s.net_pl))}>{inr(s.net_pl, { sign: true })}</span>}>

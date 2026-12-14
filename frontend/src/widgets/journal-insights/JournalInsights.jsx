@@ -133,6 +133,7 @@ export function JournalInsights({ stats: s, onOpenTrade, className }) {
         <Panel title="By strategy" icon={<Layers />}><Bars rows={s.by_strategy} /></Panel>
         <Panel title="By instrument" icon={<Layers />}><Bars rows={s.by_underlying?.slice(0, 8)} /></Panel>
         <Panel title="By style" icon={<Layers />}><Bars rows={s.by_style} /></Panel>
+        <Panel title="My own trades — by reason" icon={<Layers />} className="lg:col-span-3"><Bars rows={s.by_setup} empty="Give a reason when you log an own trade (breakout, news…) to see which works." /></Panel>
       </div>
     </div>
   )

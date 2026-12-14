@@ -9,7 +9,7 @@ journal_api.py — the Trade Journal's web addresses (mounted by main.py).
     POST   /api/journal/settings           -> my capital + risk % per trade
     POST   /api/journal/import/zerodha     -> today's executed Zerodha trades (preview)
     POST   /api/journal/import/file        -> a broker tradebook CSV / Excel (preview)
-    POST   /api/journal/import/apply       -> save the reviewed rows
+    POST   /api/journal/import/apply       -> save the reviewed rows (scan trade / own trade per row)
     GET    /api/journal/export.xlsx        -> Excel (trades + summary)
     GET    /api/journal/from-scan/{id}     -> a new trade pre-filled from a scan report
     GET    /api/admin/journal/team         -> every member's numbers (Admin)
@@ -65,15 +65,16 @@ def _scan(hid: str):
             "result": res.get("status"), "result_pnl": res.get("pnl_inr"), "result_how": res.get("how")}
 
 
-def _filters(start="", end="", status="", underlying="", strategy="", style="", q=""):
-    return {"start": start, "end": end, "status": status, "underlying": underlying, "strategy": strategy, "style": style, "q": q}
+def _filters(start="", end="", status="", underlying="", strategy="", style="", q="", kind=""):
+    return {"start": start, "end": end, "status": status, "underlying": underlying, "strategy": strategy, "style": style, "q": q,
+            "kind": kind if kind in ("scan", "own") else ""}
 
 
 @router.get("/api/journal")
 def journal_all(request: Request, start: str = "", end: str = "", status: str = "", underlying: str = "",
-                strategy: str = "", style: str = "", q: str = "", user: str = ""):
+                strategy: str = "", style: str = "", q: str = "", user: str = "", kind: str = ""):
     uid = _who(request, user)
-    trades = journal.list_trades(uid, _scan, **_filters(start, end, status, underlying, strategy, style, q))
+    trades = journal.list_trades(uid, _scan, **_filters(start, end, status, underlying, strategy, style, q, kind))
     return {"user": uid, "user_name": _names().get(uid, uid), "own": uid == _me(request).get("id"),
             "trades": trades, "stats": journal.stats(uid, trades), "meta": journal.meta(uid)}
 
@@ -125,8 +126,49 @@ def journal_settings(request: Request, payload: dict = Body(...)):
     return journal.set_settings(_me(request).get("id"), payload.get("capital"), payload.get("risk_pct"))
 
 
+_UNDER = ("BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTY", "SENSEX", "BANKEX")
+
+
+def _scan_match(rows):
+    """14 Dec 2026: mark each imported row that matches a team scan of the SAME
+    day (same index, same strike + CE/PE as a leg of the report) as a scan
+    trade; everything else is the member's own trade. The member can change it."""
+    by_day = {}
+    for r in history._read():
+        m = r.get("meta") or {}
+        if not m.get("side"):
+            continue
+        legs = (((m.get("card") or {}).get("trade") or {}).get("legs") or [])
+        keys = {f'{l.get("strike")}{str(l.get("option_type") or "").upper()}' for l in legs if l.get("strike")}
+        if keys:
+            by_day.setdefault(str(r.get("created_at", ""))[:10], []).append(
+                (str(m.get("target") or r.get("subject") or "").upper(), keys, r))
+    for row in rows:
+        sym = str(row.get("symbol") or "").upper().replace(" ", "")
+        day = str(row.get("entry_date") or "")[:10] or mh.today_ist().isoformat()
+        under = next((u for u in _UNDER if sym.startswith(u)), "")
+        hit = None
+        for target, keys, r in reversed(by_day.get(day, [])):
+            if under and target and not target.startswith(under) and target != "STOCK":
+                continue
+            if any(sym.endswith(k.replace(".0", "")) for k in keys):
+                hit = r
+                break
+        if hit:
+            row["scan_id"] = hit["id"]
+            row["scan_label"] = f'{hit.get("title") or ""} · {hit.get("time") or ""}'.strip(" ·")
+            row["kind"] = "scan"
+        else:
+            row["kind"] = "own"
+    return rows
+
+
 def _preview(uid, trades, note):
     trades = broker_import.annotate_against_open(trades, journal.open_single_legs(uid))
+    try:
+        trades = _scan_match(trades)
+    except Exception:
+        pass
     return {"preview": trades, "count": len(trades), "note": note}
 
 
@@ -163,9 +205,9 @@ def journal_import_apply(request: Request, payload: dict = Body(...)):
 
 @router.get("/api/journal/export.xlsx")
 def journal_export(request: Request, start: str = "", end: str = "", status: str = "", underlying: str = "",
-                   strategy: str = "", style: str = "", q: str = "", user: str = ""):
+                   strategy: str = "", style: str = "", q: str = "", user: str = "", kind: str = ""):
     uid = _who(request, user)
-    trades = journal.list_trades(uid, **_filters(start, end, status, underlying, strategy, style, q))
+    trades = journal.list_trades(uid, **_filters(start, end, status, underlying, strategy, style, q, kind))
     name = _names().get(uid, uid)
     span = f"{start or 'start'} to {end or mh.today_ist().isoformat()}"
     data = journal.workbook(trades, journal.stats(uid, trades), f"Garuda Pro — Trade Journal · {name} · {span}")

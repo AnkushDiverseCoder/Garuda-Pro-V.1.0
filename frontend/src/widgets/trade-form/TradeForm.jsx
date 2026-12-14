@@ -11,7 +11,7 @@ const nowLocal = () => {
 }
 const blankLeg = (inst = 'CE') => ({ side: 'BUY', instrument: inst, symbol: '', strike: '', expiry: '', qty: '', entry: '', exit: '' })
 const EMPTY = { underlying: '', segment: 'F&O', style: 'Intraday', strategy: '', entry_at: '', exit_at: '', stop_loss: '', target: '',
-  risk_inr: '', charges: '', charges_auto: true, emotion: '', mistakes: [], notes: '', legs: [blankLeg()], scan_id: null, scan_followed: null, source: 'Manual' }
+  risk_inr: '', charges: '', charges_auto: true, emotion: '', mistakes: [], notes: '', legs: [blankLeg()], scan_id: null, scan_followed: null, source: 'Manual', setup: '' }
 
 const Chip = ({ on, tone = 'ink', children, ...p }) => (
   <button type="button" {...p} className={cn('rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
@@ -114,6 +114,15 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
             <Field label="Strategy"><Input value={f.strategy} onChange={(e) => set('strategy', e.target.value)} placeholder="Call buy, Iron fly, Breakout…" list="j-strat" /></Field>
             <datalist id="j-strat">{(meta?.strategies || []).map((u) => <option key={u} value={u} />)}</datalist>
           </div>
+          {!f.scan_id && (
+            <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-muted/60 px-4 py-3">
+              <p className="min-w-0 flex-1 basis-56 text-sm"><b>My own trade</b> — not from a scan, so it is kept apart from the scan results.</p>
+              <Field label="Why I took it" className="w-full sm:w-64">
+                <Input value={f.setup || ''} onChange={(e) => set('setup', e.target.value)} placeholder="Breakout, support bounce, news…" list="j-setup" />
+              </Field>
+              <datalist id="j-setup">{(meta?.setups || []).map((u) => <option key={u} value={u} />)}</datalist>
+            </div>
+          )}
 
           <div>
             <div className="mb-2 flex items-center justify-between">
