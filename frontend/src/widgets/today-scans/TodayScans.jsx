@@ -44,7 +44,8 @@ function Result({ x, decision, runAt }) {
 
 /* The team's latest report on every Options Buying / Selling tab: decision,
    when, who, SELL (red) / BUY (green) strikes and the evening result.
-   A report from an earlier day is tagged "Previous scan · date" and faded,
+   Today's report glows (yellow ring + pulsing "Scanned today" dot);
+   a report from an earlier day is tagged "Previous scan · date" and faded,
    with "Not scanned today · N days ago"; a tab never scanned says so.
    Each box opens that scanner tab. */
 export function TodayScans({ className }) {
@@ -73,14 +74,25 @@ export function TodayScans({ className }) {
                   const best = t?.best && t.probs ? t.probs[t.best] : null
                   const ago = t?.found ? daysAgo(t.run_at) : null
                   const old = ago != null && ago > 0
+                  const fresh = ago === 0
                   return (
                     <Link key={target} to={to} className={cn('group min-w-0 rounded-xl border p-3 transition-colors hover:bg-muted',
-                      t?.found && !old ? 'border-border/70 bg-muted/40' : 'border-dashed border-border bg-muted/20')}>
+                      fresh ? 'border-primary/60 bg-primary-soft/40 shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]'
+                        : t?.found && !old ? 'border-border/70 bg-muted/40' : 'border-dashed border-border bg-muted/20')}>
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate text-xs font-semibold text-muted-foreground">{target === 'STOCK' && t?.found ? t.label : label}</p>
                         <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                       </div>
                       {old && <Badge variant="butter" className="mt-1 text-[10px] font-semibold">Previous scan · {shortDate(t.run_at)}</Badge>}
+                      {fresh && (
+                        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-hero px-2 py-0.5 text-[10px] font-bold text-primary">
+                          <span className="relative flex size-2">
+                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+                            <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                          </span>
+                          Scanned today
+                        </span>
+                      )}
                       {!t?.found ? (
                         <>
                           <p className="mt-1 text-sm font-semibold text-muted-foreground">Not scanned yet</p>
