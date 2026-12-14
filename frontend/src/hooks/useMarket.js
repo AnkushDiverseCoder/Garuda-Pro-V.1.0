@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '@/lib/api'
+import { api, req } from '@/lib/api'
 import { computeTrend, marketStatus } from '@/lib/market'
 import { quoteOfTheDay } from '@/lib/motivation'
 import { useKiteStatus } from './useKite'
@@ -88,6 +88,14 @@ export function useNow(ms = 1000) {
 export function useMarketSession() {
   const now = useNow(1000)
   return { data: { ...marketStatus(now), now }, isDummy: false }
+}
+
+/* Market Session card extras: NIFTY day (open/high/low/gap), opening range,
+   next expiry, next trading day / holiday, last session when closed.
+   The calendar part works without Zerodha; the rest needs it. */
+export function useSessionInfo() {
+  const r = useShared('dash-session', () => req('/api/dashboard/session'), { pollMs: 30_000 })
+  return { data: r.data, state: r.state, isDummy: false, live: !!r.data?.connected }
 }
 
 export const useQuoteOfTheDay = () => ({ data: quoteOfTheDay(), isDummy: false })

@@ -21,6 +21,32 @@ export function marketStatus(now = new Date()) {
   return { state: 'closed', label: 'Market closed', sub: `Opens ${when} at 9:15 AM`, frac: 1 }
 }
 
+/* The trading day on one line, 9:15–3:40 IST (`label` = shown under the bar). Windows are the team's scan
+   routine (first scan 9:45–10:00, second only after a stop loss 12:15–12:45,
+   no new entry after 2:30). */
+export const DAY_START = OPEN, DAY_END = FNO
+export const DAY_MARKS = [
+  { at: OPEN, label: '9:15', name: 'Market opens' },
+  { at: 9 * 60 + 30, label: '', name: 'Opening range set' },
+  { at: 9 * 60 + 45, end: 10 * 60, label: '', name: 'First scan window', window: true },
+  { at: 12 * 60 + 15, end: 12 * 60 + 45, label: '12:15', name: 'Second scan window (only after a stop loss)', window: true },
+  { at: 14 * 60 + 30, label: '2:30', name: 'No new entry after this' },
+  { at: CASH, label: '', name: 'Cash closes' },
+  { at: FNO, label: '3:40', name: 'F&O closes' },
+]
+export function istMinutes(now = new Date()) {
+  const ist = new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000)
+  return ist.getHours() * 60 + ist.getMinutes() + ist.getSeconds() / 60
+}
+/* Inside a scan window → that window (minutes until it ends); else the next
+   mark still ahead today (null after 3:40). */
+export function nextMark(mins) {
+  const w = DAY_MARKS.find((k) => k.window && k.at <= mins && mins < k.end)
+  if (w) return { ...w, now: true, in: gap(Math.ceil(w.end - mins)) }
+  const m = DAY_MARKS.find((k) => k.at > mins)
+  return m ? { ...m, in: gap(Math.ceil(m.at - mins)) } : null
+}
+
 export const inr = (n) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 export const sign = (n) => (n >= 0 ? '+' : '')
 

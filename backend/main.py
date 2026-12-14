@@ -37,6 +37,7 @@ Endpoints:
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
     GET  /api/dashboard/indices         -> live index tiles + market phase
+    GET  /api/dashboard/session         -> Market Session card: NIFTY day, opening range, expiry, holidays
     GET  /api/dashboard/summary         -> breadth, movers, PCR (cached 60 s)
     GET  /api/markets/sector-rotation   -> Sectors page: ladder, runs, flow, alerts
     GET  /api/markets/heatmap?sector=   -> one sector's stocks by day change
@@ -91,6 +92,7 @@ import config
 import kite_client as kite
 import portfolio
 import dashboard_data
+import session_info
 import sector_leaders
 import sector_rotation
 import fii_flows
@@ -585,6 +587,12 @@ def dashboard_indices():
     return {"indices": kite.index_quotes(),
             "phase": market_hours.phase(),
             "connected": bool(kite.is_connected().get("connected"))}
+
+
+@app.get("/api/dashboard/session")
+def dashboard_session():
+    """Market Session card: NIFTY day figures, opening range, expiry, next trading day / holiday."""
+    return session_info.info()
 
 
 @app.get("/api/dashboard/summary")
