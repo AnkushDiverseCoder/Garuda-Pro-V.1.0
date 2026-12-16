@@ -34,6 +34,43 @@ export function useJournal(q) {
   }
 }
 
+/* Chart pictures on one trade: load (as data URLs), add (a File, shrunk to
+   1600 px in the browser first), remove. `user` = the owner (Admin viewing). */
+export function useTradeImages(id, user, enabled = true) {
+  const q = user ? `?user=${encodeURIComponent(user)}` : ''
+  const r = useRequest(() => req(`/api/journal/trades/${id}/images${q}`), [id, user], { enabled: !!id && enabled })
+  const add = useCallback(async (file, kind) => {
+    const b64 = await shrinkImage(file)
+    if (!b64) return 'That file is not a picture this browser can read.'
+    const res = await req(`/api/journal/trades/${id}/images`, { method: 'POST', body: JSON.stringify({ content_b64: b64, kind }) })
+    const e = fail(res)
+    if (!e) await r.reload({ quiet: true })
+    return e
+  }, [id, r])
+  const remove = useCallback(async (file) => {
+    const e = fail(await req(`/api/journal/trades/${id}/images/${encodeURIComponent(file)}`, { method: 'DELETE' }))
+    if (!e) await r.reload({ quiet: true })
+    return e
+  }, [id, r])
+  return { images: r.data?.images || [], state: r.state, error: r.error || r.data?.error, add, remove }
+}
+
+/* A picture file → base64 WebP/JPEG, longest side at most `max` px. */
+async function shrinkImage(file, max = 1600) {
+  try {
+    const url = URL.createObjectURL(file)
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url })
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k)
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    URL.revokeObjectURL(url)
+    let d = c.toDataURL('image/webp', 0.85)
+    if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.85)
+    return d.split(',')[1]
+  } catch { return '' }
+}
+
 /* Live Zerodha charges for the legs being typed. */
 export const journalCharges = (legs, style, underlying) => api.journalCharges({ legs, style, underlying })
 

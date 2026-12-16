@@ -3,7 +3,7 @@ backup.py — Admin backup (owner, 14 Dec 2026).
 
 One .zip with everything the team has entered: logins, Trade Journal, scan
 history and results, AI wallets, broker settings (keys stay encrypted),
-calculator plans, alerts… Market-data caches are left out (they
+calculator plans, alerts, Trade Journal chart pictures… Market-data caches are left out (they
 rebuild by themselves).
 
   * Download now: Settings → Backup → "Download backup".
@@ -79,8 +79,16 @@ def make_bytes() -> tuple[bytes, dict]:
                 _add_db(z, p) if p.suffix.lower() == ".db" else z.write(p, p.name)
             except Exception:
                 pass
+        # Trade Journal chart pictures (journal_images/<user>/…), 16 Dec 2026
+        import journal_images
+        pics = journal_images.backup_files()
+        for p, arc in pics:
+            try:
+                z.write(p, arc)
+            except Exception:
+                pass
         info = {"made_at": mh.now_ist().isoformat(timespec="seconds"), "app": "Garuda Pro",
-                "files": [p.name for p in files]}
+                "files": [p.name for p in files], "journal_pictures": len(pics)}
         z.writestr("BACKUP-INFO.json", json.dumps(info, indent=1))
     return buf.getvalue(), info
 

@@ -112,3 +112,5 @@ backend/backups/
 backend/user_dhan.json
 backend/ai_wallets.json
 backend/notif_seen.json
+# Trade Journal chart pictures (local data folder)
+backend/journal_images/

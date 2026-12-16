@@ -77,6 +77,9 @@ def init() -> None:
         # 16 Dec 2026: best / worst / if-held result (trade_excursion.py)
         if "excursion" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
             c.execute("ALTER TABLE trades ADD COLUMN excursion TEXT")
+        # 16 Dec 2026: chart pictures (journal_images.py)
+        if "images" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
+            c.execute("ALTER TABLE trades ADD COLUMN images TEXT")
         c.execute("CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, capital REAL, risk_pct REAL)")
         # 16 Dec 2026: my daily rules (empty = no rule)
         have = [r[1] for r in c.execute("PRAGMA table_info(settings)").fetchall()]
@@ -233,7 +236,11 @@ def _ser(r, scan_lookup=None) -> dict:
         exc = json.loads(r["excursion"]) if "excursion" in r.keys() and r["excursion"] else None
     except Exception:
         exc = None
-    out.update(legs=legs, mistakes=json.loads(r["mistakes"] or "[]"), charges_auto=bool(r["charges_auto"]), excursion=exc,
+    try:
+        imgs = json.loads(r["images"]) if "images" in r.keys() and r["images"] else []
+    except Exception:
+        imgs = []
+    out.update(legs=legs, mistakes=json.loads(r["mistakes"] or "[]"), charges_auto=bool(r["charges_auto"]), excursion=exc, images=imgs,
                gross_pl=None if gross is None else round(gross, 2), net_pl=net,
                r_multiple=round(net / risk, 2) if net is not None and risk else None, hold_min=hold,
                result=None if net is None else "win" if net > 0 else "loss" if net < 0 else "flat")
@@ -307,6 +314,11 @@ def update(user, tid, d):
     return get(user, tid)
 
 
+def set_images(tid, items) -> None:
+    with _lock, _conn() as c:
+        c.execute("UPDATE trades SET images=? WHERE id=?", (json.dumps(items), tid))
+
+
 def set_excursion(tid, res) -> None:
     with _lock, _conn() as c:
         c.execute("UPDATE trades SET excursion=? WHERE id=?", (json.dumps(res), tid))
@@ -359,8 +371,13 @@ def close(user, tid, exits: list, exit_at: str = "", part: float | None = None):
 
 
 def delete(user, tid) -> bool:
+    t = get(user, tid)
     with _lock, _conn() as c:
-        return c.execute("DELETE FROM trades WHERE id=? AND user=?", (tid, user)).rowcount > 0
+        ok = c.execute("DELETE FROM trades WHERE id=? AND user=?", (tid, user)).rowcount > 0
+    if ok and t and t.get("images"):
+        import journal_images
+        journal_images.remove_all(user, tid, t["images"])
+    return ok
 
 
 def open_single_legs(user) -> list[dict]:

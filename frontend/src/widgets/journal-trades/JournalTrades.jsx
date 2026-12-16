@@ -1,8 +1,9 @@
 import { Fragment, useState } from 'react'
-import { ChevronDown, ChevronRight, DoorOpen, Pencil, Radar, RefreshCw, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, DoorOpen, Image as ImageIcon, Pencil, Radar, RefreshCw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui'
 import { holdText, inr, num, plTone, when } from '@/lib/journal'
+import { TradePictures } from './TradePictures'
 
 const RESULT = {
   win: ['Won', 'bg-success text-white'],
@@ -59,7 +60,7 @@ function TableBox({ t, onMeasure }) {
   )
 }
 
-function Detail({ t, onMeasure }) {
+function Detail({ t, onMeasure, readOnly }) {
   return (
     <div className="grid gap-4 p-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
@@ -83,6 +84,7 @@ function Detail({ t, onMeasure }) {
           </tbody>
         </table>
         {t.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted/60 px-3 py-2 text-xs">{t.notes}</p>}
+        <TradePictures trade={t} readOnly={readOnly} />
       </div>
       <div className="space-y-1.5 text-xs">
         {[['Stop loss', t.stop_loss != null ? num(t.stop_loss) : '—'], ['Target', t.target != null ? num(t.target) : '—'],
@@ -133,7 +135,8 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, onMeasure, re
                     <p className="text-[11px] text-muted-foreground">{t.exit_at ? `out ${when(t.exit_at)}` : 'still open'}</p>
                   </td>
                   <td>
-                    <p className="font-bold">{t.underlying} <span className="text-[11px] font-medium text-muted-foreground">{t.segment}</span></p>
+                    <p className="font-bold">{t.underlying} <span className="text-[11px] font-medium text-muted-foreground">{t.segment}</span>
+                      {t.images?.length > 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground" title="Chart pictures"><ImageIcon className="size-3" />{t.images.length}</span>}</p>
                     <div className="mt-1 flex max-w-sm flex-wrap gap-1">{t.legs.slice(0, 4).map((l, i) => <LegChip key={i} l={l} />)}{t.legs.length > 4 && <span className="text-[11px] text-muted-foreground">+{t.legs.length - 4}</span>}</div>
                   </td>
                   <td className="whitespace-nowrap"><p>{t.style}</p><p className="text-[11px] text-muted-foreground">{t.strategy || '—'}</p></td>
@@ -164,7 +167,7 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, onMeasure, re
                     </td>
                   )}
                 </tr>
-                {isOpen && <tr className="border-b border-border/60 bg-muted/20"><td colSpan={readOnly ? 10 : 11}><Detail t={t} onMeasure={readOnly ? null : onMeasure} /></td></tr>}
+                {isOpen && <tr className="border-b border-border/60 bg-muted/20"><td colSpan={readOnly ? 10 : 11}><Detail t={t} onMeasure={readOnly ? null : onMeasure} readOnly={readOnly} /></td></tr>}
               </Fragment>
             )
           })}

@@ -5,6 +5,7 @@ journal_api.py — the Trade Journal's web addresses (mounted by main.py).
     POST   /api/journal/trades             -> add          PUT /api/journal/trades/{id} -> edit
     POST   /api/journal/trades/{id}/close  -> close (all, or a part)
     POST   /api/journal/trades/{id}/excursion -> best / worst / if-held now (Zerodha 5-minute candles)
+    POST/GET /api/journal/trades/{id}/images, DELETE …/images/{file} -> chart pictures on a trade
     DELETE /api/journal/trades/{id}
     POST   /api/journal/charges            -> Zerodha charges for legs (live, in the form)
     POST   /api/journal/settings           -> my capital + risk % per trade + daily rules
@@ -128,6 +129,31 @@ def journal_excursion(request: Request, tid: int):
     """Work out best / worst / if-held for one of my trades now (Zerodha)."""
     import trade_excursion
     t = trade_excursion.measure_one(_me(request).get("id"), tid)
+    return {"trade": t} if t else {"error": "Trade not found."}
+
+
+@router.post("/api/journal/trades/{tid}/images")
+def journal_image_add(request: Request, tid: int, payload: dict = Body(...)):
+    """Add a chart picture to one of my trades ({content_b64, kind})."""
+    import journal_images
+    try:
+        return {"trade": journal_images.add(_me(request).get("id"), tid, payload.get("content_b64") or "", payload.get("kind") or "other")}
+    except ValueError as e:
+        return _err(e)
+
+
+@router.get("/api/journal/trades/{tid}/images")
+def journal_image_list(request: Request, tid: int, user: str = ""):
+    """A trade's pictures (mine, or a member's for the Admin)."""
+    import journal_images
+    imgs = journal_images.listing(_who(request, user), tid)
+    return {"images": imgs} if imgs is not None else {"error": "Trade not found."}
+
+
+@router.delete("/api/journal/trades/{tid}/images/{name}")
+def journal_image_remove(request: Request, tid: int, name: str):
+    import journal_images
+    t = journal_images.remove(_me(request).get("id"), tid, name)
     return {"trade": t} if t else {"error": "Trade not found."}
 
 
