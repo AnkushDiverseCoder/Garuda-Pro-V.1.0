@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { api, downloadFile } from '@/lib/api'
+import { api, downloadFile, req } from '@/lib/api'
 import { useRequest } from './useRequest'
 
 const fail = (r) => (!r || r._offline ? 'The Garuda server is not reachable.' : r._error || r.error || '')
@@ -15,6 +15,8 @@ export function useJournal(q) {
   const close = useCallback(async (id, body) => after(await api.journalClose(id, body)), [after])
   const remove = useCallback(async (id) => after(await api.journalDelete(id)), [after])
   const saveSettings = useCallback(async (b) => after(await api.journalSettings(b)), [after])
+  /* best / worst / if-held for one trade, from Zerodha 5-minute candles */
+  const measure = useCallback(async (id) => after(await req(`/api/journal/trades/${id}/excursion`, { method: 'POST', body: '{}' })), [after])
   const applyImport = useCallback(async (rows, style) => {
     const res = await api.journalImportApply({ rows, style })
     const e = fail(res)
@@ -28,7 +30,7 @@ export function useJournal(q) {
   return {
     trades: r.data?.trades || [], stats: r.data?.stats || null, meta: r.data?.meta || null,
     own: r.data?.own !== false, userName: r.data?.user_name || '', state: r.state, error: r.error, reload: r.reload,
-    save, close, remove, saveSettings, applyImport, excel,
+    save, close, remove, saveSettings, applyImport, excel, measure,
   }
 }
 

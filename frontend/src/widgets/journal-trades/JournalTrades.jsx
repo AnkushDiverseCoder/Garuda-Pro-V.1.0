@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { ChevronDown, ChevronRight, DoorOpen, Pencil, Radar, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, DoorOpen, Pencil, Radar, RefreshCw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui'
 import { holdText, inr, num, plTone, when } from '@/lib/journal'
@@ -20,7 +20,46 @@ function LegChip({ l }) {
   )
 }
 
-function Detail({ t }) {
+/* Best / worst while held, and what holding on would have made
+   (trade.excursion, worked out from Zerodha 5-minute candles). */
+function TableBox({ t, onMeasure }) {
+  const [busy, setBusy] = useState(false)
+  const x = t.excursion
+  if (t.status !== 'Closed' || t.style !== 'Intraday') return null
+  const run = onMeasure && (async () => { setBusy(true); await onMeasure(t); setBusy(false) })
+  const btn = run && (
+    <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={run}><RefreshCw className={cn(busy && 'animate-spin')} />{busy ? 'Working out…' : x?.status === 'ok' ? 'Again' : 'Work it out'}</Button>
+  )
+  if (x?.status !== 'ok') {
+    return (
+      <div className="mt-2 rounded-xl border border-dashed border-border px-3 py-2">
+        <p className="font-semibold">Money left on the table</p>
+        <p className="text-muted-foreground">{x?.how || 'Worked out by itself in the evening, from Zerodha 5-minute prices.'}</p>
+        {btn && <div className="mt-1.5">{btn}</div>}
+      </div>
+    )
+  }
+  const rows = [['Best while held', x.best, x.best_price != null ? `${num(x.best_price)} at ${x.best_at}` : x.best_at],
+    ['Worst while held', x.worst, x.worst >= 0 ? 'never went below your entry' : x.worst_price != null ? `${num(x.worst_price)} at ${x.worst_at}` : x.worst_at],
+    ['You made (before charges)', x.gross, ''],
+    ['If you had held on', x.held, `${x.held_how} · ${x.held_at}`]]
+  return (
+    <div className="mt-2 rounded-xl bg-muted/60 px-3 py-2">
+      <div className="flex items-center justify-between gap-2"><p className="font-semibold">Money left on the table</p>{btn}</div>
+      {rows.map(([k, v, note]) => (
+        <div key={k} className="mt-1 flex justify-between gap-3">
+          <span className="text-muted-foreground">{k}{note ? <span className="block text-[10px]">{note}</span> : null}</span>
+          <span className={cn('font-semibold tabular-nums', plTone(v))}>{inr(v, { sign: true })}</span>
+        </div>
+      ))}
+      <p className={cn('mt-1.5 border-t border-border/60 pt-1.5 font-bold', x.left > 0 ? 'text-danger' : x.left < 0 ? 'text-success' : '')}>
+        {x.left > 0 ? `Exiting when you did left ${inr(x.left)} on the table.` : x.left < 0 ? `Exiting when you did saved ${inr(-x.left)}.` : 'Holding on would have made the same.'}
+      </p>
+    </div>
+  )
+}
+
+function Detail({ t, onMeasure }) {
   return (
     <div className="grid gap-4 p-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
@@ -59,6 +98,7 @@ function Detail({ t }) {
             {t.scan.result && <p>Evening check: <b className={SCAN_RES[t.scan.result]?.[1]}>{SCAN_RES[t.scan.result]?.[0] || t.scan.result}</b>{t.scan.result_pnl != null ? ` ${inr(t.scan.result_pnl, { sign: true })}` : ''}</p>}
           </div>
         )}
+        <TableBox t={t} onMeasure={onMeasure} />
       </div>
     </div>
   )
@@ -66,7 +106,7 @@ function Detail({ t }) {
 
 /* The journal's trade list. Click a row for its legs and details.
    `readOnly` hides edit / close / delete (Admin viewing a member). */
-export function JournalTrades({ trades, onEdit, onClose, onDelete, readOnly = false, focusId, className }) {
+export function JournalTrades({ trades, onEdit, onClose, onDelete, onMeasure, readOnly = false, focusId, className }) {
   const [open, setOpen] = useState(() => new Set(focusId ? [focusId] : []))
   const toggle = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   if (!trades?.length) {
@@ -124,7 +164,7 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, readOnly = fa
                     </td>
                   )}
                 </tr>
-                {isOpen && <tr className="border-b border-border/60 bg-muted/20"><td colSpan={readOnly ? 10 : 11}><Detail t={t} /></td></tr>}
+                {isOpen && <tr className="border-b border-border/60 bg-muted/20"><td colSpan={readOnly ? 10 : 11}><Detail t={t} onMeasure={readOnly ? null : onMeasure} /></td></tr>}
               </Fragment>
             )
           })}

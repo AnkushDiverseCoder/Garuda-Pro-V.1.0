@@ -1,4 +1,4 @@
-import { AlarmClock, Brain, CalendarRange, Crosshair, HeartPulse, Layers, Radar, ShieldAlert } from 'lucide-react'
+import { AlarmClock, Brain, CalendarRange, Coins, Crosshair, HeartPulse, Layers, Radar, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { compactInr, inr, plTone, when } from '@/lib/journal'
 
@@ -60,6 +60,37 @@ function Columns({ rows, empty }) {
   )
 }
 
+/* Money left on the table: closed intraday trades measured on Zerodha
+   5-minute prices (best while held, and what holding on would have made). */
+function TablePanel({ x }) {
+  if (!x) return null
+  const tiles = [
+    ['Left on the table', x.left ? inr(-x.left) : inr(0), `${x.left_trades} trade${x.left_trades === 1 ? '' : 's'} closed too soon`, x.left ? 'text-danger' : ''],
+    ['Saved by exiting', inr(x.saved), `${x.saved_trades} trade${x.saved_trades === 1 ? '' : 's'} where holding was worse`, x.saved ? 'text-success' : ''],
+    ['Best possible vs you made', `${compactInr(x.best_total)} / ${compactInr(x.made_total)}`, 'best price while held, against your exits', ''],
+    ['Tagged "Exited early"', x.early_trades ? inr(-x.early_left, { sign: true }) : '—', x.early_trades ? `${x.early_trades} trade${x.early_trades === 1 ? '' : 's'} — what holding on would have added` : 'no trade tagged', x.early_left > 0 ? 'text-danger' : x.early_left < 0 ? 'text-success' : ''],
+  ]
+  return (
+    <Panel title="Money left on the table" icon={<Coins />}
+      aside={<span className="text-xs text-muted-foreground">{x.measured} intraday trade{x.measured === 1 ? '' : 's'} measured{x.waiting ? ` · ${x.waiting} not worked out yet` : ''}</span>}>
+      {!x.measured ? <Empty>Closed intraday trades are measured every evening from Zerodha 5-minute prices — or open a trade and press <b>Work it out</b>.</Empty> : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {tiles.map(([k, v, note, tone]) => (
+              <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5">
+                <p className="text-[11px] text-muted-foreground">{k}</p>
+                <p className={cn('text-xl font-bold tabular-nums', tone)}>{v}</p>
+                <p className="text-[11px] text-muted-foreground">{note}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">"Holding on" keeps your own stop loss and target from the moment you exited, else closes at 3:15 pm. Before charges.</p>
+        </>
+      )}
+    </Panel>
+  )
+}
+
 /* Trade Journal insights: discipline (mistakes cost, clean vs tagged,
    emotions), scan followed vs changed, risk-limit breaches, and results by
    weekday, entry hour, strategy, style and instrument. `stats` = /api/journal. */
@@ -102,6 +133,8 @@ export function JournalInsights({ stats: s, onOpenTrade, className }) {
           )}
         </Panel>
       </div>
+
+      <TablePanel x={s.table} />
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5 print:grid-cols-3">
         <Panel title="Scan vs own trades" icon={<Radar />}><Bars rows={s.by_scan} empty="Log trades from a scan report to compare." /></Panel>

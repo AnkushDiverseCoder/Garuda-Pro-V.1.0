@@ -74,6 +74,9 @@ def init() -> None:
         # 14 Dec 2026: why I took an OWN trade (not from a scan) — breakout, news…
         if "setup" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
             c.execute("ALTER TABLE trades ADD COLUMN setup TEXT")
+        # 16 Dec 2026: best / worst / if-held result (trade_excursion.py)
+        if "excursion" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
+            c.execute("ALTER TABLE trades ADD COLUMN excursion TEXT")
         c.execute("CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, capital REAL, risk_pct REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS migrated (what TEXT PRIMARY KEY, at TEXT)")
     _copy_old()
@@ -221,7 +224,11 @@ def _ser(r, scan_lookup=None) -> dict:
     except Exception:
         pass
     out = {k: r[k] for k in r.keys()}
-    out.update(legs=legs, mistakes=json.loads(r["mistakes"] or "[]"), charges_auto=bool(r["charges_auto"]),
+    try:
+        exc = json.loads(r["excursion"]) if "excursion" in r.keys() and r["excursion"] else None
+    except Exception:
+        exc = None
+    out.update(legs=legs, mistakes=json.loads(r["mistakes"] or "[]"), charges_auto=bool(r["charges_auto"]), excursion=exc,
                gross_pl=None if gross is None else round(gross, 2), net_pl=net,
                r_multiple=round(net / risk, 2) if net is not None and risk else None, hold_min=hold,
                result=None if net is None else "win" if net > 0 else "loss" if net < 0 else "flat")
@@ -289,9 +296,33 @@ def update(user, tid, d):
         return None
     v = _clean(d)
     with _lock, _conn() as c:
-        c.execute(f"UPDATE trades SET {', '.join(k + '=?' for k in _COLS)}, updated_at=? WHERE id=? AND user=?",
+        # an edit may change prices or times: the best / worst / if-held result is worked out again
+        c.execute(f"UPDATE trades SET {', '.join(k + '=?' for k in _COLS)}, excursion=NULL, updated_at=? WHERE id=? AND user=?",
                   [*[v[k] for k in _COLS], _now(), tid, user])
     return get(user, tid)
+
+
+def set_excursion(tid, res) -> None:
+    with _lock, _conn() as c:
+        c.execute("UPDATE trades SET excursion=? WHERE id=?", (json.dumps(res), tid))
+
+
+def excursion_due(days=7) -> list:
+    """(user, id) of closed intraday trades from the last `days` days with no
+    final best / worst / if-held result yet."""
+    since = (datetime.datetime.now(_IST).date() - datetime.timedelta(days=days)).isoformat()
+    with _conn() as c:
+        rows = c.execute("SELECT user, id, excursion FROM trades WHERE status='Closed' AND style='Intraday' AND entry_at>=?",
+                         (since,)).fetchall()
+    out = []
+    for r in rows:
+        try:
+            st = (json.loads(r["excursion"]) or {}).get("status") if r["excursion"] else None
+        except Exception:
+            st = None
+        if st not in ("ok", "no-data", "skip"):
+            out.append((r["user"], r["id"]))
+    return out
 
 
 def _carry(t) -> dict:
@@ -513,7 +544,21 @@ def stats(user, trades=None, **f) -> dict:
                            key=lambda x: -x["net_pl"]),
         "settings": setts, "risk_limit": round(limit, 2) if limit else None, "risk_breaches": breaches,
         "no_stop": sum(1 for t in trades if not t["risk_inr"] and t["stop_loss"] is None),
+        "table": _table(closed),
     }
+
+
+def _table(closed) -> dict:
+    """Money left on the table (trade_excursion.py): closed trades measured."""
+    m = [t for t in closed if (t.get("excursion") or {}).get("status") == "ok"]
+    left = [t["excursion"]["left"] for t in m]
+    early = [t for t in m if "Exited early" in (t.get("mistakes") or [])]
+    return {"measured": len(m), "left": round(sum(x for x in left if x > 0)), "left_trades": sum(1 for x in left if x > 0),
+            "saved": round(-sum(x for x in left if x < 0)), "saved_trades": sum(1 for x in left if x < 0),
+            "net": round(sum(left)), "best_total": round(sum(t["excursion"]["best"] for t in m)),
+            "made_total": round(sum(t["excursion"]["gross"] for t in m)),
+            "early_trades": len(early), "early_left": round(sum(t["excursion"]["left"] for t in early)),
+            "waiting": sum(1 for t in closed if t.get("style") == "Intraday" and (t.get("excursion") or {}).get("status") in (None, "pending"))}
 
 
 # ---------------------------------------------------------------- Excel

@@ -108,6 +108,7 @@ export default function TradeJournal() {
           <JournalTrades key={focus || 'list'} trades={j.trades} readOnly={readOnly} focusId={focus}
             onEdit={(t) => setForm({ initial: t, scan: t.scan && !t.scan.missing ? t.scan : null })}
             onClose={(t) => setClosing(t)}
+            onMeasure={(t) => j.measure(t.id)}
             onDelete={async (t) => { if (window.confirm(`Delete trade #${t.id} (${t.underlying})? This cannot be undone.`)) { await j.remove(t.id); all.reload({ quiet: true }) } }} />
         </div>
       )}

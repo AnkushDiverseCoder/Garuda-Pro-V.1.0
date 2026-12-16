@@ -4,6 +4,7 @@ journal_api.py — the Trade Journal's web addresses (mounted by main.py).
     GET    /api/journal                    -> trades + stats + lists (filters; Admin may pass ?user=)
     POST   /api/journal/trades             -> add          PUT /api/journal/trades/{id} -> edit
     POST   /api/journal/trades/{id}/close  -> close (all, or a part)
+    POST   /api/journal/trades/{id}/excursion -> best / worst / if-held now (Zerodha 5-minute candles)
     DELETE /api/journal/trades/{id}
     POST   /api/journal/charges            -> Zerodha charges for legs (live, in the form)
     POST   /api/journal/settings           -> my capital + risk % per trade
@@ -119,6 +120,14 @@ def journal_close(request: Request, tid: int, payload: dict = Body(...)):
     except (ValueError, TypeError) as e:
         return _err(e)
     return {"trade": t} if t else {"error": "That trade is not open."}
+
+
+@router.post("/api/journal/trades/{tid}/excursion")
+def journal_excursion(request: Request, tid: int):
+    """Work out best / worst / if-held for one of my trades now (Zerodha)."""
+    import trade_excursion
+    t = trade_excursion.measure_one(_me(request).get("id"), tid)
+    return {"trade": t} if t else {"error": "Trade not found."}
 
 
 @router.delete("/api/journal/trades/{tid}")

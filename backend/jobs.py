@@ -6,6 +6,8 @@ One thread, waking every 30 seconds:
   12:30 and 15:35         open-trade watch (swing / positional trades)
   from 15:50              swing scan (once a day; retried until 18:00 if Zerodha
                           was not connected)
+  15:40, then every 15 min best / worst / if-held for today's closed intraday
+          until 20:00         journal trades (and any still waiting from the week)
   16:05                   holdings events
   02:30                   nightly backup (newest 14 kept)
 
@@ -92,7 +94,7 @@ def _loop():
     import push
     import trade_watch
     import holdings_events
-    last_min = ""
+    last_min = last_table = ""
     while True:
         try:
             now = mh.now_ist()
@@ -108,6 +110,10 @@ def _loop():
                 _mark("watch2"); _run("trade-watch", trade_watch.check)
             if trading and "15:50" <= hm < "18:00" and not _done("swing") and now.minute % 10 == 0:
                 _run("swing-scan", _swing)
+            if trading and "15:40" <= hm < "20:00" and now.minute % 15 == 10 and last_table != hm:
+                last_table = hm
+                import trade_excursion
+                _run("journal-table", trade_excursion.run_due)
             if trading and "16:05" <= hm < "20:00" and not _done("holdings"):
                 _mark("holdings"); _run("holdings", holdings_events.check)
             if "02:30" <= hm < "05:00" and not _done("backup"):
