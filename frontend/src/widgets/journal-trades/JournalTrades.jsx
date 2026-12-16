@@ -88,7 +88,9 @@ function Detail({ t, onMeasure, readOnly }) {
       </div>
       <div className="space-y-1.5 text-xs">
         {[['Stop loss', t.stop_loss != null ? num(t.stop_loss) : '—'], ['Target', t.target != null ? num(t.target) : '—'],
-          ['Risk', t.risk_inr ? inr(t.risk_inr) : '—'], ['Gross P&L', t.gross_pl != null ? inr(t.gross_pl, { sign: true }) : '—'],
+          ['Risk', t.risk_inr ? inr(t.risk_inr) : '—'],
+          ['Planned R', t.planned_r ? `${t.planned_r}R` : '—'], ['Got', t.r_multiple != null ? `${t.r_multiple > 0 ? '+' : ''}${t.r_multiple}R${t.planned_r && t.r_multiple > 0 ? ` (${Math.round((t.r_multiple / t.planned_r) * 100)}% of plan)` : ''}` : '—'],
+          ['Gross P&L', t.gross_pl != null ? inr(t.gross_pl, { sign: true }) : '—'],
           ['Charges', `${inr(t.charges, { dp: 2 })}${t.charges_auto ? ' (auto)' : ''}`], ['Held', holdText(t.hold_min)],
           ['Source', t.source || 'Manual']].map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3 border-b border-border/50 pb-1"><span className="text-muted-foreground">{k}</span><span className="font-semibold tabular-nums">{v}</span></div>
@@ -142,7 +144,10 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, onMeasure, re
                   <td className="whitespace-nowrap"><p>{t.style}</p><p className="text-[11px] text-muted-foreground">{t.strategy || '—'}</p></td>
                   <td className="whitespace-nowrap text-right tabular-nums">{t.risk_inr ? inr(t.risk_inr) : <span className="text-muted-foreground">—</span>}</td>
                   <td className={cn('whitespace-nowrap text-right font-bold tabular-nums', plTone(t.net_pl))}>{t.net_pl != null ? inr(t.net_pl, { sign: true }) : <span className="font-normal text-muted-foreground">open</span>}</td>
-                  <td className={cn('whitespace-nowrap text-right font-semibold tabular-nums', plTone(t.r_multiple))}>{t.r_multiple != null ? `${t.r_multiple > 0 ? '+' : ''}${t.r_multiple}R` : '—'}</td>
+                  <td className="whitespace-nowrap text-right tabular-nums">
+                    <p className={cn('font-semibold', plTone(t.r_multiple))}>{t.r_multiple != null ? `${t.r_multiple > 0 ? '+' : ''}${t.r_multiple}R` : '—'}</p>
+                    {t.planned_r && <p className="text-[11px] text-muted-foreground" title="Planned R: (target − entry) ÷ (entry − stop loss)">plan {t.planned_r}R</p>}
+                  </td>
                   <td>{res ? <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold', res[1])}>{res[0]}</span> : <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold">Open</span>}</td>
                   <td>
                     <div className="flex max-w-[14rem] flex-wrap gap-1">

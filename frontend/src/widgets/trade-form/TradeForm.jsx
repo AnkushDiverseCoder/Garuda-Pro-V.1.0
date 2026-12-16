@@ -77,7 +77,14 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
     const net = gross == null ? null : gross - charges
     const s = meta?.settings || {}
     const limit = s.capital ? (s.capital * (s.risk_pct || 2)) / 100 : null
-    return { gross, net, charges, risk, fromSl, r: net != null && risk ? net / risk : null, limit, over: limit && risk && risk > limit }
+    /* the plan's reward : risk — (target − entry) ÷ (entry − SL), one leg */
+    let planned = null
+    if (legs.length === 1 && f.legs.length === 1 && f.stop_loss !== '' && f.target !== '') {
+      const e = Number(legs[0].entry), sg = legs[0].side === 'BUY' ? 1 : -1
+      const rk = (e - Number(f.stop_loss)) * sg, rw = (Number(f.target) - e) * sg
+      if (rk > 0 && rw > 0) planned = rw / rk
+    }
+    return { gross, net, charges, risk, fromSl, planned, r: net != null && risk ? net / risk : null, limit, over: limit && risk && risk > limit }
   }, [f, chg, meta])
 
   const submit = async () => {
@@ -152,7 +159,7 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
             <Field label="Entry time"><Input type="datetime-local" value={f.entry_at} onChange={(e) => set('entry_at', e.target.value)} /></Field>
             <Field label="Exit time" hint="Leave empty while open"><Input type="datetime-local" value={f.exit_at} onChange={(e) => set('exit_at', e.target.value)} /></Field>
             <Field label="Stop loss" hint={f.legs.length > 1 ? 'Net premium for the whole position' : 'Price'}><Input inputMode="decimal" value={f.stop_loss} onChange={(e) => set('stop_loss', e.target.value)} /></Field>
-            <Field label="Target"><Input inputMode="decimal" value={f.target} onChange={(e) => set('target', e.target.value)} /></Field>
+            <Field label="Target" hint={preview.planned ? `Plan: risk 1 : reward ${preview.planned.toFixed(1)} (${preview.planned.toFixed(1)}R)` : f.legs.length === 1 ? 'With a stop loss, shows your planned R' : ''}><Input inputMode="decimal" value={f.target} onChange={(e) => set('target', e.target.value)} /></Field>
             <Field label="Risk ₹" hint={preview.fromSl ? '(Entry − stop loss) × qty' : f.legs.length > 1 ? 'Max loss of the position' : 'Or fill the stop loss'}>
               {preview.fromSl
                 ? <Input readOnly tabIndex={-1} className="bg-muted tabular-nums" value={preview.risk ? String(Math.round(preview.risk)) : ''} />

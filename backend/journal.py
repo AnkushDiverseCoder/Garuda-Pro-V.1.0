@@ -218,6 +218,17 @@ def _pl_gross(legs):
     return sum((l["exit"] - l["entry"]) * l["qty"] * (1 if l["side"] == "BUY" else -1) for l in legs)
 
 
+def planned_r(legs, sl, tgt):
+    """The plan's reward : risk for a one-leg trade with a stop loss and a
+    target: (target − entry) ÷ (entry − SL), signed for BUY / SELL (owner,
+    16 Dec 2026, "planned vs actual"). None when it cannot be worked out."""
+    if sl is None or tgt is None or len(legs) != 1 or legs[0].get("entry") is None:
+        return None
+    e, sign = legs[0]["entry"], 1 if legs[0].get("side") == "BUY" else -1
+    risk, reward = (e - sl) * sign, (tgt - e) * sign
+    return round(reward / risk, 2) if risk > 0 and reward > 0 else None
+
+
 def _ser(r, scan_lookup=None) -> dict:
     legs = json.loads(r["legs"] or "[]")
     gross = _pl_gross(legs)
@@ -241,6 +252,7 @@ def _ser(r, scan_lookup=None) -> dict:
     except Exception:
         imgs = []
     out.update(legs=legs, mistakes=json.loads(r["mistakes"] or "[]"), charges_auto=bool(r["charges_auto"]), excursion=exc, images=imgs,
+               planned_r=planned_r(legs, r["stop_loss"], r["target"]),
                gross_pl=None if gross is None else round(gross, 2), net_pl=net,
                r_multiple=round(net / risk, 2) if net is not None and risk else None, hold_min=hold,
                result=None if net is None else "win" if net > 0 else "loss" if net < 0 else "flat")
@@ -651,7 +663,36 @@ def stats(user, trades=None, **f) -> dict:
         "no_stop": sum(1 for t in trades if not t["risk_inr"] and t["stop_loss"] is None),
         "table": _table(closed),
         "guard": _guard_stats(trades, setts),
+        "plan": _plan_stats(closed),
     }
+
+
+def _plan_stats(closed) -> dict:
+    """Planned R (target ÷ stop) against the R each trade really made."""
+    m = [t for t in closed if t.get("planned_r") and t.get("r_multiple") is not None]
+    if not m:
+        return {"trades": 0}
+    def bucket(t):
+        r, p = t["r_multiple"], t["planned_r"]
+        if r >= 0.95 * p:
+            return "Reached the target"
+        if r > 0:
+            return "Profit, out before the target"
+        if r > -0.9:
+            return "Small loss, out before the stop"
+        if r >= -1.1:
+            return "Stopped out at the plan"
+        return "Lost more than the stop"
+    order = ["Reached the target", "Profit, out before the target", "Small loss, out before the stop",
+             "Stopped out at the plan", "Lost more than the stop"]
+    groups = {k: [t for t in m if bucket(t) == k] for k in order}
+    wins = [t for t in m if t["r_multiple"] > 0]
+    avg = lambda xs: round(sum(xs) / len(xs), 2) if xs else None  # noqa: E731
+    return {"trades": len(m), "avg_planned": avg([t["planned_r"] for t in m]), "avg_actual": avg([t["r_multiple"] for t in m]),
+            "avg_win_planned": avg([t["planned_r"] for t in wins]), "avg_win_actual": avg([t["r_multiple"] for t in wins]),
+            "captured_pct": round(sum(t["r_multiple"] for t in wins) / sum(t["planned_r"] for t in wins) * 100) if wins else None,
+            "no_plan": sum(1 for t in closed if not t.get("planned_r")),
+            "buckets": [{"name": k, "trades": len(v), "net_pl": round(sum(t["net_pl"] for t in v), 2)} for k, v in groups.items()]}
 
 
 def _table(closed) -> dict:

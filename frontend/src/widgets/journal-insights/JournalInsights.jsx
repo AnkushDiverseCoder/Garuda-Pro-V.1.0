@@ -1,4 +1,4 @@
-import { AlarmClock, Brain, CalendarCheck, CalendarRange, Coins, Crosshair, HeartPulse, Layers, Radar, ShieldAlert } from 'lucide-react'
+import { AlarmClock, Brain, CalendarCheck, CalendarRange, Coins, Goal, Crosshair, HeartPulse, Layers, Radar, ShieldAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { compactInr, inr, plTone, when } from '@/lib/journal'
 
@@ -132,6 +132,45 @@ function GuardPanel({ g }) {
   )
 }
 
+/* Planned R (target ÷ stop, one-leg trades with both) against the R each
+   trade really made, and where the trades ended. `p` = stats.plan. */
+function PlanPanel({ p }) {
+  if (!p) return null
+  const R = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${v}R`)
+  const tone = { 'Reached the target': 'bg-success/70', 'Profit, out before the target': 'bg-success/40',
+    'Small loss, out before the stop': 'bg-danger/40', 'Stopped out at the plan': 'bg-danger/60', 'Lost more than the stop': 'bg-danger' }
+  const max = Math.max(1, ...(p.buckets || []).map((b) => b.trades))
+  return (
+    <Panel title="Planned vs actual" icon={<Goal />}
+      aside={p.trades ? <span className="text-xs text-muted-foreground">{p.trades} trade{p.trades === 1 ? '' : 's'} with a stop loss and a target{p.no_plan ? ` · ${p.no_plan} without` : ''}</span> : null}>
+      {!p.trades ? <Empty>Fill both the stop loss and the target on your trades — the R you planned is compared with the R you got.</Empty> : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3">
+            {[['Average planned', R(p.avg_planned), 'target ÷ stop'], ['Average you got', R(p.avg_actual), 'every trade, after charges'],
+              ['Winners: planned → got', `${R(p.avg_win_planned)} → ${R(p.avg_win_actual)}`, 'on trades that made money'],
+              ['Of the plan you kept', p.captured_pct != null ? `${p.captured_pct}%` : '—', 'winners\' R ÷ their planned R']].map(([k, v, note]) => (
+              <div key={k} className="rounded-xl bg-muted/60 px-3 py-2.5">
+                <p className="text-[11px] text-muted-foreground">{k}</p>
+                <p className="text-xl font-bold tabular-nums">{v}</p>
+                <p className="text-[11px] text-muted-foreground">{note}</p>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            {p.buckets.map((b) => (
+              <div key={b.name} className="grid grid-cols-[minmax(150px,auto)_1fr_auto] items-center gap-2 text-xs">
+                <span className="truncate font-medium">{b.name}</span>
+                <div className="h-6 rounded-md bg-muted/60"><div className={cn('h-6 rounded-md', tone[b.name])} style={{ width: `${(b.trades / max) * 100}%` }} /></div>
+                <span className="w-32 text-right tabular-nums">{b.trades}× · <b className={plTone(b.net_pl)}>{compactInr(b.net_pl)}</b></span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
 /* Trade Journal insights: discipline (mistakes cost, clean vs tagged,
    emotions), scan followed vs changed, risk-limit breaches, and results by
    weekday, entry hour, strategy, style and instrument. `stats` = /api/journal. */
@@ -177,6 +216,7 @@ export function JournalInsights({ stats: s, onOpenTrade, className }) {
 
       <TablePanel x={s.table} />
       <GuardPanel g={s.guard} />
+      <PlanPanel p={s.plan} />
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-5 print:grid-cols-3">
         <Panel title="Scan vs own trades" icon={<Radar />}><Bars rows={s.by_scan} empty="Log trades from a scan report to compare." /></Panel>
