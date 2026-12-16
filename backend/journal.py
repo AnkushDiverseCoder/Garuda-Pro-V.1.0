@@ -77,6 +77,23 @@ def init() -> None:
         c.execute("CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, capital REAL, risk_pct REAL)")
         c.execute("CREATE TABLE IF NOT EXISTS migrated (what TEXT PRIMARY KEY, at TEXT)")
     _copy_old()
+    _fix_risk_once()
+
+
+def _fix_risk_once() -> None:
+    """16 Dec 2026, once: trades saved before the rule above may hold a risk
+    copied from their scan. Work it out again for one-leg trades with a SL."""
+    with _conn() as c:
+        if c.execute("SELECT 1 FROM migrated WHERE what='risk_from_sl'").fetchone():
+            return
+        for r in c.execute("SELECT id, legs, stop_loss, risk_inr FROM trades WHERE stop_loss IS NOT NULL").fetchall():
+            try:
+                risk = _risk_from_sl(json.loads(r["legs"] or "[]"), r["stop_loss"])
+            except Exception:
+                risk = None
+            if risk is not None and risk != r["risk_inr"]:
+                c.execute("UPDATE trades SET risk_inr=? WHERE id=?", (risk, r["id"]))
+        c.execute("INSERT INTO migrated VALUES ('risk_from_sl', ?)", (_now(),))
 
 
 def _copy_old() -> None:
@@ -138,6 +155,12 @@ def _clean_leg(l: dict) -> dict | None:
             "qty": qty, "entry": entry, "exit": _num(l.get("exit"))}
 
 
+def _risk_from_sl(legs, sl):
+    if sl is None or len(legs) != 1 or not legs[0].get("qty") or legs[0].get("entry") is None:
+        return None
+    return round(abs(legs[0]["entry"] - sl) * legs[0]["qty"], 2)
+
+
 def _clean(d: dict) -> dict:
     legs = [x for x in (_clean_leg(l) for l in (d.get("legs") or [])) if x]
     if not legs:
@@ -149,9 +172,13 @@ def _clean(d: dict) -> dict:
     auto = d.get("charges_auto", True) not in (False, 0, "0", "false")
     charges = chg.for_trade(legs, style, under)["total"] if auto else (_num(d.get("charges")) or 0)
     sl, tgt = _num(d.get("stop_loss")), _num(d.get("target"))
-    risk = _num(d.get("risk_inr"))
-    if risk is None and sl is not None and len(legs) == 1:
-        risk = round(abs(legs[0]["entry"] - sl) * legs[0]["qty"], 2)
+    # one leg + a stop loss: risk is ALWAYS (entry - SL) x qty, worked out again
+    # on every save, so a changed price / qty / SL never keeps an old figure
+    # (owner, 16 Dec 2026: three trades from one scan all showed the scan's Rs 5,311).
+    # A typed risk is used only for many legs or no stop loss.
+    risk = _risk_from_sl(legs, sl)
+    if risk is None:
+        risk = _num(d.get("risk_inr"))
     mistakes = [m.strip() for m in (d.get("mistakes") or []) if isinstance(m, str) and m.strip()][:12]
     entry_at = str(d.get("entry_at") or "").strip() or _now()[:16]
     exit_at = str(d.get("exit_at") or "").strip() or None

@@ -70,12 +70,14 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
     const closed = legs.length && legs.every((l) => l.exit !== '' && l.exit != null)
     const gross = closed ? legs.reduce((a, l) => a + (Number(l.exit) - Number(l.entry)) * Number(l.qty) * (l.side === 'BUY' ? 1 : -1), 0) : null
     const charges = f.charges_auto ? chg?.total || 0 : Number(f.charges) || 0
-    let risk = f.risk_inr !== '' ? Number(f.risk_inr) : null
-    if (risk == null && f.stop_loss !== '' && legs.length === 1) risk = Math.abs(Number(legs[0].entry) - Number(f.stop_loss)) * Number(legs[0].qty)
+    /* one leg + a stop loss: risk is always (entry − SL) × qty (as the server saves it) */
+    const fromSl = f.stop_loss !== '' && legs.length === 1 && f.legs.length === 1
+    let risk = fromSl ? Math.abs(Number(legs[0].entry) - Number(f.stop_loss)) * Number(legs[0].qty)
+      : f.risk_inr !== '' ? Number(f.risk_inr) : null
     const net = gross == null ? null : gross - charges
     const s = meta?.settings || {}
     const limit = s.capital ? (s.capital * (s.risk_pct || 2)) / 100 : null
-    return { gross, net, charges, risk, r: net != null && risk ? net / risk : null, limit, over: limit && risk && risk > limit }
+    return { gross, net, charges, risk, fromSl, r: net != null && risk ? net / risk : null, limit, over: limit && risk && risk > limit }
   }, [f, chg, meta])
 
   const submit = async () => {
@@ -151,7 +153,11 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
             <Field label="Exit time" hint="Leave empty while open"><Input type="datetime-local" value={f.exit_at} onChange={(e) => set('exit_at', e.target.value)} /></Field>
             <Field label="Stop loss" hint={f.legs.length > 1 ? 'Net premium for the whole position' : 'Price'}><Input inputMode="decimal" value={f.stop_loss} onChange={(e) => set('stop_loss', e.target.value)} /></Field>
             <Field label="Target"><Input inputMode="decimal" value={f.target} onChange={(e) => set('target', e.target.value)} /></Field>
-            <Field label="Risk ₹" hint={f.legs.length > 1 ? 'Max loss of the position' : 'Empty = from the stop loss'}><Input inputMode="decimal" value={f.risk_inr} onChange={(e) => set('risk_inr', e.target.value)} placeholder={preview.risk ? String(Math.round(preview.risk)) : ''} /></Field>
+            <Field label="Risk ₹" hint={preview.fromSl ? '(Entry − stop loss) × qty' : f.legs.length > 1 ? 'Max loss of the position' : 'Or fill the stop loss'}>
+              {preview.fromSl
+                ? <Input readOnly tabIndex={-1} className="bg-muted tabular-nums" value={preview.risk ? String(Math.round(preview.risk)) : ''} />
+                : <Input inputMode="decimal" value={f.risk_inr} onChange={(e) => set('risk_inr', e.target.value)} />}
+            </Field>
           </div>
           {preview.over && <Alert tone="danger" title={`This trade risks ${inr(preview.risk)} — more than your ${meta.settings.risk_pct}% limit (${inr(preview.limit)}).`} />}
 
