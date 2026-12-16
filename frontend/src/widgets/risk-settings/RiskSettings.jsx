@@ -4,12 +4,19 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { inr } from '@/lib/journal'
 
 /* My trading capital + the most I allow myself to risk on one trade
-   (owner: 2%). onSave({capital, risk_pct}) → '' or error. */
+   (owner: 2%) + my daily rules (empty = no rule).
+   onSave({capital, risk_pct, max_trades, max_losses, max_day_loss}) → '' or error. */
+const RULES = [['max_trades', 'Max trades a day', 'e.g. 3'], ['max_losses', 'Stop after losses', 'e.g. 2'], ['max_day_loss', 'Max loss a day ₹', 'e.g. 5000']]
 export function RiskSettings({ open, onOpenChange, settings, onSave }) {
   const [cap, setCap] = useState('')
   const [pct, setPct] = useState('2')
   const [err, setErr] = useState('')
-  useEffect(() => { if (open) { setCap(settings?.capital ?? ''); setPct(String(settings?.risk_pct ?? 2)); setErr('') } }, [open, settings])
+  const [rules, setRules] = useState({})
+  useEffect(() => {
+    if (!open) return
+    setCap(settings?.capital ?? ''); setPct(String(settings?.risk_pct ?? 2)); setErr('')
+    setRules(Object.fromEntries(RULES.map(([k]) => [k, settings?.[k] ?? ''])))
+  }, [open, settings])
   const limit = Number(cap) > 0 ? (Number(cap) * Number(pct || 2)) / 100 : null
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -23,10 +30,17 @@ export function RiskSettings({ open, onOpenChange, settings, onSave }) {
           <div className="space-y-1"><Label className="text-xs">Max risk per trade %</Label><Input inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} /></div>
         </div>
         <p className="mt-3 rounded-2xl bg-primary-soft px-4 py-3 text-sm">{limit ? <>Most you should lose on one trade: <b>{inr(limit)}</b></> : 'Enter your capital to set the limit.'}</p>
+        <p className="mt-4 text-sm font-semibold">Daily rules</p>
+        <p className="text-xs text-muted-foreground">Leave a box empty for no rule. The journal warns you when a rule is reached, and Insights counts the days you traded on.</p>
+        <div className="mt-2 grid grid-cols-3 gap-3">
+          {RULES.map(([k, label, ph]) => (
+            <div key={k} className="space-y-1"><Label className="text-xs">{label}</Label><Input inputMode="decimal" value={rules[k] ?? ''} placeholder={ph} onChange={(e) => setRules((x) => ({ ...x, [k]: e.target.value }))} /></div>
+          ))}
+        </div>
         <DialogFooter>
           {err && <span className="self-center text-xs font-semibold text-danger">{err}</span>}
           <Button variant="outline" onClick={() => onOpenChange?.(false)}>Cancel</Button>
-          <Button variant="ink" onClick={async () => { const e = await onSave?.({ capital: cap, risk_pct: pct }); if (e) setErr(e); else onOpenChange?.(false) }}>Save</Button>
+          <Button variant="ink" onClick={async () => { const e = await onSave?.({ capital: cap, risk_pct: pct, ...rules }); if (e) setErr(e); else onOpenChange?.(false) }}>Save</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

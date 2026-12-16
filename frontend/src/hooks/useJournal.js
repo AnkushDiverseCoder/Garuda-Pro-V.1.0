@@ -28,7 +28,7 @@ export function useJournal(q) {
     return downloadFile(api.journalExportPath(q || {}), `Garuda_Trade_Journal_${r.data?.user_name || 'Me'}_${d}.xlsx`.replace(/\s+/g, '_'))
   }, [q, r.data])
   return {
-    trades: r.data?.trades || [], stats: r.data?.stats || null, meta: r.data?.meta || null,
+    trades: r.data?.trades || [], stats: r.data?.stats || null, meta: r.data?.meta || null, today: r.data?.today || null,
     own: r.data?.own !== false, userName: r.data?.user_name || '', state: r.state, error: r.error, reload: r.reload,
     save, close, remove, saveSettings, applyImport, excel, measure,
   }

@@ -78,6 +78,11 @@ def init() -> None:
         if "excursion" not in [r[1] for r in c.execute("PRAGMA table_info(trades)").fetchall()]:
             c.execute("ALTER TABLE trades ADD COLUMN excursion TEXT")
         c.execute("CREATE TABLE IF NOT EXISTS settings (user TEXT PRIMARY KEY, capital REAL, risk_pct REAL)")
+        # 16 Dec 2026: my daily rules (empty = no rule)
+        have = [r[1] for r in c.execute("PRAGMA table_info(settings)").fetchall()]
+        for col in ("max_trades", "max_losses", "max_day_loss"):
+            if col not in have:
+                c.execute(f"ALTER TABLE settings ADD COLUMN {col} REAL")
         c.execute("CREATE TABLE IF NOT EXISTS migrated (what TEXT PRIMARY KEY, at TEXT)")
     _copy_old()
     _fix_risk_once()
@@ -415,19 +420,102 @@ def apply_import(user, rows: list[dict], style: str = "Intraday") -> dict:
 
 
 # ---------------------------------------------------------------- settings
+RULES = ("max_trades", "max_losses", "max_day_loss")
+
+
 def settings(user) -> dict:
     with _conn() as c:
-        r = c.execute("SELECT capital, risk_pct FROM settings WHERE user=?", (user,)).fetchone()
-    return {"capital": r["capital"] if r else None, "risk_pct": (r["risk_pct"] if r and r["risk_pct"] else DEFAULT_RISK_PCT)}
+        r = c.execute("SELECT * FROM settings WHERE user=?", (user,)).fetchone()
+    out = {"capital": r["capital"] if r else None, "risk_pct": (r["risk_pct"] if r and r["risk_pct"] else DEFAULT_RISK_PCT)}
+    for k in RULES:
+        v = r[k] if r and k in r.keys() else None
+        out[k] = (int(v) if k != "max_day_loss" else v) if v else None
+    return out
 
 
-def set_settings(user, capital, risk_pct) -> dict:
+def set_settings(user, capital, risk_pct, rules=None) -> dict:
+    """capital + risk % per trade; `rules` = {max_trades, max_losses,
+    max_day_loss} (a key left out keeps its old value; empty = no rule)."""
     cap = _num(capital)
     rp = _num(risk_pct) or DEFAULT_RISK_PCT
+    old = settings(user)
+    rules = rules or {}
+    vals = []
+    for k in RULES:
+        v = _num(rules[k]) if k in rules else old.get(k)
+        vals.append(v if v and v > 0 else None)
     with _lock, _conn() as c:
-        c.execute("INSERT INTO settings VALUES (?,?,?) ON CONFLICT(user) DO UPDATE SET capital=excluded.capital, risk_pct=excluded.risk_pct",
-                  (user, cap if cap and cap > 0 else None, max(0.1, min(rp, 20))))
+        c.execute("INSERT INTO settings (user, capital, risk_pct, max_trades, max_losses, max_day_loss) VALUES (?,?,?,?,?,?) "
+                  "ON CONFLICT(user) DO UPDATE SET capital=excluded.capital, risk_pct=excluded.risk_pct, "
+                  "max_trades=excluded.max_trades, max_losses=excluded.max_losses, max_day_loss=excluded.max_day_loss",
+                  (user, cap if cap and cap > 0 else None, max(0.1, min(rp, 20)), *vals))
     return settings(user)
+
+
+# ---------------------------------------------------------------- daily rules
+def _reached(before, n, setts) -> list[str]:
+    """The daily rules already reached when trade number n+1 of a day is
+    entered. `before` = that day's trades CLOSED before this entry."""
+    out = []
+    if setts.get("max_trades") and n >= setts["max_trades"]:
+        out.append(f"{setts['max_trades']} trades a day")
+    lost = sum(1 for t in before if t["net_pl"] < 0)
+    if setts.get("max_losses") and lost >= setts["max_losses"]:
+        out.append(f"stop after {setts['max_losses']} losing trade{'s' if setts['max_losses'] > 1 else ''}")
+    pl = sum(t["net_pl"] for t in before)
+    if setts.get("max_day_loss") and pl <= -setts["max_day_loss"]:
+        out.append(f"max loss ₹{setts['max_day_loss']:,.0f} a day")
+    return out
+
+
+def _by_day(trades) -> dict:
+    days = {}
+    for t in sorted(trades, key=lambda t: (t["entry_at"] or "", t["id"])):
+        d = (t["entry_at"] or "")[:10]
+        if d:
+            days.setdefault(d, []).append(t)
+    return days
+
+
+def guard_day(user, day=None, trades=None) -> dict:
+    """Today's position against my daily rules (or any day): trades taken,
+    losing trades, P&L booked, and the rules already reached — so the next
+    trade would break them."""
+    setts = settings(user)
+    day = day or datetime.datetime.now(_IST).date().isoformat()
+    if trades is None:
+        trades = list_trades(user, start=day, end=day)
+    ts = _by_day(trades).get(day, [])
+    closed = [t for t in ts if t["net_pl"] is not None]
+    on = any(setts.get(k) for k in RULES)
+    reached = _reached(closed, len(ts), setts) if on else []
+    return {"day": day, "on": on, "trades": len(ts), "open": sum(1 for t in ts if t["net_pl"] is None),
+            "losses": sum(1 for t in closed if t["net_pl"] < 0), "pl": round(sum(t["net_pl"] for t in closed), 2),
+            "rules": {k: setts.get(k) for k in RULES}, "reached": reached, "stop": bool(reached)}
+
+
+def _guard_stats(trades, setts) -> dict:
+    """Days in the period where a trade was taken after a daily rule was
+    already reached, and what those trades made."""
+    if not any(setts.get(k) for k in RULES):
+        return {"on": False}
+    days, after_n, after_pl = [], 0, 0.0
+    for d, ts in _by_day(trades).items():
+        broke, rules, pl, n = False, [], 0.0, 0
+        for i, t in enumerate(ts):
+            before = [x for x in ts[:i] if x["net_pl"] is not None and (x["exit_at"] or "") <= (t["entry_at"] or "")]
+            r = _reached(before, i, setts)
+            if r:
+                broke = True
+                rules += [x for x in r if x not in rules]
+                n += 1
+                pl += t["net_pl"] or 0
+        if broke:
+            days.append({"date": d, "rules": rules, "after": n, "after_pl": round(pl, 2), "trades": len(ts)})
+            after_n += n
+            after_pl += pl
+    return {"on": True, "rules": {k: setts.get(k) for k in RULES}, "days_traded": len(_by_day(trades)),
+            "days_broken": len(days), "after_trades": after_n, "after_pl": round(after_pl, 2), "days": days[-10:][::-1]}
 
 
 # ---------------------------------------------------------------- stats
@@ -545,6 +633,7 @@ def stats(user, trades=None, **f) -> dict:
         "settings": setts, "risk_limit": round(limit, 2) if limit else None, "risk_breaches": breaches,
         "no_stop": sum(1 for t in trades if not t["risk_inr"] and t["stop_loss"] is None),
         "table": _table(closed),
+        "guard": _guard_stats(trades, setts),
     }
 
 

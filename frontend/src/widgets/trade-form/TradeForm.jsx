@@ -36,7 +36,7 @@ const Field = ({ label, hint, children, className }) => (
 /* Add / edit one trade (any number of legs). `initial` = a trade or a
    pre-fill (e.g. from a scan); `meta` = /api/journal lists + settings.
    onSave(trade) resolves to '' or an error message. */
-export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, title }) {
+export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, title, today }) {
   const [f, setF] = useState(EMPTY)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -159,6 +159,9 @@ export function TradeForm({ open, onOpenChange, initial, meta, scan, onSave, tit
                 : <Input inputMode="decimal" value={f.risk_inr} onChange={(e) => set('risk_inr', e.target.value)} />}
             </Field>
           </div>
+          {!initial?.id && today?.stop && f.entry_at.slice(0, 10) === today.day && (
+            <Alert tone="danger" title="Your daily rule says stop for today.">Reached: {today.reached.join(' · ')}. You can still save it — it will be counted as a trade taken after your limit.</Alert>
+          )}
           {preview.over && <Alert tone="danger" title={`This trade risks ${inr(preview.risk)} — more than your ${meta.settings.risk_pct}% limit (${inr(preview.limit)}).`} />}
 
           <div className="grid gap-4 lg:grid-cols-2">

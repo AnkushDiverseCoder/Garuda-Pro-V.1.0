@@ -7,7 +7,7 @@ journal_api.py — the Trade Journal's web addresses (mounted by main.py).
     POST   /api/journal/trades/{id}/excursion -> best / worst / if-held now (Zerodha 5-minute candles)
     DELETE /api/journal/trades/{id}
     POST   /api/journal/charges            -> Zerodha charges for legs (live, in the form)
-    POST   /api/journal/settings           -> my capital + risk % per trade
+    POST   /api/journal/settings           -> my capital + risk % per trade + daily rules
     POST   /api/journal/import/zerodha     -> today's executed Zerodha trades (preview)
     POST   /api/journal/import/file        -> a broker tradebook CSV / Excel (preview)
     POST   /api/journal/import/apply       -> save the reviewed rows (scan trade / own trade per row)
@@ -87,7 +87,8 @@ def journal_all(request: Request, start: str = "", end: str = "", status: str = 
     uid = _who(request, user)
     trades = journal.list_trades(uid, _scan, **_filters(start, end, status, underlying, strategy, style, q, kind))
     return {"user": uid, "user_name": _names().get(uid, uid), "own": uid == _me(request).get("id"),
-            "trades": trades, "stats": journal.stats(uid, trades), "meta": journal.meta(uid)}
+            "trades": trades, "stats": journal.stats(uid, trades), "meta": journal.meta(uid),
+            "today": journal.guard_day(uid)}
 
 
 def _err(e):
@@ -142,7 +143,8 @@ def journal_charges(payload: dict = Body(...)):
 
 @router.post("/api/journal/settings")
 def journal_settings(request: Request, payload: dict = Body(...)):
-    return journal.set_settings(_me(request).get("id"), payload.get("capital"), payload.get("risk_pct"))
+    return journal.set_settings(_me(request).get("id"), payload.get("capital"), payload.get("risk_pct"),
+                                {k: payload[k] for k in journal.RULES if k in payload})
 
 
 _UNDER = ("BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTY", "SENSEX", "BANKEX")

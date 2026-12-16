@@ -6,7 +6,7 @@ import { Alert, Button, SearchInput, Select, Skeleton, Tabs, TabsList, TabsTrigg
 import { useJournal, useJournalTeam, useScanPrefill } from '@/hooks/useJournal'
 import { lastMonths, monthRange } from '@/lib/journal'
 import { printElement } from '@/lib/pdf'
-import { CloseTrade, JournalImport, JournalInsights, JournalOverview, JournalRegister, JournalTeam, JournalTrades, RiskSettings, TradeForm } from '@/widgets'
+import { CloseTrade, DayGuard, JournalImport, JournalInsights, JournalOverview, JournalRegister, JournalTeam, JournalTrades, RiskSettings, TradeForm } from '@/widgets'
 
 /* Trade Journal (owner, 12 Dec 2026: all seven Pro additions, Admin team
    view, 2% risk, F&O + equity + swing). URL: ?m=YYYY-MM|all &tab= &user= &scan=
@@ -82,6 +82,8 @@ export default function TradeJournal() {
         </Alert>
       )}
 
+      {!readOnly && <DayGuard today={all.today} onSetRules={() => setRiskOpen(true)} />}
+
       <Tabs value={tab} onValueChange={(v) => setP({ tab: v === 'overview' ? '' : v })}>
         <TabsList aria-label="Journal sections">
           <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -118,7 +120,7 @@ export default function TradeJournal() {
       )}
 
       <TradeForm open={!!form} onOpenChange={(o) => { if (!o) { setForm(null); if (scanId) setP({ scan: '' }) } }}
-        initial={form?.initial} scan={form?.scan} meta={all.meta} onSave={save}
+        initial={form?.initial} scan={form?.scan} meta={all.meta} onSave={save} today={all.today}
         title={form?.scan && !form?.initial?.id ? 'Log this trade from the scan' : undefined} />
       <CloseTrade trade={closing} open={!!closing} onOpenChange={(o) => !o && setClosing(null)} onConfirm={wrap((b) => j.close(closing.id, b))} />
       <JournalImport open={importOpen} onOpenChange={setImportOpen} onApply={async (rows, s) => { const r = await j.applyImport(rows, s); reloadAll(); return r }} />
