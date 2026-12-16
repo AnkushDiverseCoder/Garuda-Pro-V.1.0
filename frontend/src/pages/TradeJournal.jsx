@@ -3,10 +3,10 @@ import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Download, FileDown, Import, Plus, ShieldCheck } from 'lucide-react'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { Alert, Button, SearchInput, Select, Skeleton, Tabs, TabsList, TabsTrigger } from '@/components/ui'
-import { useJournal, useJournalTeam, useScanPrefill } from '@/hooks/useJournal'
+import { useJournal, useJournalReview, useJournalTeam, useScanPrefill } from '@/hooks/useJournal'
 import { lastMonths, monthRange } from '@/lib/journal'
 import { printElement } from '@/lib/pdf'
-import { CloseTrade, DayGuard, JournalImport, JournalInsights, JournalOverview, JournalRegister, JournalTeam, JournalTrades, RiskSettings, TradeForm } from '@/widgets'
+import { CloseTrade, DayGuard, JournalImport, JournalInsights, JournalMonthReport, JournalOverview, JournalRegister, JournalReview, JournalTeam, JournalTrades, RiskSettings, TradeForm } from '@/widgets'
 
 /* Trade Journal (owner, 12 Dec 2026: all seven Pro additions, Admin team
    view, 2% risk, F&O + equity + swing). URL: ?m=YYYY-MM|all &tab= &user= &scan=
@@ -33,6 +33,8 @@ export default function TradeJournal() {
   const all = useJournal({ ...range, ...kq, ...(member ? { user: member } : {}) })   // stats ignore the list filters
   const team = useJournalTeam(range, admin && tab === 'team')
   const pre = useScanPrefill(scanId)
+  const week = params.get('w') || ''
+  const rev = useJournalReview(week, member, tab === 'review')
 
   const [form, setForm] = useState(null)        // { initial, scan }
   const [closing, setClosing] = useState(null)
@@ -89,6 +91,7 @@ export default function TradeJournal() {
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="trades">Trades{all.stats ? ` (${all.stats.total_trades})` : ''}</TabsTrigger>
           <TabsTrigger value="insights">Insights</TabsTrigger>
+          <TabsTrigger value="review">Review</TabsTrigger>
           {admin && !member && <TabsTrigger value="team">Team</TabsTrigger>}
         </TabsList>
       </Tabs>
@@ -96,6 +99,13 @@ export default function TradeJournal() {
       {all.state === 'loading' && !all.stats && <Skeleton className="h-[420px] w-full rounded-2xl" />}
       {tab === 'overview' && all.stats && <JournalOverview stats={all.stats} period={kind ? `${period} · ${kind === 'scan' ? 'scan trades' : 'my own trades'}` : period} name={member ? all.userName : ''} compare={!kind} />}
       {tab === 'insights' && all.stats && <JournalInsights stats={all.stats} onOpenTrade={(id) => { setFocus(id); setP({ tab: 'trades' }) }} />}
+      {tab === 'review' && (
+        <>
+          {rev.error && <Alert tone="danger" title={rev.error} />}
+          <JournalReview data={rev.data} state={rev.state} feelings={all.meta?.emotions || []} readOnly={readOnly}
+            onWeek={(d) => setP({ w: d })} onSaveNote={rev.saveNote} onSaveReview={rev.saveReview} />
+        </>
+      )}
       {tab === 'trades' && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -126,13 +136,13 @@ export default function TradeJournal() {
       <JournalImport open={importOpen} onOpenChange={setImportOpen} onApply={async (rows, s) => { const r = await j.applyImport(rows, s); reloadAll(); return r }} />
       <RiskSettings open={riskOpen} onOpenChange={setRiskOpen} settings={all.meta?.settings} onSave={wrap(j.saveSettings)} />
 
-      {/* the monthly PDF: overview + insights + register, rendered off screen */}
+      {/* the monthly PDF: the one-page report, then the trade register, rendered off screen */}
       {all.stats && (
-        <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[1100px]">
+        <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[1000px]">
           <div ref={report} className="space-y-4">
-            <JournalOverview stats={all.stats} period={kind ? `${period} · ${kind === 'scan' ? 'scan trades' : 'my own trades'}` : period} name={all.userName} compare={!kind} />
-            <JournalInsights stats={all.stats} />
-            <JournalRegister trades={all.trades} />
+            <JournalMonthReport stats={all.stats} period={kind ? `${period} · ${kind === 'scan' ? 'scan trades' : 'my own trades'}` : period}
+              name={all.userName} month={m === 'all' ? '' : m} lessons={all.lessons} />
+            <div style={{ breakBefore: 'page' }}><JournalRegister trades={all.trades} /></div>
           </div>
         </div>
       )}

@@ -6,6 +6,8 @@ journal_api.py — the Trade Journal's web addresses (mounted by main.py).
     POST   /api/journal/trades/{id}/close  -> close (all, or a part)
     POST   /api/journal/trades/{id}/excursion -> best / worst / if-held now (Zerodha 5-minute candles)
     POST/GET /api/journal/trades/{id}/images, DELETE …/images/{file} -> chart pictures on a trade
+    GET    /api/journal/review?week=       -> a week: numbers, days, daily notes, review
+    PUT    /api/journal/notes/{day}        -> my note for a day     PUT /api/journal/review/{monday} -> my weekly review
     DELETE /api/journal/trades/{id}
     POST   /api/journal/charges            -> Zerodha charges for legs (live, in the form)
     POST   /api/journal/settings           -> my capital + risk % per trade + daily rules
@@ -30,6 +32,7 @@ import broker_import
 import charges
 import history
 import journal
+import journal_notes
 import kite_client as kite
 import dhan_client
 import swing_trades
@@ -89,7 +92,8 @@ def journal_all(request: Request, start: str = "", end: str = "", status: str = 
     trades = journal.list_trades(uid, _scan, **_filters(start, end, status, underlying, strategy, style, q, kind))
     return {"user": uid, "user_name": _names().get(uid, uid), "own": uid == _me(request).get("id"),
             "trades": trades, "stats": journal.stats(uid, trades), "meta": journal.meta(uid),
-            "today": journal.guard_day(uid)}
+            "today": journal.guard_day(uid),
+            "lessons": journal_notes.month_lessons(uid, start, end) if start and end else []}
 
 
 def _err(e):
@@ -155,6 +159,34 @@ def journal_image_remove(request: Request, tid: int, name: str):
     import journal_images
     t = journal_images.remove(_me(request).get("id"), tid, name)
     return {"trade": t} if t else {"error": "Trade not found."}
+
+
+@router.get("/api/journal/review")
+def journal_review(request: Request, week: str = "", user: str = ""):
+    """One week's numbers, trades by day, daily notes and review (Monday's date)."""
+    try:
+        wk = week or datetime.date.today().isoformat()
+        out = journal_notes.review(_who(request, user), wk)
+    except ValueError as e:
+        return _err(e)
+    me = _me(request)
+    return {**out, "own": not user or user == me.get("id")}
+
+
+@router.put("/api/journal/notes/{day}")
+def journal_note_save(request: Request, day: str, payload: dict = Body(...)):
+    try:
+        return {"note": journal_notes.save_note(_me(request).get("id"), day, payload)}
+    except ValueError as e:
+        return _err(e)
+
+
+@router.put("/api/journal/review/{week}")
+def journal_review_save(request: Request, week: str, payload: dict = Body(...)):
+    try:
+        return journal_notes.save_review(_me(request).get("id"), week, payload)
+    except ValueError as e:
+        return _err(e)
 
 
 @router.delete("/api/journal/trades/{tid}")

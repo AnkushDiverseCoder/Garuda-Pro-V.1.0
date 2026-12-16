@@ -28,7 +28,7 @@ export function useJournal(q) {
     return downloadFile(api.journalExportPath(q || {}), `Garuda_Trade_Journal_${r.data?.user_name || 'Me'}_${d}.xlsx`.replace(/\s+/g, '_'))
   }, [q, r.data])
   return {
-    trades: r.data?.trades || [], stats: r.data?.stats || null, meta: r.data?.meta || null, today: r.data?.today || null,
+    trades: r.data?.trades || [], stats: r.data?.stats || null, meta: r.data?.meta || null, today: r.data?.today || null, lessons: r.data?.lessons || [],
     own: r.data?.own !== false, userName: r.data?.user_name || '', state: r.state, error: r.error, reload: r.reload,
     save, close, remove, saveSettings, applyImport, excel, measure,
   }
@@ -69,6 +69,18 @@ async function shrinkImage(file, max = 1600) {
     if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.85)
     return d.split(',')[1]
   } catch { return '' }
+}
+
+/* One week of the journal: numbers, days, daily notes and the weekly
+   review. `week` = any date in the week (YYYY-MM-DD); `user` = the member
+   (Admin). Saves return '' or the error. */
+export function useJournalReview(week, user, enabled = true) {
+  const q = new URLSearchParams({ week: week || '', ...(user ? { user } : {}) }).toString()
+  const r = useRequest(() => req(`/api/journal/review?${q}`), [q], { enabled })
+  const put = (path, body) => req(path, { method: 'PUT', body: JSON.stringify(body) })
+  const saveNote = useCallback(async (day, d) => { const e = fail(await put(`/api/journal/notes/${day}`, d)); if (!e) await r.reload({ quiet: true }); return e }, [r])
+  const saveReview = useCallback(async (d) => { const e = fail(await put(`/api/journal/review/${r.data?.week || week}`, d)); if (!e) await r.reload({ quiet: true }); return e }, [r, week])
+  return { data: r.data && !r.data.error ? r.data : null, state: r.state, error: r.error || r.data?.error, saveNote, saveReview }
 }
 
 /* Live Zerodha charges for the legs being typed. */

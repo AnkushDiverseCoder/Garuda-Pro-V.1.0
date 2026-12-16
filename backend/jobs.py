@@ -9,6 +9,7 @@ One thread, waking every 30 seconds:
   15:40, then every 15 min best / worst / if-held for today's closed intraday
           until 20:00         journal trades (and any still waiting from the week)
   16:05                   holdings events
+  Saturday 10:00          reminder: write the weekly review (Trade Journal)
   02:30                   nightly backup (newest 14 kept)
 
 Trading-day jobs skip weekends and NSE holidays. Each job runs at most once
@@ -88,6 +89,17 @@ def _swing() -> str:
     return str(r)
 
 
+def _review_reminder() -> str:
+    import alerts
+    wk = (mh.today_ist() - __import__("datetime").timedelta(days=5)).isoformat()   # this week's Monday
+    n = 0
+    for uid in _users():
+        n += alerts.add(uid, "reminder", "📝 Weekly review — how did this week go?",
+                        "Your week's numbers are ready. Write what went well, what went wrong and one rule for next week.",
+                        "/app/journal?tab=review", key=f"review:{wk}")
+    return f"{n} reminders"
+
+
 def _loop():
     import backup
     import bells
@@ -116,6 +128,8 @@ def _loop():
                 _run("journal-table", trade_excursion.run_due)
             if trading and "16:05" <= hm < "20:00" and not _done("holdings"):
                 _mark("holdings"); _run("holdings", holdings_events.check)
+            if now.weekday() == 5 and "10:00" <= hm < "13:00" and not _done("review"):
+                _mark("review"); _run("review-reminder", _review_reminder)
             if "02:30" <= hm < "05:00" and not _done("backup"):
                 _mark("backup"); _run("backup", backup.save_nightly)
         except Exception:
