@@ -12,6 +12,13 @@ const mins = (hm) => { const [h, m] = String(hm).split(':').map(Number); return 
 const span = (s) => { const p = String(s || '').split(/\s*[–-]\s*/); return p.length === 2 ? [mins(p[0]), mins(p[1])] : null }
 const MKT = [9 * 60 + 15, 15 * 60 + 30]
 
+/* Sunrise = morning light (golden dawn), sunset = evening sky (orange dusk into violet). */
+const SKY = {
+  Sunrise: 'bg-gradient-to-br from-primary-soft via-primary-soft to-coral-soft/50',
+  Sunset: 'bg-gradient-to-br from-coral-soft via-coral-soft/70 to-[hsl(var(--pulse-violet)/0.22)]',
+}
+const SUN = { Sunrise: '[&_svg]:text-[hsl(var(--primary))] [&_svg]:drop-shadow-sm', Sunset: '[&_svg]:text-coral' }
+
 /* Sunrise → sunset bar with the day's periods and the market session. */
 function DayLine({ d }) {
   const a = mins(d.sunrise), b = mins(d.sunset)
@@ -104,8 +111,8 @@ export function PanchangToday({ day: d, isToday = true, className }) {
         <DayLine d={d} />
         <div className="mt-4 grid grid-cols-2 gap-2">
           {els.slice(4).map(([icon, k, v, n]) => (
-            <div key={k} className={cn('min-w-0 rounded-xl px-3 py-2', k === 'Sunrise' ? 'bg-warning-soft' : 'bg-coral-soft/60')}>
-              <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground [&_svg]:size-3.5">{icon}{k}</p>
+            <div key={k} className={cn('min-w-0 rounded-xl px-3 py-2', SKY[k])}>
+              <p className={cn('flex items-center gap-1.5 text-[11px] text-muted-foreground [&_svg]:size-3.5', SUN[k])}>{icon}{k}</p>
               <p className="truncate font-semibold">{v}</p>
               <p className="truncate text-[11px] text-muted-foreground">{n}</p>
             </div>
