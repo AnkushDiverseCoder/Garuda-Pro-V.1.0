@@ -179,7 +179,7 @@ export function EntryScan({ className }) {
           <li><b>Aggressive entry:</b> higher CONFIRMED; lower momentum turned to Fast &gt; Signal &gt; Slow below 50. <b>Small entry:</b> higher only STARTED.</li>
           <li><b>Trend filter:</b> close above the 200 EMA, or the short-term trend up. An entry counts up to 5 candles after the turn.</li>
           <li><b>Stop:</b> 2nd swing low (nearest if the 2nd is more than 35% away). <b>Targets</b> 1:3 and 1:5 — trail with each new higher swing low.</li>
-          <li><b>Exit:</b> stop hit, higher momentum turns Fast &lt; Signal &lt; Slow, or the weekly trend turns down. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>
+          <li><b>Exit:</b> stop hit, higher momentum Fast and Signal both fall below 50 (a turn down that stays above 50 is only a rest — hold), or the weekly trend turns down. If the trade started with the higher lines below 50, it exits on Fast &lt; Signal &lt; Slow until they have been above 50. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>
         </ul>
       </details>
     </Card>

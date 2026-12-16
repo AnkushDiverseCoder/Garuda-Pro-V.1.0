@@ -23,7 +23,11 @@ LOWER timeframe entry = H_M turns back to Red > Green > Blue after a dip (Red < 
   SMALL      higher STARTED, any such turn                               → 33%
   (higher CONFIRMED + a dip that went below 50 but turned above 50 → no entry: no edge in the test)
 Trade plan: stop = 2nd swing low (nearest if the 2nd is more than 35% away), targets 1:3 and 1:5.
-Exits tracked from the last entry: stop hit, 1:3 / 1:5 reached, higher H_M turned down,
+Exits tracked from the last entry: stop hit, 1:3 / 1:5 reached, higher H_M fell below 50
+(Red AND Green below 50 — owner's HM Fair Note, 16 Dec 2026: a bearish order still above 50 is
+a rest, not a sell; tested in backtests/myanalysis_bt/part2_refine_bt.py, Strong list
+M→W +0.91R → +1.31R a trade, W→D +0.43R → +0.65R. A trade that started with the higher lines
+below 50 keeps the old exit, Red < Green < Blue, until they have been above 50),
 KISS weekly verdict BEARISH, and a "slow trade" note (the test showed a forced time exit LOWERS
 profit, so it is a note only). Test: backtests/myanalysis_bt/part2_owner_bt.py.
 """
@@ -41,7 +45,7 @@ import kite_history
 import market_hours as mh
 import quality_list
 
-VERSION = 1
+VERSION = 2
 _DIR = Path(config.data_path("entry_scan_daily"))
 _FILE = {"daily": Path(config.data_path("entry_scan.json")), "d75": Path(config.data_path("entry_scan_d75.json"))}
 FRESH = 5            # an entry may fire up to 5 candles after the H_M turn
@@ -216,12 +220,20 @@ def _leg(lo, i, fresh=True):
     return t, dip
 
 
+def _below50(x, i): return i >= 0 and None not in (x["R"][i], x["G"][i]) and x["R"][i] < 50 and x["G"][i] < 50
+def _land(x, i): return i >= 0 and None not in (x["R"][i], x["G"][i]) and x["R"][i] > 50 and x["G"][i] > 50
+
+
 def _htf(hi, k) -> str:
+    """confirmed / started (bullish order) · down (Red and Green below 50) · resting (bearish
+    order still above 50: hold, no new entry) · mixed."""
     if k < 0:
         return "none"
     if _up(hi, k):
         return "confirmed" if hi["B"][k] > 50 else "started"
-    return "down" if _dn(hi, k) else "mixed"
+    if _below50(hi, k):
+        return "down"
+    return "resting" if _dn(hi, k) else "mixed"
 
 
 def _kind(lo, hi, hmap, i):
@@ -264,6 +276,7 @@ def _track(lo, hi, hmap, wv, i, plan, maxhold, slow) -> dict:
     stop, t3, t5 = plan["stop"], plan["t3"], plan["t5"]
     hit3 = None; trail = stop
     armed = wv[i] != -1          # a weekly verdict already BEARISH at entry exits only after it recovers and turns again
+    landed = False               # higher Red & Green have been above 50 since the entry
     for j in range(i + 1, lo["n"]):
         if j - i > maxhold:
             return {"status": "old", "date": lo["t"][j - 1], "hit3": hit3}
@@ -273,7 +286,9 @@ def _track(lo, hi, hmap, wv, i, plan, maxhold, slow) -> dict:
             return {"status": "target5", "date": lo["t"][j], "hit3": hit3 or lo["t"][j]}
         if not hit3 and lo["h"][j] >= t3:
             hit3 = lo["t"][j]
-        if hmap[j] >= 0 and _dn(hi, hmap[j]):
+        k = hmap[j]
+        landed = landed or _land(hi, k)
+        if k >= 0 and (_below50(hi, k) if landed else _dn(hi, k)):
             return {"status": "exit_htf", "date": lo["t"][j], "hit3": hit3, "price": lo["c"][j]}
         if wv[j] != -1:
             armed = True

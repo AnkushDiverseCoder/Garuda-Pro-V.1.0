@@ -24,6 +24,7 @@ export const HTF = {
   confirmed: { label: 'CONFIRMED', tone: 'success', qty: 'Full quantity' },
   started: { label: 'STARTED', tone: 'butter', qty: 'Small quantity (33%)' },
   down: { label: 'DOWN', tone: 'danger', qty: 'Stay away' },
+  resting: { label: 'Resting above 50', tone: 'sand', qty: 'Hold open trades · no new entry' },
   mixed: { label: 'Not ready', tone: 'muted', qty: 'No trade' },
   none: { label: 'No data', tone: 'muted', qty: 'No trade' },
 }
@@ -35,7 +36,7 @@ export const STATUS = {
   running: { label: 'Running up — wait for a pullback', tone: 'muted', group: 'wait', text: 'Already moving up above 50. Do not chase; wait for the next dip.' },
   deep_dip: { label: 'Deep dip (below 50)', tone: 'warning', group: 'wait', text: 'The dip went below 50. Only an aggressive entry (higher CONFIRMED, turn below 50) is allowed from here.' },
   no_trade: { label: 'No trade', tone: 'muted', group: 'none', text: 'Higher-timeframe momentum is not Fast > Signal > Slow.' },
-  exit: { label: 'Higher momentum down — exit / stay away', tone: 'danger', group: 'exit', text: 'Fast < Signal < Slow on the higher timeframe.' },
+  exit: { label: 'Higher momentum below 50 — exit / stay away', tone: 'danger', group: 'exit', text: 'Fast and Signal are both below 50 on the higher timeframe.' },
 }
 
 export const KINDS = {
@@ -48,7 +49,7 @@ export const TRACK = {
   open: { label: 'Trade open', tone: 'neutral' },
   stop_hit: { label: 'Stop hit', tone: 'danger' },
   target5: { label: '1:5 target reached', tone: 'success' },
-  exit_htf: { label: 'Exit — higher momentum turned down', tone: 'danger' },
+  exit_htf: { label: 'Exit — higher momentum fell below 50', tone: 'danger' },
   exit_trend: { label: 'Exit — weekly trend turned down', tone: 'danger' },
   old: { label: 'Old signal', tone: 'muted' },
 }
