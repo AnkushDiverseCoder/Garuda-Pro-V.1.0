@@ -119,7 +119,6 @@ export function ScanScorecard({ className }) {
             <Board title="Which call works best?" hint="The scan's decision" rows={d.by_call} />
             <Board title="Month by month" rows={d.by_month} />
           </div>
-          {d.swing && <Board title="Swing Scan (stocks)" hint="Results in % per trade — buy-above price to stop loss or target" rows={[{ name: 'Breakout + Pullback picks', ...d.swing }]} unit="pct" />}
         </>
       )}
     </div>

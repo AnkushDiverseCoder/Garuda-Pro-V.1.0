@@ -38,7 +38,6 @@ export const NAV = [
     { label: 'Option Chain', to: '/app/analysis/option-chain', note: 'Live option chain with OI, IV and change, support and resistance walls and OI build-up — via Kite.' },
     { label: 'My Analysis', to: '/app/analysis/mine', note: 'Part 1: NIFTY 500 checked with 6 company checks → Investable / Watchlist / Avoid. Part 2: chart entry scan on the Investable list (coming).' },
     // owner, 14 Dec 2026: moved here from Scanner (Scanner keeps only Buying, Selling, Scorecard)
-    { label: 'Swing Scan (Stocks)', to: '/app/swing', note: 'Breakout and pullback stocks for 2–15 day trades, made after every close — buy above, stop loss and target.' },
   ] },
   { label: 'Panchang', icon: MoonStar, to: '/app/panchang', note: 'Hindu almanac — today\'s Panchang plus Trayodashi, Amavasya & Panchak dates, for any Indian city.' },
   { label: 'Trade Journal', icon: NotebookPen, to: '/app/journal', note: 'Log every trade, review performance, learn from your history.' },

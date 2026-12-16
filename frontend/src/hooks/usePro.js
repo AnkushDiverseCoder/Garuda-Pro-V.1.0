@@ -1,32 +1,12 @@
 import { useState } from 'react'
 import { downloadFile, req } from '@/lib/api'
 import { useRequest } from './useRequest'
-import { useShared } from './useShared'
 
 /* Data hooks for the 14 Dec 2026 additions (server: backend/pro_api.py). */
-const post = (path, body = {}) => req(path, { method: 'POST', body: JSON.stringify(body) })
-const fail = (x) => x?.error || (x?._offline ? 'The Garuda server is not reachable.' : x?._error ? `Could not do it (${x._error}).` : '')
 
 /* Scan Scorecard: which scan can we trust more? period 1m|3m|12m|all */
 export function useScorecard(period = '3m', instrument = '') {
   return useRequest(() => req(`/api/scorecard?period=${period}&instrument=${encodeURIComponent(instrument)}`), [period, instrument])
-}
-
-/* Swing Scan: latest picks + picks being followed + closed. Admin can run it now. */
-export function useSwing() {
-  const r = useShared('swing', () => req('/api/swing'), { pollMs: 0 })
-  const running = !!r.data?.status?.running
-  const run = async () => {
-    const x = await post('/api/admin/swing/run')
-    if (fail(x)) return { ok: false, error: fail(x) }
-    const tick = setInterval(async () => {
-      const y = await r.reload({ quiet: true })
-      if (!y?.status?.running) clearInterval(tick)
-    }, 4000)
-    await r.reload({ quiet: true })
-    return { ok: true }
-  }
-  return { ...r, running, run }
 }
 
 /* Admin: download a backup now, list / download the nightly ones. */

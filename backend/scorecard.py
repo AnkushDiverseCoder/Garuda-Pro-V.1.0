@@ -1,12 +1,12 @@
 """
 scorecard.py — Scan Scorecard (owner, 14 Dec 2026): which scan can the team
 trust more? Built only from results the evening checker already saved on real
-prices (meta.result of each option scan) and from the swing scan's own
-follow-up (swing_trades.py). Nothing new is guessed.
+prices (meta.result of each option scan). Nothing new is guessed.
+(16 Dec 2026: the Swing Scan was removed, owner: "no use of this".)
 
   totals     scans, trades, won, lost, hit rate, net ₹, average win / loss,
              best, worst, current streak
-  by_scan    Nifty50 Buying, Nifty50 Selling, Sensex Buying… and Swing (stocks)
+  by_scan    Nifty50 Buying, Nifty50 Selling, Sensex Buying…
   by_window  time of the scan: before 9:45, first window 9:45–10:00, 10:00–12:15,
              second window 12:15–12:45, after 12:45
   by_call    CALL BUY, PUT BUY, CALL SELL…
@@ -92,18 +92,7 @@ def build(period: str = "3m", instrument: str = "") -> dict:
                      "scan": f"{_NAME[tkey]} · {m['side'].title()}", "window": _window(ts),
                      "call": str((m.get("card") or {}).get("decision") or m.get("decision") or "—").upper()[:30],
                      "month": ts[:7]})
-    try:
-        import swing_trades as swing_scan
-        if not instrument or instrument.upper() == "SWING":
-            for p in swing_scan.results(start.isoformat() if start else ""):
-                rows.append({"ts": p["date"] + "T15:30:00", "status": p["status"], "pnl": p.get("pnl_pct"),
-                             "scan": "Swing (stocks) — % per trade", "window": "After close (swing)",
-                             "call": p.get("setup", "Swing").upper(), "month": p["date"][:7], "swing": True})
-    except Exception:
-        pass
-
-    opt = [r for r in rows if not r.get("swing")]
-    sw = [r for r in rows if r.get("swing")]
+    opt = rows
     by_month = _group(opt, lambda r: r["month"])
     by_month.sort(key=lambda x: x["name"], reverse=True)
     for m in by_month:                                  # "2026-12" → "Dec 2026"
@@ -114,7 +103,6 @@ def build(period: str = "3m", instrument: str = "") -> dict:
     return {
         "period": period, "from": start.isoformat() if start else "",
         "totals": {**_side([(r["status"], r["pnl"]) for r in opt]), "streak": _streak(opt)},
-        "swing": _side([(r["status"], r["pnl"]) for r in sw]) if sw else None,
         "by_scan": _group(opt, lambda r: r["scan"]),
         "by_window": sorted(_group(opt, lambda r: r["window"]),
                             key=lambda x: [w[2] for w in _WINDOWS].index(x["name"]) if x["name"] in [w[2] for w in _WINDOWS] else 9),

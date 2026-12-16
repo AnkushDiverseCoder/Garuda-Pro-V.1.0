@@ -35,7 +35,6 @@ import journal
 import journal_notes
 import kite_client as kite
 import dhan_client
-import swing_trades
 import market_hours as mh
 
 router = APIRouter()
@@ -62,14 +61,6 @@ def _names() -> dict:
 
 def _scan(hid: str):
     """What the linked scan said, and how the evening checker scored it."""
-    if str(hid).startswith("swing:"):           # a Swing Scan pick (swing_trades.py)
-        p = swing_trades.get(hid)
-        if not p:
-            return {"id": hid, "missing": True}
-        st = p.get("status")
-        return {"id": hid, "title": f"Swing Scan — {p['symbol']} ({p['setup']})", "name": "Swing Scan",
-                "when": p["date"], "side": "swing", "target": p["symbol"], "decision": f"BUY above ₹{p['entry']:,}",
-                "result": st if st in ("win", "loss", "flat") else None, "result_pnl": None, "result_how": p.get("note")}
     r = history.get(hid)
     if not r:
         return {"id": hid, "missing": True}
@@ -297,33 +288,9 @@ def journal_export(request: Request, start: str = "", end: str = "", status: str
                     headers={"Content-Disposition": f'attachment; filename="Garuda_Trade_Journal_{safe}_{mh.today_ist().isoformat()}.xlsx"'})
 
 
-def _from_swing(request: Request, hid: str):
-    """A Swing Scan pick → a new Swing trade: buy-above price, stop, target, and
-    a quantity that risks the member's own risk % of capital (if set)."""
-    p = swing_trades.get(hid)
-    if not p:
-        return {"error": "That swing pick was not found."}
-    qty = 1
-    try:
-        st = journal.settings(_me(request).get("id"))
-        cap, pct = float(st.get("capital") or 0), float(st.get("risk_pct") or 2)
-        if cap and p["entry"] > p["stop_loss"]:
-            qty = max(1, int(cap * pct / 100 // (p["entry"] - p["stop_loss"])))
-    except Exception:
-        pass
-    return {"prefill": {"underlying": p["symbol"], "segment": "Equity", "style": "Swing", "strategy": f"Swing {p['setup']}",
-                        "legs": [{"symbol": p["symbol"], "instrument": "EQ", "side": "BUY", "qty": qty, "entry": p["entry"], "exit": None}],
-                        "entry_at": datetime.datetime.now().isoformat(timespec="minutes"),
-                        "stop_loss": p["stop_loss"], "target": p["target"], "risk_inr": round((p["entry"] - p["stop_loss"]) * qty, 2),
-                        "scan_id": hid, "scan_followed": "followed", "source": "Scan"},
-            "scan": _scan(hid)}
-
-
 @router.get("/api/journal/from-scan/{hid}")
 def journal_from_scan(request: Request, hid: str):
     """A new trade filled in from a scan report (legs, quantity, stop, target)."""
-    if hid.startswith("swing:"):
-        return _from_swing(request, hid)
     r = history.get(hid)
     if not r:
         return {"error": "That scan report was not found."}

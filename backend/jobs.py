@@ -4,8 +4,6 @@ One thread, waking every 30 seconds:
 
   every minute            market bells due now · phone alerts for new bell items
   12:30 and 15:35         open-trade watch (swing / positional trades)
-  from 15:50              swing scan (once a day; retried until 18:00 if Zerodha
-                          was not connected)
   15:40, then every 15 min best / worst / if-held for today's closed intraday
           until 20:00         journal trades (and any still waiting from the week)
   16:05                   holdings events
@@ -72,23 +70,6 @@ def _feed_for(uid: str) -> list:
     return notifications.feed(uid, role, names)["items"]
 
 
-def _swing() -> str:
-    import kite_client as kite
-    import swing_trades
-    if not kite.is_connected(uid="admin").get("connected"):
-        return "waiting for the Admin's Zerodha login"
-    r = swing_trades.run("auto")
-    if r.get("ok"):
-        _mark("swing")
-        import alerts
-        n = r.get("found", 0)
-        for uid in _users():
-            alerts.add(uid, "swing", f"📊 Swing scan ready — {n} pick{'s' if n != 1 else ''} for tomorrow",
-                       "Breakout and pullback stocks with buy-above, stop loss and target", "/app/swing",
-                       key=f"swing:{r.get('day')}")
-    return str(r)
-
-
 def _review_reminder() -> str:
     import alerts
     wk = (mh.today_ist() - __import__("datetime").timedelta(days=5)).isoformat()   # this week's Monday
@@ -120,8 +101,6 @@ def _loop():
                 _mark("watch1"); _run("trade-watch", trade_watch.check)
             if trading and "15:35" <= hm < "18:00" and not _done("watch2"):
                 _mark("watch2"); _run("trade-watch", trade_watch.check)
-            if trading and "15:50" <= hm < "18:00" and not _done("swing") and now.minute % 10 == 0:
-                _run("swing-scan", _swing)
             if trading and "15:40" <= hm < "20:00" and now.minute % 15 == 10 and last_table != hm:
                 last_table = hm
                 import trade_excursion

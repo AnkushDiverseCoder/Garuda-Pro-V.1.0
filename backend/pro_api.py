@@ -5,8 +5,6 @@ pro_api.py — routes for the 14 Dec 2026 additions:
              POST /api/push/subscribe | /api/push/unsubscribe | /api/push/kinds | /api/push/test
              POST /api/bells                      my bell times / on-off
   Scorecard  GET  /api/scorecard?period=1m|3m|12m|all&instrument=
-  Swing      GET  /api/swing                      latest picks, picks being followed, closed ones
-             POST /api/admin/swing/run            run it now (Admin)
   Backup     GET  /api/admin/backup               download a fresh backup (.zip)
              GET  /api/admin/backups              nightly backups kept on the server
              GET  /api/admin/backups/{name}       download one of them
@@ -21,7 +19,6 @@ import bells
 import jobs
 import push
 import scorecard
-import swing_trades
 
 router = APIRouter()
 
@@ -66,17 +63,6 @@ def bells_save(request: Request, payload: dict = Body(...)):
 @router.get("/api/scorecard")
 def scorecard_get(period: str = "3m", instrument: str = ""):
     return scorecard.build(period if period in ("1m", "3m", "12m", "all") else "3m", instrument)
-
-
-# ---------------- swing scan ----------------
-@router.get("/api/swing")
-def swing_get():
-    return swing_trades.today_view()
-
-
-@router.post("/api/admin/swing/run")
-def swing_run(request: Request):
-    return swing_trades.start(_uid(request))
 
 
 # ---------------- backup (Admin — the /api/admin/ gate) ----------------
