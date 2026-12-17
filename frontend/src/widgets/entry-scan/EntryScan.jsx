@@ -57,7 +57,8 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
             <span className="flex flex-wrap items-center gap-1.5">
               <Badge variant={h.tone} title={h.qty}>{cfg.hi} {h.label}</Badge>
               <Badge variant={s.tone} title={s.text}>{a.status === 'entry' && a.entry ? `ENTRY · ${KINDS[a.entry.kind]?.split(' (')[0]}` : s.label}</Badge>
-              {x.price_tag && PRICE_TAGS[x.price_tag] && <Badge variant={PRICE_TAGS[x.price_tag].tone}>{PRICE_TAGS[x.price_tag].label}</Badge>}
+              {showPlan && a.entry.strong_weekly && <Badge variant="yellow" title="The week this entry came in had momentum above 80 and rising. In the test these pullbacks earned about twice as much per trade.">Strong weekly trend</Badge>}
+              {x.price_tag && PRICE_TAGS[x.price_tag] &&<Badge variant={PRICE_TAGS[x.price_tag].tone}>{PRICE_TAGS[x.price_tag].label}</Badge>}
               {tr && a.track.status !== 'open' && <Badge variant={tr.tone}>Last signal: {tr.label}</Badge>}
               {a.track?.slow && <Badge variant="muted" title="Target not reached for a long time. The test showed a forced time exit lowers profit — your call.">Slow trade</Badge>}
             </span>
@@ -81,6 +82,7 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
                 Stop: 2nd swing low {rs(a.entry.stop_second)} · nearest swing low {rs(a.entry.stop_nearest)} → used {rs(a.entry.stop)} (−{fmtIn(a.entry.risk_pct, 1)}%).
                 Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {a.entry.qty}.
               </p>
+              {a.entry.strong_weekly && <p className="mt-1"><b>Strong weekly trend:</b> the closed week at entry had Fast momentum above 80 and the Slow line rising — in the test these entries earned about twice as much per trade.</p>}
               {a.track && (
                 <p className="mt-1">
                   {a.track.status === 'open'
@@ -177,6 +179,7 @@ export function EntryScan({ className }) {
           <li><b>Momentum lines:</b> Fast = RSI (9), Signal = its 3-period EMA, Slow = its 21-period WMA. <b>Higher timeframe</b> (closed candle): Fast &gt; Signal &gt; Slow below 50 = STARTED → 33% quantity; all three above 50 = CONFIRMED → full quantity; otherwise no trade.</li>
           <li><b>Pullback buy:</b> higher CONFIRMED; lower momentum dipped (Fast &lt; Signal &lt; Slow) while staying above 50, then turned back to Fast &gt; Signal &gt; Slow.</li>
           <li><b>Aggressive entry:</b> higher CONFIRMED; lower momentum turned to Fast &gt; Signal &gt; Slow below 50. <b>Small entry:</b> higher only STARTED.</li>
+          <li><b>Strong weekly trend</b> (Weekly → Daily only): the entry came while the last closed week had Fast above 80 and the Slow line rising. Information only — the rules do not change.</li>
           <li><b>Trend filter:</b> close above the 200 EMA, or the short-term trend up. An entry counts up to 5 candles after the turn.</li>
           <li><b>Stop:</b> 2nd swing low (nearest if the 2nd is more than 35% away). <b>Targets</b> 1:3 and 1:5 — trail with each new higher swing low.</li>
           <li><b>Exit:</b> stop hit, higher momentum Fast and Signal both fall below 50 (a turn down that stays above 50 is only a rest — hold), or the weekly trend turns down. If the trade started with the higher lines below 50, it exits on Fast &lt; Signal &lt; Slow until they have been above 50. A dip that goes below 50 but turns above 50 is not an entry (no edge in the test).</li>

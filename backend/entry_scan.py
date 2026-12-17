@@ -30,6 +30,8 @@ M→W +0.91R → +1.31R a trade, W→D +0.43R → +0.65R. A trade that started w
 below 50 keeps the old exit, Red < Green < Blue, until they have been above 50),
 KISS weekly verdict BEARISH, and a "slow trade" note (the test showed a forced time exit LOWERS
 profit, so it is a note only). Test: backtests/myanalysis_bt/part2_owner_bt.py.
+Tag (17 Dec 2026, Weekly → Daily only): "strong weekly" = entry while the last closed week has
+RSI > 80 and a rising WMA — about twice the R a trade in the test; information only.
 """
 import datetime as dt
 import json
@@ -319,6 +321,13 @@ def _lower_status(lo, hi, hmap, i) -> str:
     return "pullback"
 
 
+def _strong_weekly(W, k) -> bool:
+    """Tag for Weekly → Daily entries (17 Dec 2026): last closed week's RSI above 80 and its
+    WMA rising. Tested in backtests/myanalysis_bt/part2_mtf_bt.py: Strong list +1.14R a trade,
+    win 50% vs +0.59R, 36% without (both 2014-19 and 2020-26); a tag only, rules unchanged."""
+    return k >= 1 and None not in (W["R"][k], W["B"][k], W["B"][k - 1]) and W["R"][k] > 80 and W["B"][k] > W["B"][k - 1]
+
+
 def _lines(x, i) -> dict | None:
     if i < 0 or None in (x["R"][i], x["G"][i], x["B"][i]):
         return None
@@ -343,6 +352,8 @@ def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | Non
         entry = _plan(lo, *last)
         if entry:
             entry["ago"] = i - last[0]
+            if pair == "wd":
+                entry["strong_weekly"] = _strong_weekly(hi, hmap[last[0]])
             track = _track(lo, hi, hmap, wv, last[0], entry, maxhold, slow)
     status = _lower_status(lo, hi, hmap, i)
     if entry and track and track["status"] == "open" and entry["ago"] <= FRESH and _leg(lo, i):
