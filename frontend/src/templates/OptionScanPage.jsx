@@ -3,7 +3,7 @@ import { Loader2, Play, ShieldCheck } from 'lucide-react'
 import { Alert, Button, Card, Skeleton, Tabs, TabsList, TabsTrigger } from '@/components/ui'
 import { KiteGate, PanchangNote, SymbolPicker } from '@/components/common'
 import { useFnoStocks, useOptionScan } from '@/hooks/useOptionScan'
-import { OptionReport, ScanTiming } from '@/widgets'
+import { OptionReport, ReportChartCheck, ScanTiming } from '@/widgets'
 
 /* The ONE page for Options Buying and Options Selling (intraday). A page only
    passes a config: { side, title, intro, notice }. Four tabs, same logic. */
@@ -55,6 +55,7 @@ function ScanTab({ side, tab, symbol = '' }) {
       )}
       {error && !running && <Alert tone="danger" title={error} />}
       {loading && <Skeleton className="h-72 w-full rounded-2xl" />}
+      {result && <ReportChartCheck result={result} />}
       {result && <OptionReport result={result} />}
       {!result && !running && !error && !loading && (
         <p className="px-1 text-sm text-muted-foreground">No {tab.label} scan yet. The first report will stay here for the whole team until the next scan.</p>

@@ -5,6 +5,7 @@ pro_api.py — routes for the 14 Dec 2026 additions:
              POST /api/push/subscribe | /api/push/unsubscribe | /api/push/kinds | /api/push/test
              POST /api/bells                      my bell times / on-off
   Scorecard  GET  /api/scorecard?period=1m|3m|12m|all&instrument=
+  Momentum   GET  /api/pro/momentum?id=            1-hour + 5-min momentum at a scan's time (information only)
   Backup     GET  /api/admin/backup               download a fresh backup (.zip)
              GET  /api/admin/backups              nightly backups kept on the server
              GET  /api/admin/backups/{name}       download one of them
@@ -17,6 +18,7 @@ from fastapi.responses import FileResponse, Response
 import backup
 import bells
 import jobs
+import momentum_check
 import push
 import scorecard
 
@@ -57,6 +59,12 @@ def push_test(request: Request):
 @router.post("/api/bells")
 def bells_save(request: Request, payload: dict = Body(...)):
     return {"bells": bells.save(_uid(request), payload.get("bells") or [])}
+
+
+# ---------------- momentum check beside an option report (information only) ----------------
+@router.get("/api/pro/momentum")
+def momentum(request: Request, id: str):
+    return momentum_check.check(id, _uid(request))
 
 
 # ---------------- scan scorecard ----------------

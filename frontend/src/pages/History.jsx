@@ -4,7 +4,7 @@ import { Alert, Button, Skeleton } from '@/components/ui'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { downloadPdf } from '@/lib/pdf'
 import { useHistoryItem, useHistoryList } from '@/hooks/useHistory'
-import { HistoryList, OptionReport, ScanReport } from '@/widgets'
+import { HistoryList, OptionReport, ReportChartCheck, ScanReport } from '@/widgets'
 
 /* Scan History (owner, 11 Dec 2026): every team member's saved scans, open
    any report in the Pro layout, PDF for everyone, delete for the Admin only.
@@ -19,6 +19,7 @@ function SavedReport({ id, print, onBack }) {
       <Button variant="outline" size="sm" onClick={onBack}><ArrowLeft />Back to Scan History</Button>
       {state === 'loading' && <Skeleton className="h-96 w-full rounded-2xl" />}
       {(state === 'error' || state === 'offline') && <Alert tone="danger" title={error} />}
+      {data && isOption && !print && <ReportChartCheck result={{ ...data, ...data.meta }} />}
       {data && isOption && <OptionReport autoPrint={print} result={{ ...data, ...data.meta, label: data.title, run_at: data.created_at, run_by_name: data.user_name }} />}
       {data && !isOption && <ScanReport title={`${data.scan_name} — ${data.title}`} markdown={data.report_md} note={`${data.date} · ${data.time} · ${data.user_name}`} />}
     </div>

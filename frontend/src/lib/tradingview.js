@@ -65,13 +65,39 @@ export function tvSymbol(name) {
 }
 
 /* Timeframes, for the scans that mean a particular one. */
-export const TV_INTERVAL = { '1hour': '60', hourly: '60', '75': '75', daily: 'D', weekly: 'W', monthly: 'M' }
+export const TV_INTERVAL = { '5min': '5', '15min': '15', '1hour': '60', hourly: '60', '75': '75', daily: 'D', weekly: 'W', monthly: 'M' }
 
 export function tvUrl(name, tf) {
   const sym = tvSymbol(name)
   if (!sym) return null
   const iv = tf ? `&interval=${TV_INTERVAL[tf] || 'D'}` : ''
   return `https://in.tradingview.com/chart/?symbol=${encodeURIComponent(sym)}${iv}`
+}
+
+/* One option contract → its TradingView chart (owner, 17 Dec 2026).
+   TradingView writes an Indian option as UNDERLYING + YYMMDD + C|P + strike:
+   NSE:NIFTY261222P25700, NSE:BANKNIFTY261229P58000, NSE:ITC261229C400,
+   NSE:BAJAJ_AUTO261229C9000 (a dash becomes _), and SENSEX options are listed
+   under BSX: BSE:BSX261224C84000. Each form was opened and loaded a live chart
+   before it was written here. A name with "&" (M&M) could not be confirmed, so
+   it gets no link. */
+const TV_OPTION_ROOT = { NIFTY: 'NSE:NIFTY', 'NIFTY 50': 'NSE:NIFTY', BANKNIFTY: 'NSE:BANKNIFTY', 'NIFTY BANK': 'NSE:BANKNIFTY', SENSEX: 'BSE:BSX' }
+
+export function tvOptionSymbol(underlying, expiry, strike, type) {
+  const u = String(underlying || '').trim().toUpperCase()
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(expiry || ''))
+  const k = Number(strike)
+  const cp = { CE: 'C', PE: 'P', C: 'C', P: 'P', CALL: 'C', PUT: 'P' }[String(type || '').trim().toUpperCase()]
+  if (!u || !m || !(k > 0) || !cp || u.includes('&')) return null
+  const root = TV_OPTION_ROOT[u] || (/^[A-Z0-9-]+$/.test(u) ? `NSE:${u.replace(/-/g, '_')}` : null)
+  if (!root) return null
+  return `${root}${m[1].slice(2)}${m[2]}${m[3]}${cp}${+k.toFixed(2)}`
+}
+
+export function tvOptionUrl(underlying, expiry, strike, type, tf = '5min') {
+  const sym = tvOptionSymbol(underlying, expiry, strike, type)
+  if (!sym) return null
+  return `https://in.tradingview.com/chart/?symbol=${encodeURIComponent(sym)}&interval=${TV_INTERVAL[tf] || '5'}`
 }
 
 /* ------------------------------------------------------------------ watchlists

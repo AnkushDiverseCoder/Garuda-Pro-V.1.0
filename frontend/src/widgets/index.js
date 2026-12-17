@@ -88,3 +88,4 @@ export * from './settings-alerts/AlertSettings' // 14 Dec 2026 — phone alerts
 export * from './settings-bells/MarketBells'
 export * from './settings-backup/BackupCard'
 export * from './scan-scorecard/ScanScorecard'
+export * from './report-chart-check/ReportChartCheck'
