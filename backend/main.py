@@ -35,7 +35,7 @@ Endpoints:
     /api/calc/…                         -> Calculator: saved plans, lot size, previous day, margin (see calc_api.py)
     GET  /api/option-chain/underlyings  -> indices + every F&O stock
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
-    GET  /api/dashboard/scans           -> team's latest scan per tab + this month's results
+    GET  /api/dashboard/scans           -> one person's (or ?member=all team) latest scan per tab + month results
     GET  /api/dashboard/indices         -> live index tiles + market phase
     GET  /api/notifications | POST /api/notifications/seen -> the bell (scans, results, reminders, alerts)
     GET  /api/dashboard/session         -> Market Session card: NIFTY day, opening range, expiry, holidays
@@ -113,6 +113,7 @@ import history
 import option_scan
 import option_data
 import scan_ledger
+import scan_board
 import scan_results
 import option_chain
 import journal
@@ -641,34 +642,16 @@ def oc_chain(u: str = "NIFTY", expiry: str = ""):
 
 
 @app.get("/api/dashboard/scans")
-def dashboard_scans():
-    """Dashboard (owner 11 Dec 2026): the team's latest report on every
-    Buying / Selling tab (with its evening result) + this month's scan results
-    (won / lost, hit ratio, net P&L) — for every team member."""
-    names = _user_names()
-    by_id = {r.get("id"): r for r in history._read()}
-    tabs = []
-    for side in ("buying", "selling"):
-        for target in ("NIFTY", "BANKNIFTY", "SENSEX", "STOCK"):
-            p = option_scan.latest(side, target)
-            if not p:
-                tabs.append({"side": side, "target": target, "found": False})
-                continue
-            card = p.get("card") or {}
-            rec = by_id.get(p.get("history_id")) or {}
-            tabs.append({"side": side, "target": target, "found": True, "label": p.get("label") or p.get("title"),
-                         "decision": card.get("decision") or p.get("decision") or "",
-                         "headline": card.get("headline") or "", "run_at": p.get("run_at") or "",
-                         "run_by": p.get("run_by_name") or names.get(p.get("run_by"), p.get("run_by") or ""),
-                         "probs": card.get("probabilities") or p.get("probs") or {}, "best": p.get("best"),
-                         "legs": ((card.get("trade") or {}).get("legs") or []),
-                         "result": (rec.get("meta") or {}).get("result"), "history_id": p.get("history_id")})
-    today = market_hours.today_ist()
-    start = today.replace(day=1).isoformat()
-    rows = [scan_ledger.row(r, names) for r in scan_ledger.select(start, today.isoformat())]
-    s = scan_ledger.summary(rows)
-    s.pop("by", None)
-    return {"tabs": tabs, "month": {**s, "label": today.strftime("%B %Y"), "start": start, "end": today.isoformat()}}
+def dashboard_scans(request: Request, member: str = ""):
+    """Dashboard (owner 17 Dec 2026): Today's scans + this month's scan results
+    for ONE person — the one looking by default; ?member=<id> for a teammate,
+    ?member=all for the whole team. Each tab also lists who else scanned it today."""
+    try:
+        people = auth.list_users()
+    except Exception:
+        people = []
+    names = {u["id"]: u.get("name") or u["id"] for u in people}
+    return scan_board.board(member, _uid(request), names, people)
 
 
 @app.get("/api/dashboard/indices")

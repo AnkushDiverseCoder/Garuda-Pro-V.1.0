@@ -2,23 +2,29 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Card, Skeleton } from '@/components/ui'
+import { PersonPicker } from '@/components/common'
 import { useScanBoard } from '@/hooks/useScanBoard'
 
 const rs = (v) => (v == null ? '—' : `${v < 0 ? '−' : v > 0 ? '+' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`)
 
-/* This month's scan results for the whole team: scans, trades, won / lost,
+/* This month's scan results for ONE person (owner, 17 Dec 2026: the person
+   looking by default; the picker shows a teammate or the whole team — the
+   same pick as Today's scans): scans, trades, won / lost,
    hit ratio and net P&L (before charges), filled in each evening at 3:45 pm.
    `analysisLink` adds the Admin's link to Scan Analysis. */
 export function ScanMonth({ analysisLink = false, className }) {
-  const { month: m, state } = useScanBoard()
+  const { month: m, state, people, member, setMember } = useScanBoard()
+  const person = people.find((p) => p.id === member)
+  const whose = member === 'all' ? 'whole team' : person ? person.name : 'your scans'
   const n = (m?.won || 0) + (m?.lost || 0)
   return (
     <Card className={cn('p-5 sm:p-6', className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-semibold"><Trophy className="size-5" />Scan results</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{m?.label || 'This month'} · whole team · checked on real prices</p>
+          <p className="mt-1 text-xs text-muted-foreground">{m?.label || 'This month'} · {whose} · checked on real prices</p>
         </div>
+        <PersonPicker people={people} value={member} onChange={setMember} />
         {analysisLink && <Link to="/app/history/analysis" className="flex items-center gap-1 text-xs font-semibold hover:underline">Analysis<ArrowUpRight className="size-3.5" /></Link>}
       </div>
       {!m && state === 'loading' ? <Skeleton className="mt-4 h-40 w-full rounded-xl" /> : (
