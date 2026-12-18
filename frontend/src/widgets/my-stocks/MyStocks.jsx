@@ -1,0 +1,190 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Briefcase, ChevronRight, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import {
+  Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label, Skeleton,
+} from '@/components/ui'
+import { MyStockDialog, PersonPicker, SignedNum, TvLink, fmtIn } from '@/components/common'
+import { STEPS, dayText, pairOf, useMyStocks } from '@/hooks/useMyStocks'
+
+/* My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026): the stocks I bought, each with
+   its next step after the close. Each person sees their own; the Admin can pick a person. */
+const rs = (v, d = 2) => (v == null ? '—' : `₹${fmtIn(v, d)}`)
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+
+function SellDialog({ row, onClose, onSell }) {
+  const [f, setF] = useState({ date: today(), qty: '', price: '' })
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (k) => (e) => setF((o) => ({ ...o, [k]: e.target.value }))
+  const go = async () => {
+    if (!(Number(f.qty) > 0) || !(Number(f.price) > 0)) return setErr('Please fill in quantity and price.')
+    setBusy(true)
+    const res = await onSell(row.id, { ...f, qty: Number(f.qty), price: Number(f.price) })
+    setBusy(false)
+    if (res?.error || res?._error) return setErr(res.error || 'Could not save — please try again.')
+    onClose()
+  }
+  const pnl = Number(f.qty) > 0 && Number(f.price) > 0 ? (Number(f.price) - row.price) * Number(f.qty) : null
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Sold {row.symbol}</DialogTitle>
+          <DialogDescription>You hold {fmtIn(row.left)} shares bought at {rs(row.price)}. Record a part or full sale.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 space-y-1"><Label htmlFor="sd-date">Date</Label><Input id="sd-date" type="date" max={today()} value={f.date} onChange={set('date')} /></div>
+          <div className="space-y-1">
+            <Label htmlFor="sd-qty">Quantity</Label>
+            <Input id="sd-qty" type="number" min="1" max={row.left} value={f.qty} onChange={set('qty')} />
+            <button type="button" className="text-xs underline" onClick={() => setF((o) => ({ ...o, qty: String(row.left) }))}>All {fmtIn(row.left)}</button>
+          </div>
+          <div className="space-y-1"><Label htmlFor="sd-price">Price (₹)</Label><Input id="sd-price" type="number" step="0.05" min="0" value={f.price} onChange={set('price')} /></div>
+        </div>
+        {pnl != null && <p className="mt-3 text-sm">Profit / loss on this sale (₹): <SignedNum v={pnl} d={0} className="font-semibold" /></p>}
+        {err && <p className="mt-3 text-sm text-danger" role="alert">{err}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={go} disabled={busy}>{busy && <Loader2 className="animate-spin" />}Save sale</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Row({ r, mine, member, onEdit, onSell, onDelete }) {
+  const p = pairOf(r.pair)
+  const c = r.check || {}
+  const s = STEPS[c.step]
+  const href = `/app/analysis/mine/stock/${r.id}${member && member !== 'all' ? `?member=${member}` : r.owner && !mine ? `?member=${r.owner}` : ''}`
+  return (
+    <div className={cn('flex items-stretch rounded-2xl border border-border/70 bg-card', r.closed && 'opacity-70')}>
+      <Link to={href} className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-1.5 p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(9rem,1.2fr)_1fr_1fr_1fr_minmax(11rem,1.6fr)] sm:items-center">
+        <span className="min-w-0">
+          <span className="flex items-center gap-1"><b className="truncate">{r.symbol}</b><TvLink name={r.symbol} tf={p.tvTf} /></span>
+          <span className="block truncate text-xs text-muted-foreground">{p.label} · {p.tf}{r.owner_name && !mine ? ` · ${r.owner_name}` : ''}</span>
+        </span>
+        <span className="tabular-nums">
+          <span className="block text-xs text-muted-foreground">Bought {dayText(r.buy_date)}</span>
+          {fmtIn(r.left)} × {rs(r.price)}
+        </span>
+        <span className="tabular-nums">
+          <span className="block text-xs text-muted-foreground">{c.as_of ? `Close ${dayText(c.as_of)}` : 'Price now'}</span>
+          {c.close != null ? rs(c.close) : '—'}
+        </span>
+        <span className="tabular-nums">
+          <span className="block text-xs text-muted-foreground">{r.closed ? 'Booked P&L' : 'P&L'}</span>
+          {r.closed ? <SignedNum v={r.booked} d={0} /> : c.close != null ? <><SignedNum v={r.open_pnl} d={0} /> <span className="text-xs text-muted-foreground">({r.open_pct >= 0 ? '+' : '−'}{fmtIn(Math.abs(r.open_pct), 1)}%)</span></> : '—'}
+        </span>
+        <span className="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-1">
+          {r.closed ? <Badge variant="muted">Sold</Badge>
+            : s ? <Badge variant={s.tone}>{s.label}</Badge>
+              : <Badge variant="muted">Next step: after the next check</Badge>}
+          {!r.closed && <span className="text-xs text-muted-foreground tabular-nums">Stop <b className="text-danger">{rs(r.stop)}</b></span>}
+          {!r.closed && s && !r.fresh && <span className="text-[11px] text-muted-foreground">not updated today</span>}
+          {!r.strong && <Badge variant="sand" title="The rules were tested on Strong companies only">Not a Strong company</Badge>}
+        </span>
+      </Link>
+      <div className="flex items-center gap-1 pr-2">
+        {mine && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={`Actions for ${r.symbol}`}><MoreHorizontal /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {!r.closed && <DropdownMenuItem onSelect={() => onSell(r)}>Sold (part or full)</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => onEdit(r)}>Edit</DropdownMenuItem>
+              <DropdownMenuItem destructive onSelect={() => onDelete(r)}>Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </div>
+    </div>
+  )
+}
+
+export function MyStocks({ className }) {
+  const [member, setMember] = useState('')
+  const m = useMyStocks(member)
+  const [dlg, setDlg] = useState(null)          // { edit } | {} for add
+  const [selling, setSelling] = useState(null)
+  const [deleting, setDeleting] = useState(null)
+  const [showSold, setShowSold] = useState(false)
+  const mine = !member
+  const t = m.totals
+  const rows = m.rows.filter((r) => showSold || !r.closed)
+
+  return (
+    <Card className={cn('p-4 sm:p-6', className)}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Part 3 — My Stocks</h3>
+        {m.people.length > 0 && <PersonPicker people={m.people} value={member} onChange={setMember} teamLabel="Whole team" />}
+        {mine && <Button size="sm" onClick={() => setDlg({})}><Plus />Add a stock</Button>}
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Stocks you bought, with one next step after each close: hold, exit or book profit. It uses the same rules as the Part 2 test.
+        Use “I bought this” on a Part 2 ENTRY, or add any NSE stock here.
+      </p>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {[['Money invested', rs(t.invested, 0)], ['Value now', rs(t.value, 0)],
+          ['Open P&L', <SignedNum key="p" v={t.open_pnl || 0} d={0} />], ['Need action today', `${t.act || 0} of ${t.open || 0}`]].map(([k, v]) => (
+          <div key={k} className="rounded-2xl bg-muted/60 p-3">
+            <p className="text-xs text-muted-foreground">{k}</p>
+            <p className="text-lg font-semibold tabular-nums">{v}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
+        <span className="mr-auto">
+          {m.building ? `Working out the next step: ${m.done} of ${m.total || '…'} stocks…`
+            : m.checkedAt ? `Next step worked out ${m.checkedAt} IST` : 'Next step not worked out yet.'}
+          {t.booked ? <> · booked P&L <SignedNum v={t.booked} d={0} /></> : null}
+        </span>
+        <Button variant="outline" size="sm" onClick={m.check} disabled={m.building}>
+          {m.building ? <Loader2 className="animate-spin" /> : <RefreshCw />}Check now
+        </Button>
+      </div>
+      {m.note && <p className="mt-2 text-sm text-muted-foreground">{m.note}</p>}
+
+      <div className="mt-3 space-y-2">
+        {m.state === 'loading' && !m.rows.length && <Skeleton className="h-32 w-full rounded-2xl" />}
+        {m.state !== 'loading' && !rows.length && (
+          <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">
+            {m.rows.length ? 'No open stock.' : mine ? 'No stock yet. Press “Add a stock”, or “I bought this” on a Part 2 ENTRY.' : 'No stock in this list.'}
+          </p>
+        )}
+        {rows.map((r) => (
+          <Row key={`${r.owner}:${r.id}`} r={r} mine={mine} member={member} onEdit={(x) => setDlg({ edit: x })} onSell={setSelling} onDelete={setDeleting} />
+        ))}
+      </div>
+      {t.closed > 0 && (
+        <button type="button" className="mt-2 text-sm underline" onClick={() => setShowSold((v) => !v)}>
+          {showSold ? 'Hide' : 'Show'} sold stocks ({t.closed})
+        </button>
+      )}
+
+      <MyStockDialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} edit={dlg?.edit} />
+      {selling && <SellDialog row={selling} onClose={() => setSelling(null)} onSell={m.sell} />}
+      {deleting && (
+        <Dialog open onOpenChange={(o) => !o && setDeleting(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete {deleting.symbol}?</DialogTitle>
+              <DialogDescription>This removes the stock and its step history from My Stocks. It cannot be undone. (If you sold it, use “Sold” instead, so the P&L is kept.)</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
+              <Button variant="danger" onClick={async () => { await m.remove(deleting.id); setDeleting(null) }}>Delete</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </Card>
+  )
+}

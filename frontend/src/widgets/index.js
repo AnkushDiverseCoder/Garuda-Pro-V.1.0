@@ -84,6 +84,8 @@ export * from './analysis-steps/AnalysisSteps'
 export * from './quality-list/QualityList'
 export * from './quality-changes/QualityChanges'
 export * from './entry-scan/EntryScan' // My Analysis Part 2 — ON TRIAL
+export * from './my-stocks/MyStocks' // My Analysis Part 3
+export * from './my-stock-detail/MyStockDetail'
 export * from './settings-alerts/AlertSettings' // 14 Dec 2026 — phone alerts
 export * from './settings-bells/MarketBells'
 export * from './settings-backup/BackupCard'

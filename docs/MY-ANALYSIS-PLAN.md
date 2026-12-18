@@ -23,8 +23,10 @@ Nothing new goes on screen as a rule until it is backtested; new tools start as 
 | Situation | Next step |
 |---|---|
 | Trend up | Hold, stop at … |
-| Reached 1:1 | Move the stop to cost |
-| Reached 1:3 | Book part, trail the rest (Fibonacci / swing lows) |
+| Reached 1:1 | Information only (moving the stop to cost was tested: −23 % profit) |
+| Reached 1:3 | Information only (booking half + trailing was tested: −20 to −24 % profit) |
+| Reached 1:5 | Book the profit |
+| Weekly trend turned down | Exit |
 | Higher momentum resting (bearish order above 50) | Information: "resting"; optional covered call (F&O, 1 lot+) |
 | Higher momentum below 50 (the tested exit) | Exit → pick a new Strong stock; or keep it with a collar (optional) |
 | Results before expiry | Protective put for the event |
@@ -32,6 +34,13 @@ Nothing new goes on screen as a rule until it is backtested; new tools start as 
 | Call in the money near expiry | Roll up and out, or let the shares go |
 | Stop hit | Exit, with the loss in ₹ |
 | Price falling | Never average down |
+
+- **Part 3A decisions (owner, 18 Dec 2026, "go with your suggestions"):** 3A gives stock-only next steps, first match wins:
+  stop hit → exit · higher momentum below 50 → exit, pick a new Strong stock · weekly trend down → exit · 1:5 → book ·
+  resting above 50 → hold · below buy price → hold, never average down · else hold. 1:1 and 1:3 = information only.
+  Bell when a stock's next step changes, to that person only. Stocks outside the Strong list allowed, with a tag.
+  The daily check (16:10, and on the first visit after the close) uses any connected Zerodha login; nobody connected →
+  "next step not updated today". Option rows of the table above come in 3B.
 
 - Covered call, collar and protective put are **optional tools with a Learn box**, never forced by a signal.
   Strikes: call at nearest resistance / biggest call OI, at least 5 % above; put at the 2nd swing low, at most 10 % below;
@@ -69,3 +78,5 @@ Nothing new goes on screen as a rule until it is backtested; new tools start as 
 | 18 Dec 2026 | Plan simplified (no Selling switch, no Company report) | Step 2 (Part 1 additions) started |
 | 18 Dec 2026 | Step 2 Part 1 additions built (`stock_tags.py`, `/api/analysis/tags`) | Best liquidity · Covered-call ready = F&O + average daily trade ≥ ₹200 Cr (28 Strong stocks today); lot size + 1-lot value; F&O ban today; next results date or SEBI due date; F&O filter. Live option open interest not checked (needs Zerodha). Waiting for the owner's check. |
 | 18 Dec 2026 | Step 3 Part 2 lines built | Test-result line per pair and per entry type; Fibonacci information line on each card (latest rise from the 60-candle low). Fibonacci appears after the next scan. Waiting for the owner's check. |
+| 18 Dec 2026 | Part 3 money-rules test (`backtests/myanalysis_bt/part3_stop_bt.py`, result `part3_stop_result.txt`; Strong list, 2014 → Oct 2026, live Part 2 exits) | Stop to cost at 1:1: Monthly→Weekly +1,044R → +802R, Weekly→Daily +2,480R → +1,903R (losers 48 % → 33 % but big winners cut). Book half at 1:3 + trail: +838R / +1,893R. Both: +655R / +1,424R. All NIFTY 500 the same. Owner: drop both; 1:1 and 1:3 information only. |
+| 18 Dec 2026 | Step 4 Part 3A built | My Stocks card on My Analysis (totals, Admin person picker, Add a stock / I bought this on Part 2 ENTRY cards, Edit / Sold part or full / Delete, Check now) + each stock's page (next step, Why, Learn, trade plan, momentum, Fibonacci, Part 1 facts, step history). Bell on a changed next step. Waiting for the owner's check. |

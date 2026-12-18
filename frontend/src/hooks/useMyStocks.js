@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import { req } from '@/lib/api'
+import { refreshShared, useShared } from './useShared'
+import { ENTRY_PAIRS } from './useEntryScan'
+
+/*
+  My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026) — the ONE place this logic lives
+  (server: backend/my_stocks.py). Each person keeps the stocks they bought; after the close
+  the server works out one next step per stock with the tested Part 2 exit rules.
+  Moving the stop to cost at 1:1 and booking half at 1:3 were tested and LOWERED profit,
+  so 1:1 and 1:3 are information only (backtests/myanalysis_bt/part3_stop_bt.py).
+*/
+export const pairOf = (key) => ENTRY_PAIRS.find((p) => p.key === key) || ENTRY_PAIRS[1]
+
+const rs = (v) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
+export const dayText = (t) => {
+  if (!t) return '—'
+  const d = new Date(t.length > 10 ? t : `${t}T00:00:00`)
+  const s = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+  return t.length > 10 ? `${s} ${t.slice(11, 16)}` : s
+}
+
+/* The next step: label, tone, Why (plain words) and Learn (what it means, why it matters). */
+export const STEPS = {
+  exit_stop: {
+    label: 'Exit — stop hit', tone: 'danger', action: true,
+    why: (r, c) => `On ${dayText(c.step_date)} the price came down to your stop ${rs(r.stop)}. The plan says exit and accept this loss of about ${rs(r.risk * r.left)}.`,
+    learn: 'A stop is the price where your reason for buying is proven wrong. Waiting for the price to come back is how a small, planned loss turns into a big one. The tested results already count every stop as a loss.',
+  },
+  exit_htf: {
+    label: 'Exit — higher momentum below 50', tone: 'danger', action: true,
+    why: (r, c, p) => `On ${dayText(c.step_date)} the ${p.hi.toLowerCase()} momentum Fast and Signal lines both fell below 50. The bigger trend has lost its strength. Exit, and use the money for a new Strong stock with an ENTRY in Part 2.`,
+    learn: 'Momentum below 50 means sellers now control the bigger timeframe. In the test this was the exit that kept the most profit. It is also the moment when a wave count is usually complete, so it is a good time to move to a fresh stock.',
+  },
+  exit_trend: {
+    label: 'Exit — weekly trend turned down', tone: 'danger', action: true,
+    why: (r, c) => `On ${dayText(c.step_date)} the weekly trend turned down: the price closed below the weekly 200 EMA and the weekly trend line turned down.`,
+    learn: 'When the weekly trend turns down, the tide is going out for this stock. In the test, leaving here protected profit more often than it cut it.',
+  },
+  book5: {
+    label: 'Book the profit — 1:5 reached', tone: 'success', action: true,
+    why: (r, c) => `On ${dayText(c.step_date)} the price reached 1:5 (${rs(r.t5)}), five times the money you risked. Book the profit.`,
+    learn: 'A 1:5 trade pays for four losing trades. In the test, the 1:5 exit was one of the main sources of profit. Booking here keeps the gain safe.',
+  },
+  hold_resting: {
+    label: 'Hold — resting, not a sell', tone: 'sand', action: false,
+    why: (r, c, p) => `The ${p.hi.toLowerCase()} momentum turned down, but Fast and Signal are still above 50. This is a rest, not a sell. Keep your stop at ${rs(r.stop)}.`,
+    learn: 'Strong stocks rest often on the way up. In the test, selling at every rest earned much less than holding until momentum fell below 50.',
+  },
+  hold_below: {
+    label: 'Hold — below your buy price', tone: 'muted', action: false,
+    why: (r) => `The price is below your buy price ${rs(r.price)}, but the stop ${rs(r.stop)} is not hit and no exit rule has fired. Hold, with the stop at ${rs(r.stop)}.`,
+    learn: 'Never buy more to bring your average price down. If the plan is wrong, the stop takes you out with a small loss. Averaging down turns a small loss into a large one.',
+  },
+  hold: {
+    label: 'Hold', tone: 'neutral', action: false,
+    why: (r) => `All is in order: the stop ${rs(r.stop)} is not hit, the higher momentum is above 50, and the weekly trend is not down. Hold, with the stop at ${rs(r.stop)}.`,
+    learn: 'Most of the profit in the test came from a few trades held for a long time. Holding while the rules say “hold” is how those trades happen.',
+  },
+}
+
+export const HTF_WORDS = { confirmed: 'CONFIRMED', started: 'STARTED', down: 'below 50', resting: 'resting above 50', mixed: 'not ready', none: 'no data' }
+
+/* Notes under the next step (information only). */
+export function stepNotes(r) {
+  const c = r.check || {}
+  const n = []
+  if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
+  if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
+  if (c.results_soon) n.push(`Results on ${dayText(c.results)} — prices can jump either way around results.`)
+  if (c.slow) n.push('Slow trade — the target has not been reached for a long time. The test showed a forced time exit lowers profit, so the decision is yours.')
+  if (c.hit1) n.push(`1:1 (${rs(r.t1)}) was reached on ${dayText(c.hit1)}. Information only — moving the stop to cost here lowered profit in the test.`)
+  if (c.hit3) n.push(`1:3 (${rs(r.t3)}) was reached on ${dayText(c.hit3)}. Information only — booking half here lowered profit in the test.`)
+  return n
+}
+
+export function useMyStocks(member = '') {
+  const r = useShared(`analysis:mystocks:${member}`, () => req(`/api/analysis/mystocks${member ? `?member=${encodeURIComponent(member)}` : ''}`))
+  const d = r.data || {}
+  const building = !!d.building
+  useEffect(() => {
+    if (!building) return undefined
+    const id = setTimeout(() => r.reload({ quiet: true }), 3000)
+    return () => clearTimeout(id)
+  }, [building, d, r.reload]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [note, setNote] = useState('')
+  const check = async () => {
+    setNote('')
+    const res = await req('/api/analysis/mystocks/check', { method: 'POST', body: '{}' })
+    if (res && !res.started && res.note) setNote(res.note)
+    await r.reload({ quiet: true })
+  }
+  const run = async (p) => { const res = await p; await r.reload({ quiet: true }); return res }
+  return {
+    state: r.state, error: r.error || '', note: note || d.error || '', building, done: d.done || 0, total: d.total || 0,
+    rows: d.rows || [], totals: d.totals || {}, people: d.people || [], checkedAt: d.checked_at || '', check,
+    reload: r.reload,
+    sell: (id, body) => run(req(`/api/analysis/mystocks/${id}/sell`, { method: 'POST', body: JSON.stringify(body) })),
+    remove: (id) => run(req(`/api/analysis/mystocks/${id}`, { method: 'DELETE' })),
+  }
+}
+
+export function useMyStock(id, member = '') {
+  const r = useShared(`analysis:mystock:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}${member ? `?member=${encodeURIComponent(member)}` : ''}`))
+  return { state: r.state, error: r.error, data: r.data, reload: r.reload }
+}
+
+/* Add or edit one stock. Returns { row } or { error }. */
+export async function saveMyStock(body, id) {
+  const res = await req(`/api/analysis/mystocks${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })
+  if (!res || res._offline) return { error: 'The Garuda server is not reachable.' }
+  if (res._error) return { error: 'Could not save — please try again.' }
+  if (!res.error) { refreshShared('analysis:mystocks:'); if (id) refreshShared(`analysis:mystock:${id}:`) }
+  return res
+}
+
+export const suggestStop = (symbol, pair) =>
+  req(`/api/analysis/mystocks/suggest?symbol=${encodeURIComponent(symbol)}&pair=${pair}`)

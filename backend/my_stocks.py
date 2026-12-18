@@ -1,0 +1,426 @@
+"""my_stocks.py — My Analysis, Part 3A: manage what you bought (owner, 18 Dec 2026).
+
+Each person keeps their own list of stocks they bought (from a Part 2 ENTRY card or
+typed in by hand, any NSE stock). After the close the app works out ONE next step per
+stock with the same rules Part 2 was tested with (entry_scan._track), first match wins:
+
+  1  the price touched your stop                        → Exit (stop hit)
+  2  higher momentum Fast and Signal both below 50       → Exit, pick a new Strong stock
+  3  the weekly trend turned down                       → Exit
+  4  the price reached 1:5                              → Book the profit
+  5  higher momentum resting (bearish order above 50)   → Hold — resting, not a sell
+  6  price below your buy price                         → Hold, stop at … — never average down
+  7  otherwise                                          → Hold, stop at …
+
+NOT rules (tested 18 Dec 2026, backtests/myanalysis_bt/part3_stop_bt.py — both LOWERED
+profit by about a fifth): moving the stop to cost at 1:1, booking half at 1:3 and trailing.
+1:1 and 1:3 are shown as information only. Notes: results within 7 days, slow trade,
+not a Strong company, Daily → 75 min not tested.
+
+The check reads candles from Kite with any connected login (the viewer's first, then the
+Admin's, then any member's). When nobody is connected the list still shows, with
+"next step not updated today". A changed next step goes to that person's bell.
+"""
+import datetime as dt
+import json
+import re
+import threading
+import time
+import uuid
+from pathlib import Path
+
+import alerts
+import auth
+import config
+import ctx
+import entry_scan as es
+import kite_client as kite
+import market_hours as mh
+import quality_list
+import secure_store as ss
+import stock_tags
+
+_FILE = Path(config.data_path("my_stocks.json"))
+_lock = threading.Lock()
+_run_lock = threading.Lock()
+_state = {"building": False, "done": 0, "total": 0, "error": "", "checked_day": "", "checked_at": "", "by": ""}
+PAIRS = ("mw", "wd", "d75")
+KINDS = ("pullback", "aggressive", "small", "")
+STEPS = {   # key: (short words, is an action)
+    "exit_stop": ("Exit — stop hit", True),
+    "exit_htf": ("Exit — higher momentum below 50", True),
+    "exit_trend": ("Exit — weekly trend turned down", True),
+    "book5": ("Book the profit — 1:5 reached", True),
+    "hold_resting": ("Hold — resting, not a sell", False),
+    "hold_below": ("Hold — below your buy price", False),
+    "hold": ("Hold", False),
+}
+_SYM = re.compile(r"^[A-Z0-9&_-]{1,20}$")
+
+
+# ---------------------------------------------------------------- storage
+def _read() -> dict:
+    try:
+        return json.loads(_FILE.read_text(encoding="utf-8")) or {}
+    except Exception:
+        return {}
+
+
+def _write(d: dict) -> None:
+    ss.write_text_atomic(_FILE, json.dumps(d, ensure_ascii=False, separators=(",", ":")))
+
+
+def _num(v, name: str, positive: bool = True) -> float:
+    try:
+        x = float(v)
+    except Exception:
+        raise ValueError(f"{name}: please type a number.")
+    if positive and x <= 0:
+        raise ValueError(f"{name} must be more than 0.")
+    return x
+
+
+def _date(v, name: str = "Date") -> str:
+    s = str(v or "").strip()
+    try:
+        d = dt.date.fromisoformat(s[:10])
+    except Exception:
+        raise ValueError(f"{name}: please pick a date.")
+    if d > mh.today_ist():
+        raise ValueError(f"{name} cannot be in the future.")
+    return s[:16] if len(s) > 10 else s[:10]
+
+
+def _clean(p: dict, old: dict | None = None) -> dict:
+    o = dict(old or {})
+    if not old:
+        sym = re.sub(r"\s+", "", str(p.get("symbol") or "").upper()).removeprefix("NSE:")
+        if not _SYM.match(sym):
+            raise ValueError("Please type the NSE symbol, for example ITC or TCS.")
+        o["symbol"] = sym
+    if "pair" in p or not old:
+        o["pair"] = p.get("pair") if p.get("pair") in PAIRS else "wd"
+    if "kind" in p or not old:
+        o["kind"] = p.get("kind") if p.get("kind") in KINDS else ""
+    if "buy_date" in p or not old:
+        o["buy_date"] = _date(p.get("buy_date"), "Buy date")
+    if "price" in p or not old:
+        o["price"] = round(_num(p.get("price"), "Buy price"), 2)
+    if "qty" in p or not old:
+        o["qty"] = int(_num(p.get("qty"), "Quantity"))
+    if "stop" in p or not old:
+        o["stop"] = round(_num(p.get("stop"), "Stop"), 2)
+    if o["stop"] >= o["price"]:
+        raise ValueError("The stop must be below your buy price.")
+    if "note" in p or not old:
+        o["note"] = str(p.get("note") or "")[:300]
+    sold = sum(s["qty"] for s in o.get("sales", []))
+    if o["qty"] < sold:
+        raise ValueError(f"You have already sold {sold}; the quantity cannot be less than that.")
+    return o
+
+
+def _company(sym: str) -> str:
+    for r in (quality_list._read() or {}).get("rows") or []:
+        if r.get("symbol") == sym:
+            return r.get("company") or ""
+    return ""
+
+
+def add(uid: str, p: dict) -> dict:
+    row = _clean(p)
+    row.update(id=uuid.uuid4().hex[:10], company=_company(row["symbol"]), sales=[], steps=[], check=None,
+               created=mh.now_ist().isoformat(timespec="seconds"))
+    with _lock:
+        d = _read()
+        d.setdefault(uid, []).append(row)
+        _write(d)
+    start(uid, only=uid)
+    return row
+
+
+def edit(uid: str, sid: str, p: dict) -> dict:
+    with _lock:
+        d = _read()
+        rows = d.get(uid, [])
+        i = next((k for k, r in enumerate(rows) if r["id"] == sid), None)
+        if i is None:
+            raise KeyError("not found")
+        rows[i] = _clean(p, rows[i])
+        rows[i]["check"] = None if any(k in p for k in ("pair", "buy_date", "price", "stop")) else rows[i].get("check")
+        _write(d)
+        row = rows[i]
+    start(uid, only=uid)
+    return row
+
+
+def sell(uid: str, sid: str, p: dict) -> dict:
+    with _lock:
+        d = _read()
+        row = next((r for r in d.get(uid, []) if r["id"] == sid), None)
+        if not row:
+            raise KeyError("not found")
+        left = row["qty"] - sum(s["qty"] for s in row.get("sales", []))
+        q = int(_num(p.get("qty"), "Quantity sold"))
+        if q > left:
+            raise ValueError(f"You hold {left}; you cannot sell more than that.")
+        sale = {"date": _date(p.get("date"), "Sale date"), "qty": q, "price": round(_num(p.get("price"), "Sale price"), 2)}
+        row.setdefault("sales", []).append(sale)
+        row.setdefault("steps", []).append({"date": sale["date"], "step": "sold",
+                                            "text": f"Sold {q} at ₹{sale['price']:,.2f}" + (" — position closed" if q == left else "")})
+        _write(d)
+        return row
+
+
+def delete(uid: str, sid: str) -> bool:
+    with _lock:
+        d = _read()
+        rows = d.get(uid, [])
+        keep = [r for r in rows if r["id"] != sid]
+        if len(keep) == len(rows):
+            return False
+        d[uid] = keep
+        _write(d)
+        return True
+
+
+# ---------------------------------------------------------------- figures for the screen
+def _strong() -> set:
+    return {r["symbol"] for r in (quality_list._read() or {}).get("rows") or [] if r.get("grade") == "investable"}
+
+
+def view(row: dict, strong: set, owner: str = "", owner_name: str = "") -> dict:
+    sold = sum(s["qty"] for s in row.get("sales", []))
+    left = row["qty"] - sold
+    booked = sum((s["price"] - row["price"]) * s["qty"] for s in row.get("sales", []))
+    c = row.get("check") or {}
+    now = c.get("close")
+    open_pnl = (now - row["price"]) * left if now is not None and left > 0 else 0.0
+    risk = row["price"] - row["stop"]
+    return {**row, "owner": owner, "owner_name": owner_name, "left": left, "closed": left <= 0, "booked": booked,
+            "invested": row["price"] * left, "value": (now if now is not None else row["price"]) * left,
+            "open_pnl": open_pnl, "open_pct": (now - row["price"]) / row["price"] * 100 if now is not None else None,
+            "risk": risk, "t1": row["price"] + risk, "t3": row["price"] + 3 * risk, "t5": row["price"] + 5 * risk,
+            "strong": row["symbol"] in strong, "fresh": c.get("checked_day") == mh.today_ist().isoformat() or not _due_now(),
+            "step_label": STEPS.get(c.get("step"), ("", False))[0], "action": STEPS.get(c.get("step"), ("", False))[1]}
+
+
+def listing(viewer: str, member: str = "", admin: bool = False) -> dict:
+    d = _read()
+    strong = _strong()
+    try:
+        users = auth.list_users()
+    except Exception:
+        users = []
+    names = {u["id"]: u.get("name") or u["id"] for u in users}
+    who = viewer
+    if admin and member:
+        who = member
+    owners = list(d) if who == "all" else [who]
+    rows = [view(r, strong, o, names.get(o, o)) for o in owners for r in d.get(o, [])]
+    rows.sort(key=lambda r: (r["closed"], not r["action"], r["symbol"]))
+    live = [r for r in rows if not r["closed"]]
+    tot = {"invested": sum(r["invested"] for r in live), "value": sum(r["value"] for r in live),
+           "open_pnl": sum(r["open_pnl"] for r in live), "booked": sum(r["booked"] for r in rows),
+           "act": sum(1 for r in live if r["action"]), "open": len(live), "closed": len(rows) - len(live)}
+    people = []
+    if admin:
+        people = [{"id": u["id"], "name": names[u["id"]], "today": 0, "me": u["id"] == viewer}
+                  for u in users if u.get("active", True) or d.get(u["id"])]
+    last = _state["checked_at"] or _last_checked(d)
+    err = _state["error"]
+    if err.startswith("Next step not updated") and last.startswith(mh.stamp("%d %b %Y")):
+        err = ""                                  # today's check is already there
+    return {"rows": rows, "totals": tot, "people": people, "member": "all" if who == "all" else ("" if who == viewer else who),
+            "building": _state["building"], "done": _state["done"], "total": _state["total"], "error": err,
+            "checked_at": last, "due": _due_now()}
+
+
+def one(uid: str, sid: str) -> dict | None:
+    row = next((r for r in _read().get(uid, []) if r["id"] == sid), None)
+    if not row:
+        return None
+    q = next((r for r in (quality_list._read() or {}).get("rows") or [] if r.get("symbol") == row["symbol"]), None)
+    try:
+        tags = stock_tags.get()
+        tag = tags["tags"].get(row["symbol"]) or {}
+        note = tags.get("results_note", "")
+    except Exception:
+        tag, note = {}, ""
+    return {"row": view(row, _strong()), "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
+            "tags": tag, "results_note": note}
+
+
+def suggest(sym: str, pair: str) -> dict:
+    """Suggested stop for a stock typed in by hand: the Part 2 rule (2nd swing low; the
+    nearest if the 2nd is more than 35 % away), from candles already on the server."""
+    sym = str(sym or "").upper().strip()
+    pair = pair if pair in PAIRS else "wd"
+    try:
+        rows = json.loads((es._DIR / f"{sym}.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {"found": False}
+    if pair == "d75" or len(rows) < 60:
+        return {"found": False}
+    D = es._closed_daily(rows)
+    lo = es._prep(es._group(D, "W") if pair == "mw" else D)
+    i = lo["n"] - 1
+    e = lo["c"][i]
+    p = [v for v in es._pivots(lo, i) if v < e]
+    if not p:
+        return {"found": False}
+    s2 = p[1] if len(p) > 1 else None
+    stop = s2 if s2 and (e - s2) / e * 100 <= es.MAX_STOP else p[0]
+    return {"found": True, "stop": stop, "nearest": p[0], "second": s2, "close": e, "as_of": lo["t"][i],
+            "company": _company(sym)}
+
+
+def _last_checked(d: dict) -> str:
+    ts = [r["check"].get("checked_at", "") for rows in d.values() for r in rows if r.get("check")]
+    return max(ts) if ts else ""
+
+
+# ---------------------------------------------------------------- the daily check
+def _due_now() -> bool:
+    """A fresh check is due: not checked today, and today's candle is final (or no trading today)."""
+    if _state["checked_day"] == mh.today_ist().isoformat():
+        return False
+    now = mh.now_ist()
+    trading = now.weekday() < 5 and not mh.nse_holiday(now.date())
+    return (not trading) or mh.daily_candle_final()
+
+
+def _idx(lo: dict, buy: str) -> int:
+    """The lower-timeframe candle that holds the buy (its close ≈ the entry in the test)."""
+    for j, t in enumerate(lo["t"]):
+        if t >= buy:
+            return j
+    return lo["n"] - 1
+
+
+def check_row(row: dict, results: dict, strong: set) -> dict:
+    sym, pair = row["symbol"], row["pair"]
+    tok = kite.get_token(sym)
+    if not tok:
+        raise RuntimeError(f"{sym}: not found on NSE (check the symbol)")
+    D = es._closed_daily(es._daily(sym, tok))
+    if len(D) < 60:
+        raise RuntimeError(f"{sym}: not enough price history yet")
+    W, M = es._group(D, "W"), es._group(D, "M")
+    lo_rows, hi_rows = {"mw": (W, M), "wd": (D, W), "d75": (None, D)}[pair]
+    if pair == "d75":
+        lo_rows = es._m75(tok)
+    lo, hi, Wp = es._prep(lo_rows), es._prep(hi_rows), es._prep(W)
+    hmap, wv = es._closed_map(lo, hi), es._weekly_verdict(lo, Wp)
+    i, n = _idx(lo, row["buy_date"]), lo["n"] - 1
+    risk = row["price"] - row["stop"]
+    plan = {"stop": row["stop"], "t3": row["price"] + 3 * risk, "t5": row["price"] + 5 * risk}
+    slow = es.PAIRS[pair][4]
+    tr = es._track(lo, hi, hmap, wv, i, plan, 10 ** 9, slow) if i < n else {"status": "open", "held": 0, "slow": False, "hit3": None}
+    end = lo["t"].index(tr["date"]) if tr.get("date") in lo["t"] and tr["status"] != "open" else n
+    hit1 = next((lo["t"][j] for j in range(i + 1, end + 1) if lo["h"][j] >= row["price"] + risk), None)
+    htf = es._htf(hi, hmap[n])
+    close = D[-1]["c"]
+    st = tr["status"]
+    step = {"stop_hit": "exit_stop", "exit_htf": "exit_htf", "exit_trend": "exit_trend", "target5": "book5"}.get(st)
+    if not step:
+        step = "hold_resting" if htf == "resting" else "hold_below" if close < row["price"] else "hold"
+    res = results.get(sym)
+    soon = bool(res and 0 <= (dt.date.fromisoformat(res) - mh.today_ist()).days <= 7)
+    return {"step": step, "step_date": tr.get("date") or lo["t"][n], "step_price": tr.get("price"),
+            "as_of": D[-1]["t"], "close": close, "lo_as_of": lo["t"][n],
+            "htf": htf, "htf_lines": es._lines(hi, hmap[n]), "ltf_lines": es._lines(lo, n),
+            "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[n]],
+            "hit1": hit1, "hit3": tr.get("hit3"), "held": tr.get("held", n - i), "slow": bool(tr.get("slow")),
+            "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
+            "checked_day": mh.today_ist().isoformat(), "checked_at": mh.stamp("%d %b %Y %H:%M")}
+
+
+def _bell(uid: str, row: dict, c: dict, first: bool) -> None:
+    label, action = STEPS[c["step"]]
+    if first and not action:
+        return
+    left = row["qty"] - sum(s["qty"] for s in row.get("sales", []))
+    if left <= 0:
+        return
+    stop = f" Stop ₹{row['stop']:,.2f}." if not action else ""
+    alerts.add(uid, "mystock", f"{row['symbol']}: {label}",
+               f"Close ₹{c['close']:,.2f} on {c['as_of']}.{stop} Open My Analysis → Part 3 for why.",
+               f"/app/analysis/mine/stock/{row['id']}", key=f"mystock:{row['id']}:{c['step']}:{c['step_date']}")
+
+
+def _data_login(prefer: str) -> str | None:
+    try:
+        users = [u["id"] for u in auth.list_users() if u.get("active", True)]
+    except Exception:
+        users = []
+    for u in [prefer, "admin"] + users:
+        try:
+            if u and kite.is_connected(uid=u).get("connected"):
+                return u
+        except Exception:
+            pass
+    return None
+
+
+def _run(login: str, only: str | None):
+    ctx.set_current_user(login)
+    try:
+        d = _read()
+        todo = [(u, r["id"]) for u, rows in d.items() if not only or u == only
+                for r in rows if r["qty"] > sum(s["qty"] for s in r.get("sales", []))]
+        _state.update(total=len(todo), done=0)
+        results, strong, failed = (stock_tags._results() or {}), _strong(), []
+        for uid, sid in todo:
+            row = next((r for r in _read().get(uid, []) if r["id"] == sid), None)
+            if not row:
+                continue
+            try:
+                c = check_row(row, results, strong)
+            except Exception as e:
+                failed.append(str(e)[:120])
+                _state["done"] += 1
+                continue
+            prev = None
+            with _lock:
+                d = _read()
+                cur = next((r for r in d.get(uid, []) if r["id"] == sid), None)
+                if cur:
+                    prev = (cur.get("check") or {}).get("step")
+                    cur["check"] = c
+                    if prev != c["step"]:
+                        cur.setdefault("steps", []).append({"date": c["step_date"], "step": c["step"], "text": STEPS[c["step"]][0]})
+                        cur["steps"] = cur["steps"][-60:]
+                    _write(d)
+            if cur and prev != c["step"]:
+                _bell(uid, cur, c, prev is None)
+            _state["done"] += 1
+        if not only:
+            _state.update(checked_day=mh.today_ist().isoformat(), checked_at=mh.stamp("%d %b %Y %H:%M"))
+        _state["error"] = ("Could not check: " + "; ".join(failed[:3])) if failed else ""
+    except Exception as e:
+        _state["error"] = str(e) or "The check could not run."
+    finally:
+        _state["building"] = False
+
+
+def start(prefer: str, only: str | None = None, force: bool = False) -> dict:
+    """Run the next-step check in the background. only = one person's stocks (after an add/edit)."""
+    with _run_lock:
+        if _state["building"]:
+            return {"started": False, "note": "Already checking."}
+        if not only and not force and not _due_now():
+            return {"started": False, "note": "Already checked today."}
+        login = _data_login(prefer)
+        if not login:
+            _state["error"] = "Next step not updated today — nobody in the team has Zerodha (Kite) connected."
+            return {"started": False, "note": _state["error"]}
+        _state.update(building=True, done=0, total=0, error="")
+    threading.Thread(target=_run, args=(login, only), daemon=True, name="my-stocks-check").start()
+    return {"started": True}
+
+
+def check_all() -> str:
+    """Daily job after the close (jobs.py)."""
+    r = start("admin")
+    return "started" if r.get("started") else r.get("note", "")

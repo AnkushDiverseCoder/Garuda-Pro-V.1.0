@@ -2,13 +2,14 @@ import { useSearchParams } from 'react-router-dom'
 import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { useQualityList } from '@/hooks/useQualityList'
-import { AnalysisSteps, EntryScan, QualityChanges, QualityList } from '@/widgets'
+import { AnalysisSteps, EntryScan, MyStocks, QualityChanges, QualityList } from '@/widgets'
 
 /* Analysis → My Analysis (owner, 13 Dec 2026). Layout only.
    Part 1: NIFTY 500 → 6 company checks → Strong company / Watchlist / Avoid,
    what changed, my stars, Excel + TradingView list.
    Part 2: the owner's H_M entry scan on the Strong list — ON TRIAL (13 Dec 2026);
    remove = delete the <EntryScan /> line (see backend/entry_scan.py).
+   Part 3: My Stocks — what I bought, with the next step after each close (18 Dec 2026).
    ?g=investable|watch|avoid|stars|all opens that group. */
 const CHECKS = [
   ['Sales & profit growing', 'Rising in most of the last 5 years, and higher than 5 years ago'],
@@ -32,7 +33,7 @@ export default function MyAnalysis() {
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">My Analysis</h1>
-        <p className="text-sm text-muted-foreground">Two steps: first keep only good companies (Part 1), then let the chart say when to buy (Part 2).</p>
+        <p className="text-sm text-muted-foreground">Three steps: keep only good companies (Part 1), let the chart say when to buy (Part 2), then follow one next step for each stock you bought (Part 3).</p>
       </div>
       {(state === 'error' || state === 'offline') && error && <Alert tone="danger" title={error} />}
       {/* owner, 13 Dec 2026: must stay highlighted for everyone who uses this list */}
@@ -61,6 +62,7 @@ export default function MyAnalysis() {
         <QualityList grade={grade} onGrade={(g) => setParams({ g }, { replace: true })} />
       </div>
       <div id="part2" className="scroll-mt-20"><EntryScan /></div>
+      <div id="part3" className="scroll-mt-20"><MyStocks /></div>
       <p className="text-xs text-muted-foreground">
         The list is NIFTY 500 from NSE. Company figures come from TradingView’s free stock screener and promoter holding from NSE’s shareholding list.
         Promoter pledge is not in any free list at the moment — check it on screener.in (link inside each stock) before you buy.

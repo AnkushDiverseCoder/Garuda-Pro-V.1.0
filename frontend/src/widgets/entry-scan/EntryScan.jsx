@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, Crosshair, FlaskConical, Loader2, RefreshCw, Star } from 'lucide-react'
+import { ChevronDown, Crosshair, FlaskConical, Loader2, Plus, RefreshCw, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
-import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
+import { MyStockDialog, TvLink, TvWatchlist, fmtIn } from '@/components/common'
 import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, testLine, useEntryScan } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars } from '@/hooks/useQualityList'
 
@@ -51,7 +51,7 @@ function FibLine({ f, cfg }) {
   )
 }
 
-function Row({ x, cfg, open, onToggle, star, onStar }) {
+function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
   const a = x[cfg.key]
   const s = STATUS[a.status] || STATUS.no_trade
   const h = HTF[a.htf] || HTF.none
@@ -101,6 +101,7 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
                 Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {a.entry.qty}.
               </p>
               {testLine(cfg, a.entry.kind) && <p className="mt-1"><b>In the test, this entry type:</b> {testLine(cfg, a.entry.kind)}</p>}
+              {showPlan && <Button size="sm" className="mt-2" onClick={() => onBought({ symbol: x.symbol, pair: cfg.key, kind: a.entry.kind, buy_date: a.entry.date, price: a.entry.price, stop: a.entry.stop })}><Plus />I bought this</Button>}
               {a.entry.strong_weekly && <p className="mt-1"><b>Strong weekly trend:</b> the closed week at entry had Fast momentum above 80 and the Slow line rising — in the test these entries earned about twice as much per trade.</p>}
               {a.track && (
                 <p className="mt-1">
@@ -125,6 +126,7 @@ export function EntryScan({ className }) {
   const { stars, isStar, toggle } = useAnalysisStars()
   const [f, setF] = useState({ status: 'entry', q: '', price: '', starsOnly: false })
   const [open, setOpen] = useState(null)
+  const [bought, setBought] = useState(null)
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }))
   const shown = useMemo(() => filterEntry(scan.rows, pk, f, stars), [scan.rows, pk, f, stars])
   const counts = useMemo(() => entryCounts(scan.rows, pk), [scan.rows, pk])
@@ -189,9 +191,12 @@ export function EntryScan({ className }) {
         {!!scan.rows.length && !shown.length && <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock in this group right now.</p>}
         {shown.map((x) => (
           <Row key={x.symbol} x={x} cfg={cfg} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
-            star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
+            star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} onBought={setBought} />
         ))}
       </div>
+
+      <MyStockDialog open={!!bought} onOpenChange={(o) => !o && setBought(null)} start={bought}
+        onSaved={() => document.getElementById('part3')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 
       <details className="mt-4 rounded-2xl bg-muted/60 p-3 text-sm">
         <summary className="cursor-pointer font-semibold">The rules used</summary>

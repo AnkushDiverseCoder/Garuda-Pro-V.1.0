@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react'
+import { Loader2 } from 'lucide-react'
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, Textarea } from '@/components/ui'
+import { ENTRY_PAIRS } from '@/hooks/useEntryScan'
+import { saveMyStock, suggestStop } from '@/hooks/useMyStocks'
+
+/* Add a bought stock to My Analysis → Part 3, or edit one.
+   `start` = values to fill in (from a Part 2 ENTRY card: symbol, pair, kind, buy_date, price, stop).
+   `edit` = an existing row (its id is used). onSaved(row) after a good save. */
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+const rs = (v) => `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
+  const [f, setF] = useState({})
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [hint, setHint] = useState(null)
+  const fixed = !!(edit || start?.symbol)
+
+  useEffect(() => {
+    if (!open) return
+    const s = edit || start || {}
+    setF({
+      symbol: s.symbol || '', pair: s.pair || 'wd', kind: s.kind || '', buy_date: (s.buy_date || today()).slice(0, 10),
+      price: s.price != null ? String(Math.round(s.price * 100) / 100) : '', qty: s.qty != null ? String(s.qty) : '',
+      stop: s.stop != null ? String(Math.round(s.stop * 100) / 100) : '', note: s.note || '',
+    })
+    setErr(''); setHint(null)
+  }, [open, edit, start])
+
+  // a stock typed by hand: suggest the stop from the Part 2 rule (2nd swing low)
+  useEffect(() => {
+    if (!open || fixed || !f.symbol || f.symbol.length < 2) { setHint(null); return undefined }
+    const id = setTimeout(async () => setHint(await suggestStop(f.symbol.trim().toUpperCase(), f.pair)), 500)
+    return () => clearTimeout(id)
+  }, [open, fixed, f.symbol, f.pair])
+
+  const set = (k) => (e) => setF((o) => ({ ...o, [k]: e.target.value }))
+  const save = async () => {
+    const price = Number(f.price), stop = Number(f.stop), qty = Number(f.qty)
+    if (!f.symbol.trim()) return setErr('Please type the NSE symbol.')
+    if (!(price > 0) || !(qty > 0) || !(stop > 0)) return setErr('Please fill in buy price, quantity and stop.')
+    if (stop >= price) return setErr('The stop must be below your buy price.')
+    setBusy(true); setErr('')
+    const body = { ...f, symbol: f.symbol.trim().toUpperCase(), price, qty, stop }
+    if (start?.buy_date && start.buy_date.length > 10 && body.buy_date === start.buy_date.slice(0, 10)) body.buy_date = start.buy_date
+    const res = await saveMyStock(body, edit?.id)
+    setBusy(false)
+    if (res.error) return setErr(res.error)
+    onOpenChange(false)
+    onSaved?.(res.row)
+  }
+  const risk = Number(f.price) - Number(f.stop)
+  const show = Number(f.price) > 0 && Number(f.stop) > 0 && risk > 0
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{edit ? `Edit ${edit.symbol}` : start?.symbol ? `I bought ${start.symbol}` : 'Add a stock I bought'}</DialogTitle>
+          <DialogDescription>After each close the app tells you the next step for this stock: hold, exit or book profit.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2 space-y-1 sm:col-span-1">
+            <Label htmlFor="ms-sym">NSE symbol</Label>
+            <Input id="ms-sym" value={f.symbol || ''} onChange={set('symbol')} disabled={fixed} placeholder="e.g. ITC" autoCapitalize="characters" />
+          </div>
+          <div className="col-span-2 space-y-1 sm:col-span-1">
+            <Label htmlFor="ms-pair">Which timeframe pair guides it</Label>
+            <Select id="ms-pair" value={f.pair || 'wd'} onChange={set('pair')} className="w-full">
+              {ENTRY_PAIRS.map((p) => <option key={p.key} value={p.key}>{p.label} · {p.tf}</option>)}
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ms-date">Buy date</Label>
+            <Input id="ms-date" type="date" max={today()} value={f.buy_date || ''} onChange={set('buy_date')} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ms-price">Buy price (₹)</Label>
+            <Input id="ms-price" type="number" inputMode="decimal" min="0" step="0.05" value={f.price || ''} onChange={set('price')} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ms-qty">Quantity (shares)</Label>
+            <Input id="ms-qty" type="number" inputMode="numeric" min="1" step="1" value={f.qty || ''} onChange={set('qty')} autoFocus={fixed && !edit} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="ms-stop">Stop (₹)</Label>
+            <Input id="ms-stop" type="number" inputMode="decimal" min="0" step="0.05" value={f.stop || ''} onChange={set('stop')} />
+          </div>
+          {hint?.found && (
+            <p className="col-span-2 text-xs text-muted-foreground">
+              Suggested stop: 2nd swing low <button type="button" className="font-semibold text-foreground underline" onClick={() => setF((o) => ({ ...o, stop: String(Math.round(hint.stop * 100) / 100) }))}>{rs(hint.stop)}</button>
+              {hint.nearest !== hint.stop && <> · nearest swing low {rs(hint.nearest)}</>} (close {rs(hint.close)} on {new Date(`${hint.as_of}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}).
+            </p>
+          )}
+          {!fixed && f.symbol?.length > 1 && hint && !hint.found && <p className="col-span-2 text-xs text-muted-foreground">No price history on the server for this stock yet — type your stop (usually the 2nd swing low below your buy price).</p>}
+          {show && (
+            <p className="col-span-2 rounded-xl bg-muted/60 p-2 text-xs tabular-nums">
+              Risk {rs(risk)} a share ({(risk / Number(f.price) * 100).toFixed(1)}%){Number(f.qty) > 0 && <> · total <b>{rs(risk * Number(f.qty))}</b></>}
+              {' '}· 1:1 {rs(Number(f.price) + risk)} · 1:3 <b className="text-success">{rs(Number(f.price) + 3 * risk)}</b> · 1:5 <b className="text-success">{rs(Number(f.price) + 5 * risk)}</b>
+            </p>
+          )}
+          <div className="col-span-2 space-y-1">
+            <Label htmlFor="ms-note">Note (optional)</Label>
+            <Textarea id="ms-note" rows={2} value={f.note || ''} onChange={set('note')} maxLength={300} />
+          </div>
+        </div>
+        {err && <p className="mt-3 text-sm text-danger" role="alert">{err}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={save} disabled={busy}>{busy && <Loader2 className="animate-spin" />}{edit ? 'Save' : 'Add to My Stocks'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

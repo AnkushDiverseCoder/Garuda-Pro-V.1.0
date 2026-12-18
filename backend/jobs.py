@@ -7,6 +7,7 @@ One thread, waking every 30 seconds:
   15:40, then every 15 min best / worst / if-held for today's closed intraday
           until 20:00         journal trades (and any still waiting from the week)
   16:05                   holdings events
+  16:10                   My Analysis Part 3: next step for every bought stock
   Saturday 10:00          reminder: write the weekly review (Trade Journal)
   02:30                   nightly backup (newest 14 kept)
 
@@ -107,6 +108,9 @@ def _loop():
                 _run("journal-table", trade_excursion.run_due)
             if trading and "16:05" <= hm < "20:00" and not _done("holdings"):
                 _mark("holdings"); _run("holdings", holdings_events.check)
+            if trading and "16:10" <= hm < "20:00" and not _done("mystocks"):
+                import my_stocks
+                _mark("mystocks"); _run("my-stocks", my_stocks.check_all)
             if now.weekday() == 5 and "10:00" <= hm < "13:00" and not _done("review"):
                 _mark("review"); _run("review-reminder", _review_reminder)
             if "02:30" <= hm < "05:00" and not _done("backup"):

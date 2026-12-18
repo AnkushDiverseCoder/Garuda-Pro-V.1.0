@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, BookOpen, Pencil } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
+import { MyStockDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
+import { HTF_WORDS, STEPS, dayText, pairOf, stepNotes, useMyStock } from '@/hooks/useMyStocks'
+
+/* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
+   momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
+const rs = (v, d = 2) => (v == null ? '—' : `₹${fmtIn(v, d)}`)
+const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${fmtIn(l.B, 1)}` : '—')
+const GRADE = { investable: ['Strong company', 'success'], watch: ['Watchlist', 'butter'], avoid: ['Avoid', 'danger'] }
+const TAG = { discount: 'Discount', fair: 'Fair price', expensive: 'Expensive' }
+
+function Box({ title, children, className }) {
+  return (
+    <Card className={cn('p-4 sm:p-5', className)}>
+      <h3 className="mb-2 font-semibold">{title}</h3>
+      <div className="space-y-1.5 text-sm">{children}</div>
+    </Card>
+  )
+}
+
+export function MyStockDetail({ id, member = '' }) {
+  const { state, data, error } = useMyStock(id, member)
+  const [editing, setEditing] = useState(false)
+  if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
+  if (!data?.row) return <Alert tone="danger" title={error || 'This stock is not in the list.'} />
+  const r = data.row, c = r.check || {}, p = pairOf(r.pair), s = STEPS[c.step]
+  const q = data.quality, tg = data.tags || {}
+  const notes = stepNotes(r)
+  const from = (v) => (c.close != null && v ? `${v >= c.close ? '+' : '−'}${fmtIn(Math.abs((v - c.close) / c.close * 100), 1)}% from close` : '')
+  const f = c.fib
+
+  return (
+    <div className="space-y-4 lg:space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="ghost" size="sm" asChild><Link to="/app/analysis/mine#part3"><ArrowLeft />My Analysis</Link></Button>
+        <h1 className="mr-auto flex items-center gap-1 text-2xl font-semibold tracking-tight">{r.symbol}<TvLink name={r.symbol} tf={p.tvTf} label /></h1>
+        {data.mine && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil />Edit</Button>}
+      </div>
+      <p className="-mt-2 text-sm text-muted-foreground">{q?.company || r.company} · {p.label} {p.tf} · bought {fmtIn(r.qty)} on {dayText(r.buy_date)} at {rs(r.price)}{r.left !== r.qty && ` · ${fmtIn(r.left)} still held`}</p>
+
+      {/* 1. next step */}
+      <Card className="border-2 p-4 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Next step{c.as_of ? ` · after the close of ${dayText(c.as_of)}` : ''}</p>
+        {r.closed ? <p className="mt-1 text-xl font-semibold">Sold — this stock is closed.</p>
+          : s ? (
+            <>
+              <div className="mt-1 flex flex-wrap items-center gap-2"><Badge variant={s.tone} className="px-3 py-1 text-base">{s.label}</Badge>{!r.fresh && <span className="text-xs text-muted-foreground">not updated today</span>}</div>
+              <p className="mt-2 text-[15px]"><b>Why:</b> {s.why(r, c, p)}</p>
+              <details className="mt-2 rounded-xl bg-muted/60 p-3 text-sm">
+                <summary className="flex cursor-pointer items-center gap-1.5 font-semibold"><BookOpen className="size-4" />Learn</summary>
+                <p className="mt-1.5">{s.learn}</p>
+              </details>
+            </>
+          ) : <p className="mt-1 text-sm text-muted-foreground">The next step appears after the next check (after the close, with any connected Zerodha login).</p>}
+        {!!notes.length && !r.closed && <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5 2xl:grid-cols-3">
+        {/* 2. trade plan */}
+        <Box title="Trade plan">
+          <p className="tabular-nums">Close {rs(c.close)} {c.as_of && <span className="text-muted-foreground">({dayText(c.as_of)})</span>} · P&L (₹) {r.closed ? <SignedNum v={r.booked} d={0} /> : <SignedNum v={r.open_pnl} d={0} />}</p>
+          <p className="tabular-nums">Buy {rs(r.price)} · Stop <b className="text-danger">{rs(r.stop)}</b> <span className="text-muted-foreground">({from(r.stop)})</span> · Risk {rs(r.risk)} a share</p>
+          <p className="tabular-nums">1:1 {rs(r.t1)} <span className="text-muted-foreground">({from(r.t1)}, information)</span></p>
+          <p className="tabular-nums">1:3 <b className="text-success">{rs(r.t3)}</b> <span className="text-muted-foreground">({from(r.t3)}, information)</span></p>
+          <p className="tabular-nums">1:5 <b className="text-success">{rs(r.t5)}</b> <span className="text-muted-foreground">({from(r.t5)}) — book the profit here</span></p>
+          <p className="text-muted-foreground">Keep the stop where it is. In the test, moving it to cost at 1:1 or booking half at 1:3 lowered profit.</p>
+        </Box>
+
+        {/* 3. momentum */}
+        <Box title="Momentum">
+          {c.htf ? <>
+            <p><b>{p.hi}:</b> {HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>
+            <p><b>{p.lo}:</b> {lines(c.ltf_lines)} <span className="text-muted-foreground">({dayText(c.ltf_lines?.date)})</span></p>
+            <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>
+            <p className="text-muted-foreground">Exit when {p.hi.toLowerCase()} Fast and Signal both fall below 50. A turn down that stays above 50 is a rest — hold.</p>
+          </> : <p className="text-muted-foreground">Appears after the next check.</p>}
+        </Box>
+
+        {/* 4. Fibonacci (information only) */}
+        <Box title="Fibonacci (information only)">
+          {!f ? <p className="text-muted-foreground">{c.htf ? 'No rise yet in the last 60 candles.' : 'Appears after the next check.'}</p> : <>
+            <p className="text-muted-foreground">Latest rise {rs(f.low)} ({dayText(f.low_date)}) → {rs(f.high)} ({dayText(f.high_date)})</p>
+            <p className="tabular-nums">Dip zones: 38.2% <b>{rs(f.r382)}</b> · 50% <b>{rs(f.r50)}</b> · 61.8% <b>{rs(f.r618)}</b></p>
+            <p className="tabular-nums">Above: 127.2% <b>{rs(f.e1272)}</b> · 161.8% <b>{rs(f.e1618)}</b></p>
+            <p className="text-muted-foreground">{f.at_high ? 'The price is at the top of this rise now.' : `Since the top it dipped ${fmtIn(f.dip_pct, 0)}% of the rise.`} It never changes the next step.</p>
+          </>}
+        </Box>
+
+        {/* 5. Part 1 facts */}
+        <Box title="Company facts (Part 1)">
+          <p className="flex flex-wrap gap-1.5">
+            {q?.grade ? <Badge variant={GRADE[q.grade]?.[1]}>{GRADE[q.grade]?.[0]}</Badge> : <Badge variant="sand">Not in NIFTY 500 list</Badge>}
+            {q?.price_tag && <Badge variant="muted">{TAG[q.price_tag]}</Badge>}
+            {tg.liquid && <Badge variant="ink">Best liquidity</Badge>}
+            {tg.ban && <Badge variant="yellow">F&O ban today</Badge>}
+          </p>
+          {q?.industry && <p>Industry: {q.industry}</p>}
+          <p>{tg.fno ? `F&O stock · 1 lot = ${fmtIn(tg.lot)} shares${c.close ? ` ≈ ₹${fmtIn(tg.lot * c.close / 1e5, 1)} lakh` : ''}` : 'Not an F&O stock.'}</p>
+          <p>{c.results ? `Next results: ${dayText(c.results)}` : tg.results ? `Next results: ${dayText(tg.results)}` : data.results_note}</p>
+        </Box>
+
+        {/* 7. step history */}
+        <Box title="Step history" className="lg:col-span-2 2xl:col-span-2">
+          {!(r.steps || []).length ? <p className="text-muted-foreground">No step yet.</p> : (
+            <ul className="space-y-1">
+              {[...r.steps].reverse().map((x, i) => (
+                <li key={i} className="flex flex-wrap gap-2 tabular-nums"><span className="w-24 shrink-0 text-muted-foreground">{dayText(x.date)}</span><span>{x.text || STEPS[x.step]?.label}</span></li>
+              ))}
+            </ul>
+          )}
+          {r.note && <p className="mt-2 text-muted-foreground">Your note: {r.note}</p>}
+        </Box>
+      </div>
+
+      {data.mine && <MyStockDialog open={editing} onOpenChange={setEditing} edit={r} />}
+    </div>
+  )
+}

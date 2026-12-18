@@ -19,6 +19,7 @@ import Calculator from './pages/Calculator.jsx'
 import StockScreener from './pages/StockScreener.jsx'
 import MyZerodha from './pages/MyZerodha.jsx'
 import MyAnalysis from './pages/MyAnalysis.jsx'
+import MyStock from './pages/MyStock.jsx'
 import Scorecard from './pages/Scorecard.jsx'
 import { ComingSoonPage } from './templates/ComingSoonPage.jsx'
 import { HIDDEN, leaves } from './nav.js'
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="history/analysis" element={<ScanAnalysis />} />
         <Route path="analysis/option-chain" element={<OptionChain />} />
         <Route path="analysis/mine" element={<MyAnalysis />} />
+        <Route path="analysis/mine/stock/:id" element={<MyStock />} />
         <Route path="journal" element={<TradeJournal />} />
         <Route path="panchang" element={<Panchang />} />
         <Route path="calculator" element={<Calculator />} />

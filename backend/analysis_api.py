@@ -6,14 +6,20 @@
     GET  /api/analysis/tags                 -> Part 1 information tags (F&O, lot, ban, results, liquidity)
     GET  /api/analysis/stars                -> my starred stocks (each person their own)
     POST /api/analysis/stars                -> {symbol, on} star / un-star one
+    GET  /api/analysis/mystocks             -> Part 3: my stocks + daily next step (Admin: ?member=<id>|all)
+    POST /api/analysis/mystocks             -> add one {symbol, pair, kind, buy_date, price, qty, stop, note}
+    GET  /api/analysis/mystocks/suggest     -> ?symbol=&pair= suggested stop (2nd swing low)
+    POST /api/analysis/mystocks/check       -> work out the next step now
+    GET|PUT|DELETE /api/analysis/mystocks/{id}, POST /api/analysis/mystocks/{id}/sell {date, qty, price}
 
 Part 2 (the technical entry scan on the Part 1 list) is added here once its
 rules are settled with the owner.
 """
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
 import market_hours as mh
+import my_stocks
 import quality_list
 import stock_tags
 
@@ -66,3 +72,64 @@ def stars_list(request: Request):
 @router.post("/api/analysis/stars")
 def stars_set(request: Request, payload: dict = Body(...)):
     return {"stars": quality_list.set_star(_uid(request), payload.get("symbol"), bool(payload.get("on")))}
+
+
+# ---------------------------------------------------------------- Part 3: my stocks
+def _admin(request: Request) -> bool:
+    return (getattr(request.state, "user", None) or {}).get("role") == "admin"
+
+
+def _do(fn):
+    """Mistakes in what was typed come back as {"error": "..."} so the screen can say them."""
+    try:
+        return fn()
+    except ValueError as e:
+        return {"error": str(e)}
+    except KeyError:
+        return {"error": "This stock is not in your list."}
+
+
+@router.get("/api/analysis/mystocks")
+def mystocks(request: Request, member: str = ""):
+    me = _uid(request)
+    my_stocks.start(me)                       # once a day, on the first visit after the close
+    return my_stocks.listing(me, member, _admin(request))
+
+
+@router.post("/api/analysis/mystocks")
+def mystocks_add(request: Request, payload: dict = Body(...)):
+    return _do(lambda: {"row": my_stocks.add(_uid(request), payload)})
+
+
+@router.get("/api/analysis/mystocks/suggest")
+def mystocks_suggest(symbol: str = "", pair: str = "wd"):
+    return my_stocks.suggest(symbol, pair)
+
+
+@router.post("/api/analysis/mystocks/check")
+def mystocks_check(request: Request):
+    return my_stocks.start(_uid(request), force=True)
+
+
+@router.get("/api/analysis/mystocks/{sid}")
+def mystocks_one(request: Request, sid: str, member: str = ""):
+    who = member if member and _admin(request) else _uid(request)
+    r = my_stocks.one(who, sid)
+    if not r:
+        raise HTTPException(404, "This stock is not in the list.")
+    return {**r, "mine": who == _uid(request)}
+
+
+@router.put("/api/analysis/mystocks/{sid}")
+def mystocks_edit(request: Request, sid: str, payload: dict = Body(...)):
+    return _do(lambda: {"row": my_stocks.edit(_uid(request), sid, payload)})
+
+
+@router.post("/api/analysis/mystocks/{sid}/sell")
+def mystocks_sell(request: Request, sid: str, payload: dict = Body(...)):
+    return _do(lambda: {"row": my_stocks.sell(_uid(request), sid, payload)})
+
+
+@router.delete("/api/analysis/mystocks/{sid}")
+def mystocks_delete(request: Request, sid: str):
+    return {"deleted": my_stocks.delete(_uid(request), sid)}
