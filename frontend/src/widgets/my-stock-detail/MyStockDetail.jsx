@@ -63,7 +63,8 @@ export function MyStockDetail({ id, member = '' }) {
         {/* 2. trade plan */}
         <Box title="Trade plan">
           <p className="tabular-nums">Close {rs(c.close)} {c.as_of && <span className="text-muted-foreground">({dayText(c.as_of)})</span>} · P&L (₹) {r.closed ? <SignedNum v={r.booked} d={0} /> : <SignedNum v={r.open_pnl} d={0} />}</p>
-          <p className="tabular-nums">Buy {rs(r.price)} · Stop <b className="text-danger">{rs(r.stop)}</b> <span className="text-muted-foreground">({from(r.stop)})</span> · Risk {rs(r.risk)} a share</p>
+          {r.old && <p className="text-muted-foreground">Old holding: the plan is measured from {rs(r.start_price)} (close when the rules started, {dayText(r.track_from)}). Your buy price is used only for P&amp;L.</p>}
+          <p className="tabular-nums">Buy {rs(r.price)}{r.funding === 'mtf' ? ' (MTF)' : ''} · Stop <b className="text-danger">{rs(r.stop)}</b> <span className="text-muted-foreground">({from(r.stop)})</span> · Risk {rs(r.risk)} a share</p>
           <p className="tabular-nums">1:1 {rs(r.t1)} <span className="text-muted-foreground">({from(r.t1)}, information)</span></p>
           <p className="tabular-nums">1:3 <b className="text-success">{rs(r.t3)}</b> <span className="text-muted-foreground">({from(r.t3)}, information)</span></p>
           <p className="tabular-nums">1:5 <b className="text-success">{rs(r.t5)}</b> <span className="text-muted-foreground">({from(r.t5)}) — book the profit here</span></p>
@@ -97,6 +98,8 @@ export function MyStockDetail({ id, member = '' }) {
             {q?.price_tag && <Badge variant="muted">{TAG[q.price_tag]}</Badge>}
             {tg.liquid && <Badge variant="ink">Best liquidity</Badge>}
             {tg.ban && <Badge variant="yellow">F&O ban today</Badge>}
+            {r.funding === 'mtf' && <Badge variant="butter">MTF</Badge>}
+            {r.old && <Badge variant="muted">Old holding</Badge>}
           </p>
           {q?.industry && <p>Industry: {q.industry}</p>}
           <p>{tg.fno ? `F&O stock · 1 lot = ${fmtIn(tg.lot)} shares${c.close ? ` ≈ ₹${fmtIn(tg.lot * c.close / 1e5, 1)} lakh` : ''}` : 'Not an F&O stock.'}</p>

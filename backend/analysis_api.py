@@ -9,6 +9,7 @@
     GET  /api/analysis/mystocks             -> Part 3: my stocks + daily next step (Admin: ?member=<id>|all)
     POST /api/analysis/mystocks             -> add one {symbol, pair, kind, buy_date, price, qty, stop, note}
     GET  /api/analysis/mystocks/suggest     -> ?symbol=&pair= suggested stop (2nd swing low)
+    GET  /api/analysis/mystocks/zerodha     -> my own Zerodha holdings (cash / MTF) to add as an old holding
     POST /api/analysis/mystocks/check       -> work out the next step now
     GET|PUT|DELETE /api/analysis/mystocks/{id}, POST /api/analysis/mystocks/{id}/sell {date, qty, price}
 
@@ -104,6 +105,12 @@ def mystocks_add(request: Request, payload: dict = Body(...)):
 @router.get("/api/analysis/mystocks/suggest")
 def mystocks_suggest(symbol: str = "", pair: str = "wd"):
     return my_stocks.suggest(symbol, pair)
+
+
+@router.get("/api/analysis/mystocks/zerodha")
+def mystocks_zerodha(request: Request):
+    """My own broker holdings (cash and MTF apart) to pick an old holding from."""
+    return my_stocks.zerodha_holdings(_uid(request))
 
 
 @router.post("/api/analysis/mystocks/check")

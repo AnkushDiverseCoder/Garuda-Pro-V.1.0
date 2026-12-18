@@ -24,7 +24,9 @@ export const dayText = (t) => {
 export const STEPS = {
   exit_stop: {
     label: 'Exit — stop hit', tone: 'danger', action: true,
-    why: (r, c) => `On ${dayText(c.step_date)} the price came down to your stop ${rs(r.stop)}. The plan says exit and accept this loss of about ${rs(r.risk * r.left)}.`,
+    why: (r, c) => `On ${dayText(c.step_date)} the price came down to your stop ${rs(r.stop)}. The plan says exit. ${r.stop >= r.price
+      ? `Selling near the stop still keeps a profit of about ${rs((r.stop - r.price) * r.left)} on your buy price.`
+      : `Accept this loss of about ${rs((r.price - r.stop) * r.left)}.`}`,
     learn: 'A stop is the price where your reason for buying is proven wrong. Waiting for the price to come back is how a small, planned loss turns into a big one. The tested results already count every stop as a loss.',
   },
   exit_htf: {
@@ -65,6 +67,8 @@ export const HTF_WORDS = { confirmed: 'CONFIRMED', started: 'STARTED', down: 'be
 export function stepNotes(r) {
   const c = r.check || {}
   const n = []
+  if (r.old) n.push(`Old holding — the rules started on ${dayText(r.track_from)}${r.start_price ? ` at ${rs(r.start_price)}` : ''}; your buy price ${rs(r.price)} is used only for P&L.`)
+  if (r.funding === 'mtf') n.push('Bought with MTF (Zerodha margin funding) — interest is charged every day, so a slow trade costs more, and a fall hurts more.')
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
   if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
   if (c.results_soon) n.push(`Results on ${dayText(c.results)} — prices can jump either way around results.`)
@@ -114,6 +118,9 @@ export async function saveMyStock(body, id) {
   if (!res.error) { refreshShared('analysis:mystocks:'); if (id) refreshShared(`analysis:mystock:${id}:`) }
   return res
 }
+
+/* My own Zerodha holdings, cash and MTF apart, to add as old holdings. */
+export const loadZerodhaHoldings = () => req('/api/analysis/mystocks/zerodha')
 
 export const suggestStop = (symbol, pair) =>
   req(`/api/analysis/mystocks/suggest?symbol=${encodeURIComponent(symbol)}&pair=${pair}`)

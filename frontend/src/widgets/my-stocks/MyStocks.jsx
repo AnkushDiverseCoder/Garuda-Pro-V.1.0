@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Briefcase, ChevronRight, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
+import { Briefcase, ChevronRight, Download, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import {
   Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label, Skeleton,
 } from '@/components/ui'
 import { MyStockDialog, PersonPicker, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { STEPS, dayText, pairOf, useMyStocks } from '@/hooks/useMyStocks'
+import { STEPS, dayText, loadZerodhaHoldings, pairOf, useMyStocks } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026): the stocks I bought, each with
    its next step after the close. Each person sees their own; the Admin can pick a person. */
@@ -55,6 +55,38 @@ function SellDialog({ row, onClose, onSell }) {
   )
 }
 
+/* Pick an old holding from my own Zerodha account (cash and MTF shown apart). */
+function ZerodhaPicker({ onClose, onPick }) {
+  const [d, setD] = useState(null)
+  useEffect(() => { loadZerodhaHoldings().then(setD) }, [])
+  const err = !d ? '' : d._offline ? 'The Garuda server is not reachable.' : d._error ? 'Could not read your holdings — please try again.' : d.error
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Add from my Zerodha holdings</DialogTitle>
+          <DialogDescription>Pick a stock you already hold. Quantity and average price are filled in; you choose the pair and the stop. Cash and MTF parts are added separately because their average prices differ.</DialogDescription>
+        </DialogHeader>
+        {!d && <Skeleton className="h-40 w-full rounded-2xl" />}
+        {err && <p className="text-sm text-danger" role="alert">{err}</p>}
+        {d && !err && !d.rows?.length && <p className="text-sm text-muted-foreground">No stocks in your holdings.</p>}
+        <div className="space-y-1.5">
+          {(d?.rows || []).map((h) => (
+            <button key={`${h.symbol}:${h.funding}`} type="button" disabled={h.added} onClick={() => onPick(h)}
+              className="flex w-full items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-left text-sm hover:bg-muted/60 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <span className="min-w-0 flex-1"><b>{h.symbol}</b> <span className="text-xs text-muted-foreground">{h.company}</span></span>
+              <Badge variant={h.funding === 'mtf' ? 'butter' : 'muted'}>{h.funding === 'mtf' ? 'MTF' : 'Cash'}</Badge>
+              <span className="tabular-nums text-xs">{fmtIn(h.qty)} × {rs(h.avg)}</span>
+              {h.added && <span className="text-[11px] text-muted-foreground">added</span>}
+            </button>
+          ))}
+        </div>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Close</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function Row({ r, mine, member, onEdit, onSell, onDelete }) {
   const p = pairOf(r.pair)
   const c = r.check || {}
@@ -86,6 +118,8 @@ function Row({ r, mine, member, onEdit, onSell, onDelete }) {
           {!r.closed && <span className="text-xs text-muted-foreground tabular-nums">Stop <b className="text-danger">{rs(r.stop)}</b></span>}
           {!r.closed && s && !r.fresh && <span className="text-[11px] text-muted-foreground">not updated today</span>}
           {!r.strong && <Badge variant="sand" title="The rules were tested on Strong companies only">Not a Strong company</Badge>}
+          {r.funding === 'mtf' && <Badge variant="butter" title="Bought with Zerodha margin funding — interest every day">MTF</Badge>}
+          {r.old && <Badge variant="muted" title={`Rules started on ${dayText(r.track_from)}`}>Old holding</Badge>}
         </span>
       </Link>
       <div className="flex items-center gap-1 pr-2">
@@ -113,6 +147,7 @@ export function MyStocks({ className }) {
   const [dlg, setDlg] = useState(null)          // { edit } | {} for add
   const [selling, setSelling] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  const [picking, setPicking] = useState(false)
   const [showSold, setShowSold] = useState(false)
   const mine = !member
   const t = m.totals
@@ -123,11 +158,12 @@ export function MyStocks({ className }) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="mr-auto flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Part 3 — My Stocks</h3>
         {m.people.length > 0 && <PersonPicker people={m.people} value={member} onChange={setMember} teamLabel="Whole team" />}
+        {mine && <Button size="sm" variant="outline" onClick={() => setPicking(true)}><Download />From my Zerodha</Button>}
         {mine && <Button size="sm" onClick={() => setDlg({})}><Plus />Add a stock</Button>}
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
         Stocks you bought, with one next step after each close: hold, exit or book profit. It uses the same rules as the Part 2 test.
-        Use “I bought this” on a Part 2 ENTRY, or add any NSE stock here.
+        Use “I bought this” on a Part 2 ENTRY, add any NSE stock here, or bring in a stock you have held for a long time with “From my Zerodha”.
       </p>
 
       <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -169,7 +205,9 @@ export function MyStocks({ className }) {
         </button>
       )}
 
-      <MyStockDialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} edit={dlg?.edit} />
+      <MyStockDialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} edit={dlg?.edit} start={dlg?.start} />
+      {picking && <ZerodhaPicker onClose={() => setPicking(false)}
+        onPick={(h) => { setPicking(false); setDlg({ start: { symbol: h.symbol, qty: h.qty, price: h.avg, funding: h.funding, old: true } }) }} />}
       {selling && <SellDialog row={selling} onClose={() => setSelling(null)} onSell={m.sell} />}
       {deleting && (
         <Dialog open onOpenChange={(o) => !o && setDeleting(null)}>

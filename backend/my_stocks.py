@@ -17,6 +17,14 @@ profit by about a fifth): moving the stop to cost at 1:1, booking half at 1:3 an
 1:1 and 1:3 are shown as information only. Notes: results within 7 days, slow trade,
 not a Strong company, Daily → 75 min not tested.
 
+OLD HOLDING (owner, 18 Dec 2026): a stock held from before. The buy price stays your average
+price (for P&L), but the rules start from the day it is added ("track_from"): old history
+cannot give a false exit, the stop may be above the buy price (profit protected), and
+1:1 / 1:3 / 1:5 are measured from the close on that day ("start_price") and the stop.
+CASH or MTF: how it was paid for. MTF = Zerodha's margin funding (interest every day);
+cash and MTF parts of one stock are kept as two rows because their average prices differ.
+"Pick from my Zerodha holdings" lists the person's own holdings, cash and MTF apart.
+
 The check reads candles from Kite with any connected login (the viewer's first, then the
 Admin's, then any member's). When nobody is connected the list still shows, with
 "next step not updated today". A changed next step goes to that person's bell.
@@ -110,8 +118,18 @@ def _clean(p: dict, old: dict | None = None) -> dict:
         o["qty"] = int(_num(p.get("qty"), "Quantity"))
     if "stop" in p or not old:
         o["stop"] = round(_num(p.get("stop"), "Stop"), 2)
-    if o["stop"] >= o["price"]:
-        raise ValueError("The stop must be below your buy price.")
+    if "old" in p or not old:
+        o["old"] = bool(p.get("old"))
+    if "funding" in p or not old:
+        o["funding"] = "mtf" if p.get("funding") == "mtf" else "cash"
+    if o["old"]:
+        if "track_from" not in o:
+            o["track_from"] = mh.today_ist().isoformat()
+            o["start_price"] = None
+    else:
+        o.pop("track_from", None); o.pop("start_price", None)
+        if o["stop"] >= o["price"]:
+            raise ValueError("The stop must be below your buy price.")
     if "note" in p or not old:
         o["note"] = str(p.get("note") or "")[:300]
     sold = sum(s["qty"] for s in o.get("sales", []))
@@ -147,7 +165,7 @@ def edit(uid: str, sid: str, p: dict) -> dict:
         if i is None:
             raise KeyError("not found")
         rows[i] = _clean(p, rows[i])
-        rows[i]["check"] = None if any(k in p for k in ("pair", "buy_date", "price", "stop")) else rows[i].get("check")
+        rows[i]["check"] = None if any(k in p for k in ("pair", "buy_date", "price", "stop", "old")) else rows[i].get("check")
         _write(d)
         row = rows[i]
     start(uid, only=uid)
@@ -196,13 +214,21 @@ def view(row: dict, strong: set, owner: str = "", owner_name: str = "") -> dict:
     c = row.get("check") or {}
     now = c.get("close")
     open_pnl = (now - row["price"]) * left if now is not None and left > 0 else 0.0
-    risk = row["price"] - row["stop"]
+    ref = _ref(row)
+    risk = ref - row["stop"] if ref is not None else None
+    t = (lambda n: ref + n * risk) if risk and risk > 0 else (lambda n: None)
     return {**row, "owner": owner, "owner_name": owner_name, "left": left, "closed": left <= 0, "booked": booked,
             "invested": row["price"] * left, "value": (now if now is not None else row["price"]) * left,
             "open_pnl": open_pnl, "open_pct": (now - row["price"]) / row["price"] * 100 if now is not None else None,
-            "risk": risk, "t1": row["price"] + risk, "t3": row["price"] + 3 * risk, "t5": row["price"] + 5 * risk,
+            "ref": ref, "risk": risk if risk and risk > 0 else None, "t1": t(1), "t3": t(3), "t5": t(5),
             "strong": row["symbol"] in strong, "fresh": c.get("checked_day") == mh.today_ist().isoformat() or not _due_now(),
             "step_label": STEPS.get(c.get("step"), ("", False))[0], "action": STEPS.get(c.get("step"), ("", False))[1]}
+
+
+def _ref(row: dict):
+    """The price the trade plan is measured from: the buy price, or for an old holding
+    the close on the day it was added (known after the first check)."""
+    return row.get("start_price") if row.get("old") else row["price"]
 
 
 def listing(viewer: str, member: str = "", admin: bool = False) -> dict:
@@ -275,6 +301,37 @@ def suggest(sym: str, pair: str) -> dict:
             "company": _company(sym)}
 
 
+def zerodha_holdings(uid: str) -> dict:
+    """The person's OWN broker holdings, cash and MTF apart, for "Pick from my Zerodha holdings"."""
+    import dhan_client
+    ctx.set_current_user(uid)
+    k, err, label = dhan_client.account(uid)
+    if err:
+        return {"error": err, "rows": []}
+    try:
+        raw = k.holdings() or []
+    except Exception:
+        return {"error": f"{label} did not return your holdings just now. Please try again in a minute.", "rows": []}
+    mine = {(r["symbol"], r.get("funding", "cash")) for r in _read().get(uid, [])
+            if r["qty"] > sum(x["qty"] for x in r.get("sales", []))}
+    out = []
+    for h in raw:
+        sym = str(h.get("tradingsymbol") or "").upper()
+        if not sym or (h.get("exchange") or "NSE") not in ("NSE", "BSE"):
+            continue
+        m = h.get("mtf") or {}
+        cash = int(float(h.get("quantity") or 0) + float(h.get("t1_quantity") or 0) + float(h.get("collateral_quantity") or 0))
+        mq = int(float(m.get("quantity") or 0))
+        avg, ltp = float(h.get("average_price") or 0), float(h.get("last_price") or 0)
+        mavg = float(m.get("average_price") or 0) or avg
+        for fund, q, a in (("cash", cash, avg), ("mtf", mq, mavg)):
+            if q > 0:
+                out.append({"symbol": sym, "company": _company(sym), "funding": fund, "qty": q, "avg": round(a, 2),
+                            "ltp": round(ltp, 2), "added": (sym, fund) in mine})
+    out.sort(key=lambda r: (r["added"], r["symbol"], r["funding"]))
+    return {"rows": out, "broker": label}
+
+
 def _last_checked(d: dict) -> str:
     ts = [r["check"].get("checked_at", "") for rows in d.values() for r in rows if r.get("check")]
     return max(ts) if ts else ""
@@ -312,13 +369,22 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
         lo_rows = es._m75(tok)
     lo, hi, Wp = es._prep(lo_rows), es._prep(hi_rows), es._prep(W)
     hmap, wv = es._closed_map(lo, hi), es._weekly_verdict(lo, Wp)
-    i, n = _idx(lo, row["buy_date"]), lo["n"] - 1
-    risk = row["price"] - row["stop"]
-    plan = {"stop": row["stop"], "t3": row["price"] + 3 * risk, "t5": row["price"] + 5 * risk}
+    start = row.get("track_from") if row.get("old") else row["buy_date"]
+    i, n = _idx(lo, start), lo["n"] - 1
+    if row.get("old"):
+        # the last closed candle on or before the day it was added: the rules start there
+        i = max([j for j, t in enumerate(lo["t"]) if t[:10] <= start] or [n])
+        if not row.get("start_price"):
+            row["start_price"] = lo["c"][i]
+    ref = _ref(row)
+    risk = ref - row["stop"]
+    if risk <= 0:
+        raise RuntimeError(f"{sym}: the stop is at or above the price the plan starts from — please edit the stop")
+    plan = {"stop": row["stop"], "t3": ref + 3 * risk, "t5": ref + 5 * risk}
     slow = es.PAIRS[pair][4]
     tr = es._track(lo, hi, hmap, wv, i, plan, 10 ** 9, slow) if i < n else {"status": "open", "held": 0, "slow": False, "hit3": None}
     end = lo["t"].index(tr["date"]) if tr.get("date") in lo["t"] and tr["status"] != "open" else n
-    hit1 = next((lo["t"][j] for j in range(i + 1, end + 1) if lo["h"][j] >= row["price"] + risk), None)
+    hit1 = next((lo["t"][j] for j in range(i + 1, end + 1) if lo["h"][j] >= ref + risk), None)
     htf = es._htf(hi, hmap[n])
     close = D[-1]["c"]
     st = tr["status"]
@@ -332,7 +398,7 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
             "htf": htf, "htf_lines": es._lines(hi, hmap[n]), "ltf_lines": es._lines(lo, n),
             "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[n]],
             "hit1": hit1, "hit3": tr.get("hit3"), "held": tr.get("held", n - i), "slow": bool(tr.get("slow")),
-            "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
+            "start_price": row.get("start_price"), "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
             "checked_day": mh.today_ist().isoformat(), "checked_at": mh.stamp("%d %b %Y %H:%M")}
 
 
@@ -388,6 +454,8 @@ def _run(login: str, only: str | None):
                 if cur:
                     prev = (cur.get("check") or {}).get("step")
                     cur["check"] = c
+                    if cur.get("old") and not cur.get("start_price"):
+                        cur["start_price"] = c.get("start_price")
                     if prev != c["step"]:
                         cur.setdefault("steps", []).append({"date": c["step_date"], "step": c["step"], "text": STEPS[c["step"]][0]})
                         cur["steps"] = cur["steps"][-60:]
