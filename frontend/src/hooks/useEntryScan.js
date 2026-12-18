@@ -11,14 +11,25 @@ import { useShared } from './useShared'
 export const ENTRY_PAIRS = [
   { key: 'mw', group: 'daily', label: 'Investing', tf: 'Monthly → Weekly', hi: 'Monthly', lo: 'Weekly', unit: 'week', tvTf: 'weekly',
     note: 'Monthly momentum decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
-    tested: 'Tested 2014–2026 on the Strong list: the best of the three.' },
+    tested: 'Tested 2014–2026 on the Strong list: 795 trades, 52% won, +1.31R a trade on average, typical hold 38 weeks — the best of the three.',
+    test: { pullback: [494, 53, 1.40, '52 weeks'], aggressive: [41, 41, 1.28, '17 weeks'], small: [260, 52, 1.15, '20 weeks'] } },
   { key: 'wd', group: 'daily', label: 'Swing', tf: 'Weekly → Daily', hi: 'Weekly', lo: 'Daily', unit: 'day', tvTf: 'daily',
     note: 'Weekly momentum decides the quantity, the daily chart gives the entry. Scanned once a day after the close.',
-    tested: 'Tested 2014–2026. Weekly only STARTED gave no edge in the test — keep those very small.' },
+    tested: 'Tested 2014–2026 on the Strong list: 3,798 trades, 38% won, +0.65R a trade on average, typical hold 32 days. Weekly only STARTED was the weakest — keep those very small.',
+    test: { pullback: [1703, 43, 0.84, '50 days'], aggressive: [279, 37, 0.79, '25 days'], small: [1816, 33, 0.45, '23 days'] } },
   { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
     note: 'Daily momentum decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
-    tested: 'NOT tested yet — use with extra care.' },
+    tested: 'NOT tested yet (no long 75-minute price history) — use with extra care.', test: null },
 ]
+
+/* Test result for one entry type (backtests/myanalysis_bt/part2_refine_bt.py, Strong list,
+   2014 → Oct 2026, the live exit rules). R = the money risked on the trade (buy − stop). */
+export function testLine(cfg, kind) {
+  const t = cfg.test?.[kind]
+  if (!t) return ''
+  const [n, win, r, hold] = t
+  return `${n.toLocaleString('en-IN')} trades, ${win}% won, +${r.toFixed(2)}R a trade on average (R = the money at risk), typical hold ${hold}.`
+}
 
 export const HTF = {
   confirmed: { label: 'CONFIRMED', tone: 'success', qty: 'Full quantity' },

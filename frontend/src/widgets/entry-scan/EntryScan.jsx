@@ -3,7 +3,7 @@ import { ChevronDown, Crosshair, FlaskConical, Loader2, RefreshCw, Star } from '
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
 import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, useEntryScan } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, testLine, useEntryScan } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars } from '@/hooks/useQualityList'
 
 /* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
@@ -29,6 +29,24 @@ function Plan({ e, cfg }) {
       <span>1:5 <b className="text-success">{rs(e.t5)}</b></span>
       <span>Qty <b>{e.qty}</b></span>
       <span className="text-muted-foreground">{day(e.date)} · {e.ago === 0 ? 'last closed ' + cfg.unit : `${e.ago} ${cfg.unit}${e.ago === 1 ? '' : 's'} ago`}</span>
+    </div>
+  )
+}
+
+/* Fibonacci information line (owner, 18 Dec 2026) — information only, never a rule. */
+function FibLine({ f, cfg }) {
+  if (f === undefined) return <p className="text-muted-foreground"><b>Fibonacci:</b> appears after the next scan.</p>
+  if (!f) return <p className="text-muted-foreground"><b>Fibonacci:</b> no rise yet — the price is at its lowest point of the last 60 {cfg.unit}s.</p>
+  return (
+    <div className="rounded-xl bg-muted/60 p-2.5">
+      <p><b>Fibonacci</b> <span className="text-muted-foreground">(latest rise {rs(f.low)} on {day(f.low_date)} → {rs(f.high)} on {day(f.high_date)})</span></p>
+      <p className="tabular-nums">Dip zones: 38.2% <b>{rs(f.r382)}</b> · 50% <b>{rs(f.r50)}</b> · 61.8% <b>{rs(f.r618)}</b>
+        {' '}· Above: 127.2% <b>{rs(f.e1272)}</b> · 161.8% <b>{rs(f.e1618)}</b></p>
+      <p className="text-muted-foreground">
+        {f.at_high ? 'The price is at the top of this rise now — the levels above are the next places it may pause.'
+          : <>Since the top it dipped to {rs(f.dip)} = <b>{fmtIn(f.dip_pct, 0)}%</b> of the rise.</>}
+        {' '}Information only — in the test the depth of the dip did not change the result in a steady way.
+      </p>
     </div>
   )
 }
@@ -82,6 +100,7 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
                 Stop: 2nd swing low {rs(a.entry.stop_second)} · nearest swing low {rs(a.entry.stop_nearest)} → used {rs(a.entry.stop)} (−{fmtIn(a.entry.risk_pct, 1)}%).
                 Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {a.entry.qty}.
               </p>
+              {testLine(cfg, a.entry.kind) && <p className="mt-1"><b>In the test, this entry type:</b> {testLine(cfg, a.entry.kind)}</p>}
               {a.entry.strong_weekly && <p className="mt-1"><b>Strong weekly trend:</b> the closed week at entry had Fast momentum above 80 and the Slow line rising — in the test these entries earned about twice as much per trade.</p>}
               {a.track && (
                 <p className="mt-1">
@@ -92,6 +111,7 @@ function Row({ x, cfg, open, onToggle, star, onStar }) {
               )}
             </div>
           ) : <p className="text-muted-foreground">No entry signal in the tracking window.</p>}
+          <FibLine f={a.fib} cfg={cfg} />
         </div>
       )}
     </div>

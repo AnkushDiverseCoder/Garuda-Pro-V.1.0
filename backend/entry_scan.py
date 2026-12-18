@@ -334,6 +334,27 @@ def _lines(x, i) -> dict | None:
     return {"date": x["t"][i], "R": round(x["R"][i], 1), "G": round(x["G"][i], 1), "B": round(x["B"][i], 1)}
 
 
+def _fib(lo, i, look=60) -> dict | None:
+    """Fibonacci information (owner, 18 Dec 2026 — information only, never a rule; the step 1
+    test found no steady edge in dip depth). Objective swing = the latest rise: A = lowest low
+    of the last `look` closed candles, B = highest high after A, D = lowest low after B.
+    Retracements 38.2 / 50 / 61.8 % of A→B (support zones), extensions 127.2 / 161.8 % above A."""
+    a0 = max(0, i - look + 1)
+    ia = min(range(a0, i + 1), key=lambda j: lo["l"][j])
+    if ia >= i - 1:
+        return None                                   # the low is the last candle or two: no rise yet
+    ib = max(range(ia, i + 1), key=lambda j: lo["h"][j])
+    A, B = lo["l"][ia], lo["h"][ib]
+    if not A or B <= A:
+        return None
+    rng = B - A
+    D = min(lo["l"][ib + 1:i + 1]) if ib < i else None
+    return {"low": A, "low_date": lo["t"][ia], "high": B, "high_date": lo["t"][ib],
+            "r382": B - 0.382 * rng, "r50": B - 0.5 * rng, "r618": B - 0.618 * rng,
+            "e1272": A + 1.272 * rng, "e1618": A + 1.618 * rng,
+            "dip": D, "dip_pct": (B - D) / rng * 100 if D is not None else None, "at_high": ib == i}
+
+
 def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | None:
     _, _, _, maxhold, slow = PAIRS[pair]
     if len(lo_rows) < 60 or len(hi_rows) < 30:
@@ -362,7 +383,8 @@ def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | Non
     return {"htf": _htf(hi, k), "htf_lines": _lines(hi, k), "ltf_lines": _lines(lo, i),
             "gate": _gate(lo, i), "kiss_line": lo["E"][i], "halftrend": "green" if lo["TR"][i] == 0 else "pink",
             "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[i]],
-            "status": status, "entry": entry, "track": track, "as_of": lo["t"][i], "close": lo["c"][i]}
+            "status": status, "entry": entry, "track": track, "as_of": lo["t"][i], "close": lo["c"][i],
+            "fib": _fib(lo, i)}
 
 
 # ---------------------------------------------------------------- the build
