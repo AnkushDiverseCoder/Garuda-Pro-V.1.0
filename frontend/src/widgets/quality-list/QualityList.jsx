@@ -3,7 +3,7 @@ import { Check, ChevronDown, ExternalLink, FileSpreadsheet, HelpCircle, ListChec
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
 import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { GRADES, PRICE_TAGS, downloadQualityExcel, filterQuality, tvName, useAnalysisStars, useQualityList } from '@/hooks/useQualityList'
+import { GRADES, PRICE_TAGS, downloadQualityExcel, filterQuality, shortDate, tvName, useAnalysisStars, useQualityList, useStockTags } from '@/hooks/useQualityList'
 
 const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
 const PASS_TEXT = {
@@ -52,7 +52,30 @@ function Dots({ checks }) {
   )
 }
 
-function Row({ x, open, onToggle, star, onStar }) {
+/* The information line under the 6 checks (owner, 18 Dec 2026): F&O, lot, ban, results, liquidity. */
+function TagLine({ x, t, liquidCr, resultsNote }) {
+  if (!t) return null
+  const lotValue = t.lot && x.price ? t.lot * x.price : null
+  return (
+    <div className="space-y-1 rounded-xl bg-muted/60 p-2.5 text-xs">
+      {t.liquid && (
+        <p><b>Best liquidity · Covered-call ready.</b> An F&amp;O stock with about ₹{fmtIn(t.turnover_cr, 0)} Cr traded on an average day (needs ₹{fmtIn(liquidCr, 0)} Cr+),
+          so its monthly options normally have buyers and sellers near the price. If you hold 1 lot or more, a covered call can earn extra each month.</p>
+      )}
+      <p>
+        <b>F&amp;O:</b>{' '}
+        {t.fno
+          ? <>yes · 1 lot = <b>{fmtIn(t.lot, 0)} shares</b>{lotValue ? <> ≈ <b>₹{fmtIn(lotValue / 1e5, 1)} lakh</b> at today’s price</> : null}
+            {!t.liquid && t.turnover_cr != null && <> · about ₹{fmtIn(t.turnover_cr, 0)} Cr traded a day (options may be thin)</>}</>
+          : <>no — this stock has no futures or options, so no covered call; protect it with a stop loss only.</>}
+      </p>
+      {t.ban && <p><b>In the F&amp;O ban today:</b> too many open F&amp;O positions, so nobody may start a new futures or options position in it today. Buying or selling the shares is not affected.</p>}
+      <p><b>Next results:</b> {t.results ? <><b>{shortDate(t.results)}</b> — prices can jump either way that day.</> : <>date not announced yet. {resultsNote}</>}</p>
+    </div>
+  )
+}
+
+function Row({ x, t, liquidCr, resultsNote, open, onToggle, star, onStar }) {
   const g = GRADES[x.grade]
   return (
     <div className={cn('rounded-2xl border border-border/70 bg-card', open && 'ring-1 ring-ring/40')}>
@@ -69,6 +92,9 @@ function Row({ x, open, onToggle, star, onStar }) {
             <Badge variant={g.tone}>{g.short} · {x.passed}/6</Badge>
             {x.price_tag && <Badge variant={PRICE_TAGS[x.price_tag].tone} title={PRICE_TAGS[x.price_tag].text}>{PRICE_TAGS[x.price_tag].label}</Badge>}
             {x.loss_making && <Badge variant="muted">Loss-making</Badge>}
+            {t?.liquid && <Badge variant="ink" title="F&O stock with high daily trading — covered-call ready">Best liquidity<span className="hidden sm:inline"> · Covered-call ready</span></Badge>}
+            {t?.ban && <Badge variant="yellow" title="No new F&O positions today">F&amp;O ban today</Badge>}
+            {t?.results && <Badge variant="sand" title="Next results date">Results {shortDate(t.results)}</Badge>}
           </div>
           <p className="truncate text-xs text-muted-foreground">{x.company}</p>
           <p className="truncate text-[11px] text-muted-foreground">{x.industry}</p>
@@ -95,6 +121,7 @@ function Row({ x, open, onToggle, star, onStar }) {
               </div>
             </div>
           ))}
+          <TagLine x={x} t={t} liquidCr={liquidCr} resultsNote={resultsNote} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-muted/60 p-2.5 text-xs">
             <span className="min-w-0 flex-1 basis-full">
               <b>Price tag{x.price_tag ? `: ${PRICE_TAGS[x.price_tag].label}` : ''}.</b>{' '}
@@ -119,13 +146,14 @@ function Row({ x, open, onToggle, star, onStar }) {
 export function QualityList({ grade, onGrade, className }) {
   const { rows, sectors, counts, total, state, building } = useQualityList()
   const { stars, isStar, toggle } = useAnalysisStars()
+  const { tags, liquidCr, resultsNote } = useStockTags()
   const [saving, setSaving] = useState(false)
   const [own, setOwn] = useState('investable')
   const g = grade ?? own
   const setG = onGrade ?? setOwn
-  const [f, setF] = useState({ q: '', sector: '', price: '', sort: 'passed' })
+  const [f, setF] = useState({ q: '', sector: '', price: '', fno: '', sort: 'passed' })
   const [open, setOpen] = useState(null)
-  const shown = useMemo(() => filterQuality(rows, { ...f, grade: g, stars }), [rows, f, g, stars])
+  const shown = useMemo(() => filterQuality(rows, { ...f, grade: g, stars }, tags), [rows, f, g, stars, tags])
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }))
   // Watchlist and Avoid are split by how many checks pass (owner, 13 Dec 2026): 5/6 and 4/6; 3/6, 2/6 …
   const groups = useMemo(() => {
@@ -135,7 +163,7 @@ export function QualityList({ grade, onGrade, className }) {
     return Object.keys(by).map(Number).sort((a, b) => b - a).map((n) => [n, by[n]])
   }, [shown, g])
   const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
-  const fileName = `${TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
+  const fileName = `${TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.fno ? ` - ${f.fno === 'liquid' ? 'Best liquidity' : 'F&O'}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
   const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName); setSaving(false) }
 
   if (!rows.length && (state === 'loading' || building)) {
@@ -184,6 +212,11 @@ export function QualityList({ grade, onGrade, className }) {
           <option value="">Any price tag</option>
           {Object.entries(PRICE_TAGS).map(([k, t]) => <option key={k} value={k}>Only {t.label}</option>)}
         </Select>
+        <Select aria-label="F&O" value={f.fno} onChange={(e) => set('fno')(e.target.value)} className="w-full sm:w-auto">
+          <option value="">F&amp;O or not</option>
+          <option value="fno">Only F&amp;O stocks</option>
+          <option value="liquid">Only best liquidity · covered-call ready</option>
+        </Select>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -209,7 +242,7 @@ export function QualityList({ grade, onGrade, className }) {
             )}
             <div className="grid grid-cols-1 items-start gap-2 xl:grid-cols-2 min-[1800px]:grid-cols-3">
               {list.map((x) => (
-                <Row key={x.symbol} x={x} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
+                <Row key={x.symbol} x={x} t={tags[x.symbol]} liquidCr={liquidCr} resultsNote={resultsNote} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
                   star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} />
               ))}
             </div>

@@ -56,6 +56,19 @@ export function useQualityList() {
   }
 }
 
+/* Part 1 information tags (owner, 18 Dec 2026) — NOT part of the 6 checks:
+   F&O + lot size, F&O ban today, next results date, average daily trade and the
+   "Best liquidity · Covered-call ready" badge (backend/stock_tags.py). */
+const NO_TAGS = {}
+export function useStockTags() {
+  const r = useShared('analysis:tags', () => req('/api/analysis/tags'))
+  const d = r.data || {}
+  return { tags: d.tags || NO_TAGS, liquidCr: d.liquid_cr || 200, resultsNote: d.results_note || '', banList: d.ban_list || [], asOf: d.as_of || '' }
+}
+
+/* Short date: 2027-01-22 → 22 Jan */
+export const shortDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')
+
 /* Each person's own starred stocks (kept on the server, so every device sees them). */
 export function useAnalysisStars() {
   const r = useShared('analysis:stars', () => req('/api/analysis/stars'))
@@ -88,13 +101,15 @@ const SORTS = {
 }
 const roe = (x) => x.checks?.[2]?.value
 
-/* f = { grade: 'investable'|'watch'|'avoid'|'stars'|'all', stars: [...], q, sector, price: ''|'discount'|'fair'|'expensive', sort } */
-export function filterQuality(rows, f) {
+/* f = { grade: 'investable'|'watch'|'avoid'|'stars'|'all', stars: [...], q, sector, price: ''|'discount'|'fair'|'expensive', fno: ''|'fno'|'liquid', sort }
+   tags = useStockTags().tags (only needed for the fno filter) */
+export function filterQuality(rows, f, tags = {}) {
   const q = (f.q || '').trim().toUpperCase()
   return rows
     .filter((x) => f.grade === 'all' || (f.grade === 'stars' ? (f.stars || []).includes(x.symbol) : x.grade === f.grade))
     .filter((x) => !f.sector || x.industry === f.sector)
     .filter((x) => !f.price || x.price_tag === f.price)
+    .filter((x) => !f.fno || (f.fno === 'liquid' ? tags[x.symbol]?.liquid : tags[x.symbol]?.fno))
     .filter((x) => !q || x.symbol.includes(q) || (x.company || '').toUpperCase().includes(q))
     .sort(SORTS[f.sort] || SORTS.passed)
 }

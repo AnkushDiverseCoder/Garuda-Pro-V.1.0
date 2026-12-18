@@ -3,6 +3,7 @@
     GET  /api/analysis/quality              -> Part 1: the NIFTY 500 graded by the 6 company checks
     POST /api/analysis/quality/refresh      -> rebuild that list now (at most every 10 minutes)
     GET  /api/analysis/quality/export.xlsx  -> the list (optionally ?grade= / ?symbols=A,B) as Excel
+    GET  /api/analysis/tags                 -> Part 1 information tags (F&O, lot, ban, results, liquidity)
     GET  /api/analysis/stars                -> my starred stocks (each person their own)
     POST /api/analysis/stars                -> {symbol, on} star / un-star one
 
@@ -14,6 +15,7 @@ from fastapi.responses import Response
 
 import market_hours as mh
 import quality_list
+import stock_tags
 
 router = APIRouter()
 
@@ -49,6 +51,11 @@ def quality_export(grade: str = "", symbols: str = "", label: str = ""):
     return Response(quality_list.workbook(rows, title),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="My_Analysis_{safe}_{mh.today_ist().strftime("%d%b%y")}.xlsx"'})
+
+
+@router.get("/api/analysis/tags")
+def tags():
+    return stock_tags.get()
 
 
 @router.get("/api/analysis/stars")
