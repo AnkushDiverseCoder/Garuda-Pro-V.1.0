@@ -8,6 +8,8 @@ Nothing new is stored for the feed: it is read from what the app already keeps.
   alert     Admin: company AI balance low, Zerodha not connected today
             Member: own AI wallet low
   + personal alerts (alerts.py): swing / watch / price / holding
+  setup     Intraday 5: a BUY / SELL setup on one of the five stocks (18 Dec 2026)
+            Admin: on the 1st–3rd of a month, "recheck the Intraday 5 list"
 Read state: the time this person last opened the bell (notif_seen.json);
 anything newer is "unread".
 """
@@ -19,6 +21,7 @@ from pathlib import Path
 import alerts
 import config
 import history
+import intraday_five
 import kite_client as kite
 import market_hours as mh
 import secure_store as ss
@@ -118,6 +121,16 @@ def feed(uid: str, role: str, names: dict) -> dict:
                 items.append({"id": f"alert:myai:{today}", "ts": day0, "kind": "alert",
                               "title": f"Your AI balance is low — ₹{w['balance_inr']:,.0f} left",
                               "text": "See Settings → AI", "link": "/app/settings?tab=ai"})
+    except Exception:
+        pass
+
+    # Intraday 5 setups (everyone) + the Admin's monthly list recheck
+    try:
+        items += intraday_five.bell_items(today)
+        if role == "admin" and today.day <= 3:
+            items.append({"id": f"remind:intra5:{today:%Y-%m}", "ts": f"{today:%Y-%m}-01T08:00:00+05:30", "kind": "reminder",
+                          "title": "Recheck the Intraday 5 list", "text": "Run the 5-year check in Settings → Intraday 5",
+                          "link": "/app/settings?tab=intraday"})
     except Exception:
         pass
 

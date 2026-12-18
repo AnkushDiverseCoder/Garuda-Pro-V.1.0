@@ -1,7 +1,8 @@
+import { useSearchParams } from 'react-router-dom'
 import { KiteLock, LiveBadge } from '@/components/common'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { useLiveState } from '@/hooks/useMarket'
-import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, PanchangStrip, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
+import { IndexStrip, IntradayFive, MarketPulse, MarketSession, MarketTrend, Motivation, PanchangStrip, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
 
 /* Overview — layout only. Every block is an independent widget (src/widgets).
    Live Zerodha data; until this user connects Zerodha the live area is
@@ -10,6 +11,7 @@ import { IndexStrip, MarketPulse, MarketSession, MarketTrend, Motivation, Pancha
 export default function Dashboard() {
   const live = useLiveState()
   const { user } = useAuth()
+  const [params] = useSearchParams()
   return (
     <div className="space-y-4 lg:space-y-5 2xl:space-y-6">
       <LiveBadge connected={live.connected} phase={live.phase} />
@@ -23,7 +25,9 @@ export default function Dashboard() {
           <MarketTrend />
           <PcrCard />
         </div>
-        <TopMovers className="lg:col-span-7 min-[1800px]:col-span-8" />
+        <TopMovers key={params.get('movers') || ''} className="lg:col-span-7 min-[1800px]:col-span-8"
+          extraTabs={[{ value: 'intraday', label: 'Intraday 5', content: <IntradayFive /> }]}
+          defaultTab={params.get('movers') === 'intraday' ? 'intraday' : 'gainers'} />
         <Motivation className="lg:col-span-12 min-[1800px]:col-span-4" stackedClassName="min-[1800px]:flex-col" />
       </div>
       </KiteLock>

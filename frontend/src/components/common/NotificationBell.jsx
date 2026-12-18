@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Bell, BellRing, Briefcase, Eye, Radar, TrendingUp, Trophy, TrendingDown } from 'lucide-react'
+import { AlertTriangle, Bell, BellRing, Briefcase, Crosshair, Eye, Radar, TrendingUp, Trophy, TrendingDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { agoLabel } from '@/lib/time'
 import { Popover, PopoverContent, PopoverTrigger, Tooltip } from '@/components/ui'
@@ -18,6 +18,7 @@ const KIND = {
   swing: { icon: TrendingUp, tone: 'bg-ink text-ink-foreground' },
   watch: { icon: Eye, tone: 'bg-coral text-white' },
   holding: { icon: Briefcase, tone: 'bg-sand-soft text-foreground' },
+  setup: { icon: Crosshair, tone: 'bg-primary text-primary-foreground' },
 }
 
 export function NotificationBell({ side = 'right', align = 'end', className }) {

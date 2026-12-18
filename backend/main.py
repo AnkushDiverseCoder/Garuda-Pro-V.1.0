@@ -36,6 +36,7 @@ Endpoints:
     GET  /api/option-chain/underlyings  -> indices + every F&O stock
     GET  /api/option-chain?u=&expiry=   -> Option Chain page (A–D)
     GET  /api/dashboard/scans           -> one person's (or ?member=all team) latest scan per tab + month results
+    GET  /api/dashboard/intraday-five   -> Intraday 5 checks (Top Movers tab); /api/admin/intraday-five/list|check
     GET  /api/dashboard/indices         -> live index tiles + market phase
     GET  /api/notifications | POST /api/notifications/seen -> the bell (scans, results, reminders, alerts)
     GET  /api/dashboard/session         -> Market Session card: NIFTY day, opening range, expiry, holidays
@@ -114,6 +115,7 @@ import option_scan
 import option_data
 import scan_ledger
 import scan_board
+import intraday_five
 import scan_results
 import option_chain
 import journal
@@ -652,6 +654,39 @@ def dashboard_scans(request: Request, member: str = ""):
         people = []
     names = {u["id"]: u.get("name") or u["id"] for u in people}
     return scan_board.board(member, _uid(request), names, people)
+
+
+@app.get("/api/dashboard/intraday-five")
+def dashboard_intraday_five(request: Request, spares: int = 0):
+    """Top Movers → Intraday 5: today's checks of the five intraday stocks
+    (and the spares with ?spares=1) — information only, never an order."""
+    return intraday_five.status(_uid(request), bool(spares))
+
+
+@app.get("/api/intraday-five/list")
+def intraday_five_list():
+    return intraday_five.get_list()
+
+
+class IntradayFiveBody(BaseModel):
+    main: list[str] = []
+    spares: list[str] = []
+
+
+@app.post("/api/admin/intraday-five/list")
+def admin_intraday_five_list(body: IntradayFiveBody):
+    """Admin changes the five stocks and the spares."""
+    return intraday_five.set_list(body.main, body.spares)
+
+
+class SymbolsBody(BaseModel):
+    symbols: list[str] = []
+
+
+@app.post("/api/admin/intraday-five/check")
+def admin_intraday_five_check(request: Request, body: SymbolsBody):
+    """The 5-year check: beta, daily move % and turnover per year."""
+    return intraday_five.check(_uid(request), body.symbols)
 
 
 @app.get("/api/dashboard/indices")
