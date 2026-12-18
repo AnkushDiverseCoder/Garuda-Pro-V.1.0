@@ -10,6 +10,7 @@
     POST /api/analysis/mystocks             -> add one {symbol, pair, kind, buy_date, price, qty, stop, note}
     GET  /api/analysis/mystocks/suggest     -> ?symbol=&pair= suggested stop (2nd swing low)
     GET  /api/analysis/mystocks/zerodha     -> my own Zerodha holdings (cash / MTF) to add as an old holding
+    GET  /api/analysis/company/{symbol}     -> short company card: sector, size, market cap, PE, board meetings, corporate actions
     POST /api/analysis/mystocks/check       -> work out the next step now
     GET|PUT|DELETE /api/analysis/mystocks/{id}, POST /api/analysis/mystocks/{id}/sell {date, qty, price}
 
@@ -19,6 +20,7 @@ rules are settled with the owner.
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
+import company_info
 import market_hours as mh
 import my_stocks
 import quality_list
@@ -111,6 +113,12 @@ def mystocks_suggest(symbol: str = "", pair: str = "wd"):
 def mystocks_zerodha(request: Request):
     """My own broker holdings (cash and MTF apart) to pick an old holding from."""
     return my_stocks.zerodha_holdings(_uid(request))
+
+
+@router.get("/api/analysis/company/{symbol}")
+def company(symbol: str):
+    """Short company card for one NSE stock (any size)."""
+    return _do(lambda: company_info.company(symbol))
 
 
 @router.post("/api/analysis/mystocks/check")

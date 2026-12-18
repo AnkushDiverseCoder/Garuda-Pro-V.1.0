@@ -136,6 +136,13 @@ export function useMyStock(id, member = '') {
   return { state: r.state, error: r.error, data: r.data, reload: r.reload }
 }
 
+/* Short company card: sector, size, market cap, PE, 52-week range, board meetings, corporate actions. */
+export function useCompanyInfo(symbol) {
+  const r = useShared(`analysis:company:${symbol}`, () => (symbol ? req(`/api/analysis/company/${encodeURIComponent(symbol)}`) : null))
+  const d = r.data && !r.data._error && !r.data._offline && !r.data.error ? r.data : null
+  return { state: r.state, info: d }
+}
+
 /* Add or edit one stock. Returns { row } or { error }. */
 export async function saveMyStock(body, id) {
   const res = await req(`/api/analysis/mystocks${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })

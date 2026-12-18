@@ -4,7 +4,7 @@ import { ArrowLeft, BookOpen, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { MyStockDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { HTF_WORDS, STEPS, dayText, holdFacts, pairOf, stepNotes, useMyStock } from '@/hooks/useMyStocks'
+import { HTF_WORDS, STEPS, dayText, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
@@ -12,6 +12,52 @@ const rs = (v, d = 2) => (v == null ? '—' : `₹${fmtIn(v, d)}`)
 const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${l.B == null ? '— (needs more history)' : fmtIn(l.B, 1)}` : '—')
 const GRADE = { investable: ['Strong company', 'success'], watch: ['Watchlist', 'butter'], avoid: ['Avoid', 'danger'] }
 const TAG = { discount: 'Discount', fair: 'Fair price', expensive: 'Expensive' }
+
+const cr = (v) => (v == null ? '—' : v >= 1e5 ? `₹${fmtIn(v / 1e5, 2)} lakh Cr` : `₹${fmtIn(v, 0)} Cr`)
+const pct = (v) => (v == null ? '' : `${v >= 0 ? '+' : '−'}${fmtIn(Math.abs(v), 1)}%`)
+
+/* light line beside the name: sector · industry · size · LTP · market cap · PE */
+function CompanyLine({ info, ltp }) {
+  if (!info) return null
+  const bits = [info.sector, info.industry, info.size].filter(Boolean)
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-normal text-muted-foreground">
+      {bits.length > 0 && <span>{bits.join(' · ')}</span>}
+      <span className="tabular-nums">LTP <b className="text-foreground">{rs(ltp ?? info.price)}</b></span>
+      {info.mcap_cr != null && <span className="tabular-nums">M.Cap {cr(info.mcap_cr)}</span>}
+      {info.pe != null && <span className="tabular-nums">PE {fmtIn(info.pe, 1)}</span>}
+    </span>
+  )
+}
+
+/* board meetings + corporate actions + a few numbers */
+function CompanyBox({ info }) {
+  if (!info) return null
+  const next = [...(info.board_next || []).map((b) => ({ d: b.date, t: `Board meeting — ${b.purpose}`, x: b.text })),
+    ...(info.actions_next || []).map((a) => ({ d: a.ex_date, t: `${a.what} (ex-date)` }))].sort((a, b) => a.d.localeCompare(b.d))
+  return (
+    <Box title="Company details">
+      <p className="tabular-nums">
+        52-week high {rs(info.high52)} <span className="text-muted-foreground">({pct(info.from_high)})</span> · low {rs(info.low52)} <span className="text-muted-foreground">({pct(info.from_low)})</span>
+      </p>
+      <p className="tabular-nums">
+        {[info.pb != null && `Price / book ${fmtIn(info.pb, 1)}`, info.roe != null && `ROE ${fmtIn(info.roe, 1)}%`, info.de != null && `Debt / equity ${fmtIn(info.de, 2)}`].filter(Boolean).join(' · ') || '—'}
+      </p>
+      <p className="pt-1 font-medium">Coming up</p>
+      {next.length ? (
+        <ul className="space-y-0.5">
+          {next.map((e, i) => <li key={i} className="flex gap-2 tabular-nums" title={e.x || ''}><span className="w-24 shrink-0 text-muted-foreground">{dayText(e.d)}</span><span>{e.t}</span></li>)}
+        </ul>
+      ) : <p className="text-muted-foreground">No board meeting or corporate action announced yet.</p>}
+      {(info.board_last?.length > 0 || info.actions_past?.length > 0) && <p className="pt-1 font-medium">Recent</p>}
+      <ul className="space-y-0.5">
+        {(info.board_last || []).map((b, i) => <li key={`b${i}`} className="flex gap-2 tabular-nums" title={b.text}><span className="w-24 shrink-0 text-muted-foreground">{dayText(b.date)}</span><span>Board meeting — {b.purpose}</span></li>)}
+        {(info.actions_past || []).map((a, i) => <li key={`a${i}`} className="flex gap-2 tabular-nums"><span className="w-24 shrink-0 text-muted-foreground">{dayText(a.ex_date)}</span><span>{a.what}</span></li>)}
+      </ul>
+      <p className="pt-1 text-xs text-muted-foreground">TradingView free screener and NSE · checked {info.checked}</p>
+    </Box>
+  )
+}
 
 function Box({ title, children, className }) {
   return (
@@ -24,6 +70,7 @@ function Box({ title, children, className }) {
 
 export function MyStockDetail({ id, member = '' }) {
   const { state, data, error } = useMyStock(id, member)
+  const { info: company } = useCompanyInfo(data?.row?.symbol)
   const [editing, setEditing] = useState(false)
   if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
   if (!data?.row) return <Alert tone="danger" title={error || 'This stock is not in the list.'} />
@@ -37,10 +84,10 @@ export function MyStockDetail({ id, member = '' }) {
     <div className="space-y-4 lg:space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" asChild><Link to="/app/analysis/mine#part3"><ArrowLeft />My Analysis</Link></Button>
-        <h1 className="mr-auto flex items-center gap-1 text-2xl font-semibold tracking-tight">{r.symbol}<TvLink name={r.symbol} tf={p.tvTf} label /></h1>
+        <h1 className="mr-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold tracking-tight"><span className="flex items-center gap-1">{r.symbol}<TvLink name={r.symbol} tf={p.tvTf} label /></span><CompanyLine info={company} ltp={r.ltp} /></h1>
         {data.mine && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil />Edit</Button>}
       </div>
-      <p className="-mt-2 text-sm text-muted-foreground">{q?.company || r.company} · {p.label} {p.tf} · bought {fmtIn(r.qty)} on {dayText(r.buy_date)} at {rs(r.price)}{r.left !== r.qty && ` · ${fmtIn(r.left)} still held`}</p>
+      <p className="-mt-2 text-sm text-muted-foreground">{q?.company || company?.name || r.company} · {p.label} {p.tf} · bought {fmtIn(r.qty)} on {dayText(r.buy_date)} at {rs(r.price)}{r.left !== r.qty && ` · ${fmtIn(r.left)} still held`}</p>
 
       {/* 1. next step */}
       <Card className="border-2 p-4 sm:p-6">
@@ -107,6 +154,9 @@ export function MyStockDetail({ id, member = '' }) {
             {tg.fno && <> · you hold {fmtIn(data.held_total ?? r.left)}{data.held_total > r.left ? ' (cash + MTF rows together)' : ''}{(data.held_total ?? r.left) >= (tg.lot_next || tg.lot) ? ' — at least 1 lot' : ''}</>}</p>
           <p>{c.results ? `Next results: ${dayText(c.results)}` : tg.results ? `Next results: ${dayText(tg.results)}` : data.results_note}</p>
         </Box>
+
+        {/* 6. company details */}
+        <CompanyBox info={company} />
 
         {/* 7. step history */}
         <Box title="Step history" className="lg:col-span-2 2xl:col-span-2">
