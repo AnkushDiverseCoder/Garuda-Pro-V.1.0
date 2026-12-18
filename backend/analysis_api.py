@@ -13,6 +13,7 @@
     GET  /api/analysis/company/{symbol}     -> short company card: sector, size, market cap, PE, board meetings, corporate actions
     POST /api/analysis/mystocks/check       -> work out the next step now
     GET|PUT|DELETE /api/analysis/mystocks/{id}, POST /api/analysis/mystocks/{id}/sell {date, qty, price}
+    GET /api/analysis/mystocks/{id}/options, POST …/{id}/legs, POST …/{id}/legs/{leg}/close, DELETE …/{id}/legs/{leg}
 
 Part 2 (the technical entry scan on the Part 1 list) is added here once its
 rules are settled with the owner.
@@ -143,6 +144,28 @@ def mystocks_edit(request: Request, sid: str, payload: dict = Body(...)):
 @router.post("/api/analysis/mystocks/{sid}/sell")
 def mystocks_sell(request: Request, sid: str, payload: dict = Body(...)):
     return _do(lambda: {"row": my_stocks.sell(_uid(request), sid, payload)})
+
+
+@router.get("/api/analysis/mystocks/{sid}/options")
+def mystocks_options(request: Request, sid: str, member: str = ""):
+    """Part 3B: option idea (covered call / collar / protective put) + my recorded legs."""
+    who = member if member and _admin(request) else _uid(request)
+    return _do(lambda: my_stocks.options(who, sid, _uid(request)))
+
+
+@router.post("/api/analysis/mystocks/{sid}/legs")
+def mystocks_leg_add(request: Request, sid: str, payload: dict = Body(...)):
+    return _do(lambda: {"leg": my_stocks.add_leg(_uid(request), sid, payload)})
+
+
+@router.post("/api/analysis/mystocks/{sid}/legs/{lid}/close")
+def mystocks_leg_close(request: Request, sid: str, lid: str, payload: dict = Body(...)):
+    return _do(lambda: {"leg": my_stocks.close_leg(_uid(request), sid, lid, payload)})
+
+
+@router.delete("/api/analysis/mystocks/{sid}/legs/{lid}")
+def mystocks_leg_delete(request: Request, sid: str, lid: str):
+    return _do(lambda: {"deleted": my_stocks.delete_leg(_uid(request), sid, lid)})
 
 
 @router.delete("/api/analysis/mystocks/{sid}")

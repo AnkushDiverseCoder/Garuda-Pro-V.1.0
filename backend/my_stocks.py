@@ -192,6 +192,111 @@ def sell(uid: str, sid: str, p: dict) -> dict:
         return row
 
 
+# ---------------------------------------------------------------- option legs (Part 3B)
+def _row_of(d, uid, sid):
+    row = next((r for r in d.get(uid, []) if r["id"] == sid), None)
+    if not row:
+        raise KeyError("not found")
+    return row
+
+
+def add_leg(uid: str, sid: str, p: dict) -> dict:
+    """Record an option I sold (call) or bought (put) against this stock."""
+    typ = p.get("type") if p.get("type") in ("CE", "PE") else None
+    side = p.get("side") if p.get("side") in ("sell", "buy") else None
+    if not typ or not side:
+        raise ValueError("Please choose Sold call or Bought put.")
+    try:
+        exp = dt.date.fromisoformat(str(p.get("expiry"))[:10])
+    except ValueError:
+        raise ValueError("Please choose the expiry date.")
+    leg = {"id": uuid.uuid4().hex[:8], "type": typ, "side": side,
+           "strike": round(_num(p.get("strike"), "Strike"), 2), "expiry": exp.isoformat(),
+           "price": round(_num(p.get("price"), "Premium"), 2), "lots": int(_num(p.get("lots"), "Lots")),
+           "lot": int(_num(p.get("lot"), "Lot size")), "date": _date(p.get("date"), "Date"), "closed": None}
+    with _lock:
+        d = _read()
+        row = _row_of(d, uid, sid)
+        leg["symbol"] = row["symbol"]
+        row.setdefault("legs", []).append(leg)
+        word = "Sold" if side == "sell" else "Bought"
+        row.setdefault("steps", []).append({"date": leg["date"], "step": "leg",
+                                            "text": f"{word} {leg['lots']} lot {leg['strike']:g} {typ} ({exp:%d %b}) at ₹{leg['price']:,.2f}"})
+        _write(d)
+        return leg
+
+
+def close_leg(uid: str, sid: str, lid: str, p: dict) -> dict:
+    """Bought back / sold / expired: the price it was closed at (0 if it expired worthless)."""
+    with _lock:
+        d = _read()
+        row = _row_of(d, uid, sid)
+        leg = next((l for l in row.get("legs", []) if l["id"] == lid), None)
+        if not leg:
+            raise KeyError("not found")
+        px = p.get("price")
+        px = 0.0 if px in (None, "") else _num(px, "Price")
+        leg["closed"] = {"date": _date(p.get("date"), "Date"), "price": round(px, 2), "how": str(p.get("how") or "")[:20]}
+        row.setdefault("steps", []).append({"date": leg["closed"]["date"], "step": "leg",
+                                            "text": f"Closed {leg['strike']:g} {leg['type']} at ₹{px:,.2f}"})
+        _write(d)
+        return leg
+
+
+def delete_leg(uid: str, sid: str, lid: str) -> bool:
+    with _lock:
+        d = _read()
+        row = _row_of(d, uid, sid)
+        n = len(row.get("legs", []))
+        row["legs"] = [l for l in row.get("legs", []) if l["id"] != lid]
+        _write(d)
+        return len(row["legs"]) < n
+
+
+def options(uid: str, sid: str, viewer: str) -> dict:
+    """Part 3B box: the option idea + my recorded legs with live price, result and next steps."""
+    import option_ideas as oi
+    rows = _read().get(uid, [])
+    row = next((r for r in rows if r["id"] == sid), None)
+    if not row:
+        raise KeyError("not found")
+    held = sum(r["qty"] - sum(x["qty"] for x in r.get("sales", [])) for r in rows if r["symbol"] == row["symbol"])
+    login = _data_login(viewer)
+    try:
+        res = (stock_tags._results() or {}).get(row["symbol"])
+    except Exception:
+        res = None
+    idea = oi.idea(login, row, held, res) if login else {"error": "Live option prices need a connected Zerodha login."}
+    legs = row.get("legs", [])
+    marks = oi.leg_marks(login, legs) if login else {}
+    spot = idea.get("spot") or (row.get("check") or {}).get("close")
+    view_legs = []
+    for l in legs:
+        m = marks.get(l["id"])
+        view_legs.append({**l, "mark": m, "pnl": oi.leg_pnl(l, m),
+                          "next": [] if l.get("closed") else oi.guidance(l, m, row.get("check") or {}, spot)})
+    booked = sum(x["pnl"] for x in view_legs if x.get("closed") and x["pnl"] is not None)
+    return {"idea": idea, "legs": view_legs, "income_booked": round(booked, 2),
+            "income_open": round(sum(x["pnl"] for x in view_legs if not x.get("closed") and x["pnl"] is not None), 2)}
+
+
+def _leg_bells(uid: str, row: dict) -> None:
+    """Once a day: a bell for each open leg that needs action."""
+    open_ = [l for l in row.get("legs", []) if not l.get("closed")]
+    if not open_:
+        return
+    import option_ideas as oi
+    login = _data_login(uid)
+    marks = oi.leg_marks(login, open_) if login else {}
+    c = row.get("check") or {}
+    for l in open_:
+        for g in oi.guidance(l, marks.get(l["id"]), c, c.get("close")):
+            if g["kind"] == "info":
+                continue
+            alerts.add(uid, "mystock", f"{row['symbol']} {l['strike']:g} {l['type']}: {g['text'].split(':')[0]}", g["text"],
+                       f"/app/analysis/mine/stock/{row['id']}", key=f"mystock:leg:{l['id']}:{g['kind']}:{mh.today_ist()}")
+
+
 def delete(uid: str, sid: str) -> bool:
     with _lock:
         d = _read()
@@ -544,6 +649,11 @@ def _run(login: str, only: str | None):
                     _write(d)
             if cur and prev != c["step"]:
                 _bell(uid, cur, c, prev is None)
+            if cur and cur.get("legs"):
+                try:
+                    _leg_bells(uid, cur)
+                except Exception:
+                    pass
             if cur and c.get("fresh_entry"):
                 box = addons(_read().get(uid, []), strong).get(cur["id"])
                 if box and box["allowed"]:

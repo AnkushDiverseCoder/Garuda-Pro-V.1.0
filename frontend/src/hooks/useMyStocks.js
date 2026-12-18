@@ -131,6 +131,25 @@ export function useMyStocks(member = '') {
   }
 }
 
+/* Part 3B: option idea + my recorded option legs for one stock (live prices from Kite). */
+export function useStockOptions(id, member = '') {
+  const r = useShared(`analysis:mystock-opt:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}/options${member ? `?member=${encodeURIComponent(member)}` : ''}`))
+  const d = r.data && !r.data._error && !r.data._offline ? r.data : null
+  return { state: r.state, data: d, reload: r.reload }
+}
+
+async function legCall(id, url, method, body) {
+  const res = await req(url, { method, body: body ? JSON.stringify(body) : undefined })
+  if (!res || res._offline) return { error: 'The Garuda server is not reachable.' }
+  if (res._error) return { error: 'Could not save — please try again.' }
+  if (!res.error) { refreshShared(`analysis:mystock-opt:${id}:`); refreshShared(`analysis:mystock:${id}:`); refreshShared('analysis:mystocks:') }
+  return res
+}
+/* record an option leg (sold call / bought put), close it, or remove it */
+export const saveLeg = (id, body) => legCall(id, `/api/analysis/mystocks/${id}/legs`, 'POST', body)
+export const closeLeg = (id, lid, body) => legCall(id, `/api/analysis/mystocks/${id}/legs/${lid}/close`, 'POST', body)
+export const deleteLeg = (id, lid) => legCall(id, `/api/analysis/mystocks/${id}/legs/${lid}`, 'DELETE')
+
 export function useMyStock(id, member = '') {
   const r = useShared(`analysis:mystock:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}${member ? `?member=${encodeURIComponent(member)}` : ''}`))
   return { state: r.state, error: r.error, data: r.data, reload: r.reload }

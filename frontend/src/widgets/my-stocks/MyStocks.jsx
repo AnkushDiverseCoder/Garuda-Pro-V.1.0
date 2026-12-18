@@ -121,6 +121,7 @@ function Row({ r, mine, member, onEdit, onSell, onDelete }) {
           {r.funding === 'mtf' && <Badge variant="butter" title="Bought with Zerodha margin funding — interest every day">MTF</Badge>}
           {r.old && <Badge variant="muted" title={`Rules started on ${dayText(r.track_from)}`}>Old holding</Badge>}
           {r.addon && <Badge variant="sand" title="Bought more on a fresh ENTRY, with its own stop">Add-on</Badge>}
+          {!r.closed && (r.legs || []).filter((l) => !l.closed).map((l) => <Badge key={l.id} variant="sand" title={`Expiry ${l.expiry}`}>{l.side === 'sell' ? 'Sold' : 'Bought'} {l.strike} {l.type}</Badge>)}
           {!r.closed && r.addon_box?.allowed && <Badge variant="success" title={`Fresh ENTRY ${dayText(r.addon_box.date)} at ${rs(r.addon_box.price)} — above your average`}>Add-on allowed</Badge>}
         </span>
       </Link>

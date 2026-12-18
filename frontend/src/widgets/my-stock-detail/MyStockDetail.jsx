@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
-import { MyStockDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { HTF_WORDS, STEPS, dayText, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock } from '@/hooks/useMyStocks'
+import { MyStockDialog, OptionLegDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
+import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock, useStockOptions } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
@@ -56,6 +56,89 @@ function CompanyBox({ info }) {
       </ul>
       <p className="pt-1 text-xs text-muted-foreground">TradingView free screener and NSE · checked {info.checked}</p>
     </Box>
+  )
+}
+
+/* Part 3B — optional option tools (owner, 18 Dec 2026): the idea for today + my recorded legs */
+const LEG_WORD = { 'sell-CE': 'Sold call', 'buy-PE': 'Bought put', 'buy-CE': 'Bought call', 'sell-PE': 'Sold put' }
+function OptionsBox({ id, member, r, mine }) {
+  const { state, data } = useStockOptions(id, member)
+  const [dlg, setDlg] = useState(null)          // { start } or { closing }
+  const [learn, setLearn] = useState(false)
+  const o = data?.idea, legs = data?.legs || []
+  const open = legs.filter((l) => !l.closed)
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto font-semibold">Options (optional)</h3>
+        {o?.expiry && <span className="text-xs text-muted-foreground tabular-nums">{dayText(o.expiry)} expiry · {o.dte} days · 1 lot {fmtIn(o.lot)} · you hold {fmtIn(o.held)} = {o.lots} lot{o.lots === 1 ? '' : 's'}</span>}
+        {mine && <Button size="sm" variant="outline" onClick={() => setDlg({ start: { lot: o?.lot, lots: o?.lots || 1, expiry: o?.expiry } })}><Plus />Record an option</Button>}
+      </div>
+      {state === 'loading' && !data ? <Skeleton className="mt-3 h-24 w-full rounded-xl" /> : (
+        <div className="mt-2 space-y-3 text-sm">
+          {o?.error ? <p className="text-muted-foreground">{o.error}</p> : o && (
+            <>
+              <p>{o.why}</p>
+              {o.results && <p className="text-muted-foreground">Results are due on {dayText(o.results)}, before this expiry.</p>}
+              {o.note && <p className="text-muted-foreground">{o.note}</p>}
+              {(o.ideas || []).length > 0 && (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+                  {o.ideas.map((i) => (
+                    <div key={i.name} className="rounded-xl bg-muted/60 p-3">
+                      <p className="font-medium">{i.name}</p>
+                      <ul className="mt-1 space-y-0.5 tabular-nums">
+                        {i.legs.map((l) => (
+                          <li key={l.type + l.strike} className="flex flex-wrap items-center gap-2">
+                            <Badge variant={l.side === 'sell' ? 'danger' : 'success'}>{l.side === 'sell' ? 'SELL' : 'BUY'}</Badge>
+                            <span>{fmtIn(l.strike, 0)} {l.type} at {rs(l.price)}</span>
+                            <span className="text-xs text-muted-foreground">OI {fmtIn(l.oi, 0)}</span>
+                            {mine && <button type="button" className="text-xs font-semibold underline" onClick={() => setDlg({ start: { ...l, lot: o.lot, lots: o.lots, expiry: o.expiry } })}>I did this</button>}
+                          </li>
+                        ))}
+                      </ul>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">{i.lines.map((x) => <li key={x}>{x}</li>)}</ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {legs.length > 0 && (
+            <div>
+              <p className="font-medium">My options on this stock</p>
+              <ul className="mt-1 space-y-2">
+                {legs.map((l) => (
+                  <li key={l.id} className="rounded-xl border border-border p-2.5">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                      <span className="font-medium">{LEG_WORD[`${l.side}-${l.type}`]} {fmtIn(l.strike, 0)} {l.type}</span>
+                      <span className="text-muted-foreground">{dayText(l.expiry)} · {l.lots} × {fmtIn(l.lot)} · at {rs(l.price)}</span>
+                      {l.closed ? <Badge variant="muted">Closed at {rs(l.closed.price)}</Badge> : l.mark != null && <span className="text-muted-foreground">now {rs(l.mark)}</span>}
+                      {l.pnl != null && <SignedNum v={l.pnl} d={0} />}
+                      {mine && !l.closed && <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={() => setDlg({ closing: l })}>Close it</Button>}
+                      {mine && <Button size="sm" variant="ghost" className={cn('h-7', l.closed && 'ml-auto')} onClick={() => deleteLeg(id, l.id)}>Remove</Button>}
+                    </div>
+                    {(l.next || []).map((g) => <p key={g.text} className={cn('mt-1', g.kind === 'info' ? 'text-muted-foreground' : 'font-medium')}>{g.text}</p>)}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 tabular-nums">Option income booked <SignedNum v={data.income_booked} d={0} />{open.length > 0 && <> · open legs now <SignedNum v={data.income_open} d={0} /></>}</p>
+            </div>
+          )}
+          <Button variant="ghost" size="sm" className="-ml-2 h-7" onClick={() => setLearn(!learn)}><BookOpen />Learn</Button>
+          {learn && (
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <li><b>Covered call</b>: you sell a call above the price and keep the premium. If the price ends above the strike, your shares go at the strike. It caps the upside, so it is shown only when the stock is resting — never in a strong trend.</li>
+              <li><b>Collar</b>: sell a call and buy a put with that money. The fall below the put strike is covered; the rise above the call strike is given up. Useful when an exit fires but you want to keep a long-term holding.</li>
+              <li><b>Protective put</b>: buy a put before results or a risky event. It costs a small premium; the upside stays open.</li>
+              <li>Our test (Strong list, 2014–2026): a covered call earned slightly less than just holding (−0.4 to −0.5% a month); a collar kept about the same average and cut the worst months from −18.7% to −8 to −12%.</li>
+              <li>Next steps for a recorded call: buy it back when 80% of the premium is earned or buying momentum is back; in the last week, if it is in the money, roll up and out or let the shares go.</li>
+              <li>Margin: pledged cash shares give margin for the call; MTF shares cannot be pledged. Tax: the share sale is capital gains; option premium is F&amp;O business income (ITR-3).</li>
+            </ul>
+          )}
+        </div>
+      )}
+      {mine && <OptionLegDialog open={!!dlg} onOpenChange={(v) => !v && setDlg(null)} stockId={id} symbol={r.symbol} start={dlg?.start} closing={dlg?.closing} />}
+    </Card>
   )
 }
 
@@ -127,6 +210,8 @@ export function MyStockDetail({ id, member = '' }) {
           ) : <p className="mt-1 text-sm text-muted-foreground">The next step appears after the next check (after the close, with any connected Zerodha login).</p>}
         {!!notes.length && !r.closed && <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </Card>
+
+      {(tg.fno || r.legs?.length > 0) && !r.closed && <OptionsBox id={id} member={member} r={r} mine={data.mine} />}
 
       {!r.closed && r.addon_box && <AddOnBox a={r.addon_box} mine={data.mine} onBuy={() => setAdding(true)} />}
 
