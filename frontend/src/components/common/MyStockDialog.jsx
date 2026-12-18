@@ -26,7 +26,7 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
       symbol: s.symbol || '', pair: s.pair || (s.old ? 'mw' : 'wd'), kind: s.kind || '', buy_date: (s.buy_date || today()).slice(0, 10),
       price: s.price != null ? String(Math.round(s.price * 100) / 100) : '', qty: s.qty != null ? String(s.qty) : '',
       stop: s.stop != null ? String(Math.round(s.stop * 100) / 100) : '', note: s.note || '',
-      old: !!s.old, funding: s.funding || 'cash',
+      old: !!s.old, funding: s.funding || 'cash', addon: !!s.addon,
     })
     setErr(''); setHint(null)
   }, [open, edit, start])
@@ -62,7 +62,7 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{edit ? `Edit ${edit.symbol}` : start?.old ? `Add ${start.symbol} (held from before)` : start?.symbol ? `I bought ${start.symbol}` : 'Add a stock I bought'}</DialogTitle>
+          <DialogTitle>{edit ? `Edit ${edit.symbol}` : start?.addon ? `Add-on: I bought more ${start.symbol}` : start?.old ? `Add ${start.symbol} (held from before)` : start?.symbol ? `I bought ${start.symbol}` : 'Add a stock I bought'}</DialogTitle>
           <DialogDescription>After each close the app tells you the next step for this stock: hold, exit or book profit.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">

@@ -132,6 +132,8 @@ def _clean(p: dict, old: dict | None = None) -> dict:
             raise ValueError("The stop must be below your buy price.")
     if "note" in p or not old:
         o["note"] = str(p.get("note") or "")[:300]
+    if "addon" in p or not old:
+        o["addon"] = bool(p.get("addon")) and not o["old"]    # an add-on buy on a fresh ENTRY
     sold = sum(s["qty"] for s in o.get("sales", []))
     if o["qty"] < sold:
         raise ValueError(f"You have already sold {sold}; the quantity cannot be less than that.")
@@ -231,7 +233,7 @@ def _quotes(symbols: list, prefer: str) -> dict:
     return _q["data"]
 
 
-def view(row: dict, strong: set, owner: str = "", owner_name: str = "", live: dict | None = None) -> dict:
+def view(row: dict, strong: set, owner: str = "", owner_name: str = "", live: dict | None = None, addon: dict | None = None) -> dict:
     sold = sum(s["qty"] for s in row.get("sales", []))
     left = row["qty"] - sold
     booked = sum((s["price"] - row["price"]) * s["qty"] for s in row.get("sales", []))
@@ -242,12 +244,45 @@ def view(row: dict, strong: set, owner: str = "", owner_name: str = "", live: di
     ref = _ref(row)
     risk = ref - row["stop"] if ref is not None else None
     t = (lambda n: ref + n * risk) if risk and risk > 0 else (lambda n: None)
-    return {**row, "owner": owner, "owner_name": owner_name, "left": left, "ltp": q.get("ltp"), "ltp_at": q.get("at"), "price_now": now, "closed": left <= 0, "booked": booked,
+    return {**row, "addon_box": addon, "owner": owner, "owner_name": owner_name, "left": left, "ltp": q.get("ltp"), "ltp_at": q.get("at"), "price_now": now, "closed": left <= 0, "booked": booked,
             "invested": row["price"] * left, "value": (now if now is not None else row["price"]) * left,
             "open_pnl": open_pnl, "open_pct": (now - row["price"]) / row["price"] * 100 if now is not None else None,
             "ref": ref, "risk": risk if risk and risk > 0 else None, "t1": t(1), "t3": t(3), "t5": t(5),
             "strong": row["symbol"] in strong, "fresh": c.get("checked_day") == mh.today_ist().isoformat() or not _due_now(),
             "step_label": STEPS.get(c.get("step"), ("", False))[0], "action": STEPS.get(c.get("step"), ("", False))[1]}
+
+
+MAX_ADDON = 3
+
+
+def _open(r):
+    return r["qty"] > sum(x["qty"] for x in r.get("sales", []))
+
+
+def addons(rows: list, strong: set) -> dict:
+    """{row id: add-on box} for one person's rows. Tested rule (sip_addon_bt, 18 Dec 2026):
+    a fresh ENTRY on a Strong stock you hold, price above your average, at most 3 add-ons open;
+    each add-on has its own stop. Shown on the first open row of the stock only."""
+    out, by = {}, {}
+    for r in rows:
+        if _open(r):
+            by.setdefault(r["symbol"], []).append(r)
+    for sym, rs_ in by.items():
+        rs_.sort(key=lambda r: (bool(r.get("addon")), r["buy_date"], r.get("created", "")))
+        fe = next(((r.get("check") or {}).get("fresh_entry") for r in rs_ if (r.get("check") or {}).get("fresh_entry")), None)
+        if not fe:
+            continue
+        left = lambda r: r["qty"] - sum(x["qty"] for x in r.get("sales", []))
+        qty = sum(left(r) for r in rs_)
+        avg = sum(r["price"] * left(r) for r in rs_) / qty if qty else 0
+        n_add = sum(1 for r in rs_ if r.get("addon"))
+        done = any(r.get("addon") and r["buy_date"] >= fe["date"][:10] for r in rs_)
+        why = ("" if not done else "You have already added on this ENTRY.") or \
+              ("" if sym in strong else "Not a Strong company — the add-on rule was tested on Strong companies only.") or \
+              ("" if fe["price"] > avg else f"The price ₹{fe['price']:,.2f} is not above your average ₹{avg:,.2f} — no averaging down.") or \
+              ("" if n_add < MAX_ADDON else f"You already hold {n_add} add-ons (the most is {MAX_ADDON}).")
+        out[rs_[0]["id"]] = {**fe, "avg": round(avg, 2), "addons": n_add, "allowed": not why, "why": why}
+    return out
 
 
 def _ref(row: dict):
@@ -269,7 +304,8 @@ def listing(viewer: str, member: str = "", admin: bool = False) -> dict:
         who = member
     owners = list(d) if who == "all" else [who]
     live = _quotes([r["symbol"] for o in owners for r in d.get(o, []) if r["qty"] > sum(x["qty"] for x in r.get("sales", []))], viewer)
-    rows = [view(r, strong, o, names.get(o, o), live) for o in owners for r in d.get(o, [])]
+    ad = {k: v for o in owners for k, v in addons(d.get(o, []), strong).items()}
+    rows = [view(r, strong, o, names.get(o, o), live, ad.get(r["id"])) for o in owners for r in d.get(o, [])]
     rows.sort(key=lambda r: (r["closed"], not r["action"], r["symbol"]))
     live = [r for r in rows if not r["closed"]]
     tot = {"invested": sum(r["invested"] for r in live), "value": sum(r["value"] for r in live),
@@ -301,7 +337,9 @@ def one(uid: str, sid: str) -> dict | None:
         tag, note = {}, ""
     live = _quotes([row["symbol"]], uid)
     held = sum(r["qty"] - sum(x["qty"] for x in r.get("sales", [])) for r in _read().get(uid, []) if r["symbol"] == row["symbol"])
-    return {"row": view(row, _strong(), live=live), "held_total": held, "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
+    strong = _strong()
+    ad = addons(_read().get(uid, []), strong)
+    return {"row": view(row, strong, live=live, addon=ad.get(row["id"])), "held_total": held, "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
             "tags": tag, "results_note": note}
 
 
@@ -425,6 +463,15 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
     step = {"stop_hit": "exit_stop", "exit_htf": "exit_htf", "exit_trend": "exit_trend", "target5": "book5"}.get(st)
     if not step:
         step = "hold_resting" if htf == "resting" else "hold_below" if close < row["price"] else "hold"
+    # a fresh Part 2 ENTRY after the buy (or after the rules started) = an add-on chance
+    fresh = None
+    try:
+        a = es.analyse(pair, lo_rows, hi_rows, W)
+        e = (a or {}).get("entry")
+        if a and a["status"] == "entry" and e and e["date"] > lo["t"][i] and step.startswith("hold"):
+            fresh = {k: e.get(k) for k in ("date", "kind", "price", "stop", "risk_pct", "t3", "t5", "qty")}
+    except Exception:
+        fresh = None
     res = results.get(sym)
     soon = bool(res and 0 <= (dt.date.fromisoformat(res) - mh.today_ist()).days <= 7)
     return {"step": step, "step_date": tr.get("date") or lo["t"][n], "step_price": tr.get("price"),
@@ -433,7 +480,7 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
             "landed": landed, "armed": armed, "htf_candles": hi["n"], "htf_short": hl is None or hl["B"] is None,
             "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[n]],
             "hit1": hit1, "hit3": tr.get("hit3"), "held": tr.get("held", n - i), "slow": bool(tr.get("slow")),
-            "start_price": row.get("start_price"), "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
+            "start_price": row.get("start_price"), "fresh_entry": fresh, "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
             "checked_day": mh.today_ist().isoformat(), "checked_at": mh.stamp("%d %b %Y %H:%M")}
 
 
@@ -497,6 +544,12 @@ def _run(login: str, only: str | None):
                     _write(d)
             if cur and prev != c["step"]:
                 _bell(uid, cur, c, prev is None)
+            if cur and c.get("fresh_entry"):
+                box = addons(_read().get(uid, []), strong).get(cur["id"])
+                if box and box["allowed"]:
+                    alerts.add(uid, "mystock", f"{cur['symbol']}: add-on allowed",
+                               f"Fresh ENTRY at ₹{box['price']:,.2f} (your average ₹{box['avg']:,.2f}). Own stop ₹{box['stop']:,.2f}. Open My Analysis → Part 3.",
+                               f"/app/analysis/mine/stock/{cur['id']}", key=f"mystock:{cur['symbol']}:addon:{box['date']}")
             _state["done"] += 1
         if not only:
             _state.update(checked_day=mh.today_ist().isoformat(), checked_at=mh.stamp("%d %b %Y %H:%M"))

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, BookOpen, Pencil } from 'lucide-react'
+import { ArrowLeft, BookOpen, Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { MyStockDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
@@ -59,6 +59,27 @@ function CompanyBox({ info }) {
   )
 }
 
+/* a fresh ENTRY on a stock you hold: add more (tested, 18 Dec 2026) or why not */
+function AddOnBox({ a, mine, onBuy }) {
+  const small = a.kind === 'small'
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto font-semibold">{a.allowed ? 'Add-on allowed' : 'Fresh ENTRY — no add-on'}</h3>
+        {a.allowed && <Badge variant="success">BUY more</Badge>}
+        {a.allowed && mine && <Button size="sm" variant="outline" onClick={onBuy}><Plus />I bought the add-on</Button>}
+      </div>
+      <p className="mt-1 text-sm tabular-nums">
+        Part 2 gave a fresh ENTRY on {dayText(a.date)} at <b>{rs(a.price)}</b> · your average {rs(a.avg)}.
+        {a.allowed
+          ? <> Buy {small ? 'half your normal amount (early entry)' : 'your normal amount'} as a separate add-on with its <b>own stop <span className="text-danger">{rs(a.stop)}</span></b> ({fmtIn(a.risk_pct, 1)}% risk) and its own 1:5 <span className="text-success">{rs(a.t5)}</span>. Add-ons open now: {a.addons} of 3.</>
+          : <> {a.why}</>}
+      </p>
+      <p className="mt-1 text-xs text-muted-foreground">In the test (95 Strong companies, 2014–2026) adding on a fresh ENTRY earned about 1.7 times the rupee profit of one buy; buying more every month while holding earned less. Each add-on is its own row with its own next step.</p>
+    </Card>
+  )
+}
+
 function Box({ title, children, className }) {
   return (
     <Card className={cn('p-4 sm:p-5', className)}>
@@ -72,6 +93,7 @@ export function MyStockDetail({ id, member = '' }) {
   const { state, data, error } = useMyStock(id, member)
   const { info: company } = useCompanyInfo(data?.row?.symbol)
   const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
   if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
   if (!data?.row) return <Alert tone="danger" title={error || 'This stock is not in the list.'} />
   const r = data.row, c = r.check || {}, p = pairOf(r.pair), s = STEPS[c.step]
@@ -105,6 +127,8 @@ export function MyStockDetail({ id, member = '' }) {
           ) : <p className="mt-1 text-sm text-muted-foreground">The next step appears after the next check (after the close, with any connected Zerodha login).</p>}
         {!!notes.length && !r.closed && <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </Card>
+
+      {!r.closed && r.addon_box && <AddOnBox a={r.addon_box} mine={data.mine} onBuy={() => setAdding(true)} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5 2xl:grid-cols-3">
         {/* 2. trade plan */}
@@ -172,6 +196,8 @@ export function MyStockDetail({ id, member = '' }) {
       </div>
 
       {data.mine && <MyStockDialog open={editing} onOpenChange={setEditing} edit={r} />}
+      {data.mine && r.addon_box && <MyStockDialog open={adding} onOpenChange={setAdding}
+        start={{ symbol: r.symbol, pair: r.pair, kind: r.addon_box.kind, buy_date: r.addon_box.date, price: r.addon_box.price, stop: r.addon_box.stop, addon: true, funding: 'cash' }} />}
     </div>
   )
 }
