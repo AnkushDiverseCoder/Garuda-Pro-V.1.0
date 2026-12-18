@@ -153,6 +153,13 @@ def mystocks_options(request: Request, sid: str, member: str = ""):
     return _do(lambda: my_stocks.options(who, sid, _uid(request)))
 
 
+@router.get("/api/analysis/mystocks/{sid}/chart")
+def mystocks_chart(request: Request, sid: str, member: str = ""):
+    """Candles + higher momentum lines for the stock page charts."""
+    who = member if member and _admin(request) else _uid(request)
+    return _do(lambda: my_stocks.chart(who, sid, _uid(request)))
+
+
 @router.post("/api/analysis/mystocks/{sid}/legs")
 def mystocks_leg_add(request: Request, sid: str, payload: dict = Body(...)):
     return _do(lambda: {"leg": my_stocks.add_leg(_uid(request), sid, payload)})

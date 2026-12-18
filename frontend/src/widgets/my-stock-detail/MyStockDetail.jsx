@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
+import { Alert, Badge, Button, Card, MomentumLines, PayoffChart, PriceChart, RangeBar, Skeleton, TradeLadder } from '@/components/ui'
 import { MyStockDialog, OptionLegDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock, useStockOptions } from '@/hooks/useMyStocks'
+import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock, useStockChart, useStockOptions } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
@@ -37,9 +37,8 @@ function CompanyBox({ info }) {
     ...(info.actions_next || []).map((a) => ({ d: a.ex_date, t: `${a.what} (ex-date)` }))].sort((a, b) => a.d.localeCompare(b.d))
   return (
     <Box title="Company details">
-      <p className="tabular-nums">
-        52-week high {rs(info.high52)} <span className="text-muted-foreground">({pct(info.from_high)})</span> · low {rs(info.low52)} <span className="text-muted-foreground">({pct(info.from_low)})</span>
-      </p>
+      <p className="text-xs font-medium text-muted-foreground">52-week range · {pct(info.from_high)} from the high, {pct(info.from_low)} from the low</p>
+      <RangeBar low={info.low52} high={info.high52} value={info.price} lowLabel="52w low" highLabel="52w high" />
       <p className="tabular-nums">
         {[info.pb != null && `Price / book ${fmtIn(info.pb, 1)}`, info.roe != null && `ROE ${fmtIn(info.roe, 1)}%`, info.de != null && `Debt / equity ${fmtIn(info.de, 2)}`].filter(Boolean).join(' · ') || '—'}
       </p>
@@ -59,7 +58,69 @@ function CompanyBox({ info }) {
   )
 }
 
+/* price chart: candles (or a soft line) of the guiding timeframe with stop, buy / start and targets */
+const RANGES = { mw: [['1Y', 52], ['3Y', 156], ['All', 9999]], wd: [['3M', 63], ['6M', 126], ['1Y', 250]], d75: [['3M', 63], ['6M', 126], ['1Y', 250]] }
+function ChartCard({ id, member, r, c, p }) {
+  const { state, data } = useStockChart(id, member)
+  const rg = RANGES[r.pair] || RANGES.wd
+  const [len, setLen] = useState(rg[1][1])
+  const [mode, setMode] = useState('candle')
+  const all = data?.candles || []
+  const candles = all.slice(-len)
+  const levels = [
+    { value: r.stop, label: 'Stop', tone: 'danger' },
+    { value: r.price, label: r.old ? 'Avg buy' : 'Buy', tone: 'foreground', dash: r.old ? undefined : false },
+    r.old && r.start_price ? { value: r.start_price, label: 'Start', tone: 'info' } : null,
+    r.t1 ? { value: r.t1, label: '1:1', tone: 'muted' } : null,
+    r.t3 ? { value: r.t3, label: '1:3', tone: 'muted' } : null,
+    r.t5 ? { value: r.t5, label: '1:5', tone: 'success' } : null,
+  ].filter(Boolean)
+  const first = candles[0]?.c, last = candles[candles.length - 1]?.c
+  const chg = first && last ? (last / first - 1) * 100 : null
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">{p.lo} price</h3>
+        {chg != null && <span className={cn('text-sm tabular-nums', chg >= 0 ? 'text-success' : 'text-danger')}>{chg >= 0 ? '+' : '−'}{fmtIn(Math.abs(chg), 1)}% in this view</span>}
+        <span className="mr-auto" />
+        <div className="flex rounded-full bg-muted p-0.5">
+          {rg.map(([lb, n]) => <button key={lb} type="button" onClick={() => setLen(n)} className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', len === n ? 'bg-card shadow-sm' : 'text-muted-foreground')}>{lb}</button>)}
+        </div>
+        <div className="flex rounded-full bg-muted p-0.5">
+          {[['candle', 'Candles'], ['area', 'Line']].map(([k, lb]) => <button key={k} type="button" onClick={() => setMode(k)} className={cn('rounded-full px-2.5 py-0.5 text-xs font-medium', mode === k ? 'bg-card shadow-sm' : 'text-muted-foreground')}>{lb}</button>)}
+        </div>
+      </div>
+      {state === 'loading' && !data ? <Skeleton className="h-72 w-full rounded-xl" />
+        : data?.error ? <p className="text-sm text-muted-foreground">{data.error}</p>
+          : <PriceChart candles={candles} levels={levels} mode={mode} marker={{ t: r.old ? r.track_from : r.buy_date, label: r.old ? 'Rules start' : 'Bought' }} />}
+      <p className="mt-1 text-[11px] text-muted-foreground">Closed candles of the {p.lo.toLowerCase()} timeframe that guides this stock · touch or hover for any candle{c.as_of ? ` · last check ${dayText(c.as_of)}` : ''}.</p>
+    </Card>
+  )
+}
+
+const MOMENTUM_SERIES = [{ key: 'R', label: 'Fast', cls: 'chart-1' }, { key: 'G', label: 'Signal', cls: 'chart-2' }, { key: 'B', label: 'Slow', cls: 'chart-6' }]
+function MomentumPart({ id, member, hi }) {
+  const { data } = useStockChart(id, member)
+  if (!data?.momentum?.length) return null
+  return (
+    <div className="pt-2">
+      <p className="text-xs font-medium text-muted-foreground">{hi} momentum, last {data.momentum.length} candles</p>
+      <MomentumLines data={data.momentum} series={MOMENTUM_SERIES} />
+    </div>
+  )
+}
+
 /* Part 3B — optional option tools (owner, 18 Dec 2026): the idea for today + my recorded legs */
+/* shares + option legs at expiry, from 80% to 120% of today's price */
+const payoff = (legs, spot, qty) => Array.from({ length: 41 }, (_, k) => {
+  const S = spot * (0.8 + k * 0.01)
+  let y = (S - spot) * qty
+  legs.forEach((l) => {
+    const intr = l.type === 'CE' ? Math.max(0, S - l.strike) : Math.max(0, l.strike - S)
+    y += (l.side === 'sell' ? l.price - intr : intr - l.price) * qty
+  })
+  return { x: S, y }
+})
 const LEG_WORD = { 'sell-CE': 'Sold call', 'buy-PE': 'Bought put', 'buy-CE': 'Bought call', 'sell-PE': 'Sold put' }
 function OptionsBox({ id, member, r, mine }) {
   const { state, data } = useStockOptions(id, member)
@@ -96,6 +157,8 @@ function OptionsBox({ id, member, r, mine }) {
                           </li>
                         ))}
                       </ul>
+                      <PayoffChart className="mt-2" points={payoff(i.legs, o.spot, o.qty)} spot={o.spot} />
+                      <p className="text-[10px] text-muted-foreground">Result at expiry for your {fmtIn(o.qty)} shares + this option, across prices (green = profit vs today).</p>
                       <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">{i.lines.map((x) => <li key={x}>{x}</li>)}</ul>
                     </div>
                   ))}
@@ -194,6 +257,8 @@ export function MyStockDetail({ id, member = '' }) {
       </div>
       <p className="-mt-2 text-sm text-muted-foreground">{q?.company || company?.name || r.company} · {p.label} {p.tf} · bought {fmtIn(r.qty)} on {dayText(r.buy_date)} at {rs(r.price)}{r.left !== r.qty && ` · ${fmtIn(r.left)} still held`}</p>
 
+      <ChartCard id={id} member={member} r={r} c={c} p={p} />
+
       {/* 1. next step */}
       <Card className="border-2 p-4 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Next step{c.as_of ? ` · after the close of ${dayText(c.as_of)}` : ''}</p>
@@ -224,6 +289,8 @@ export function MyStockDetail({ id, member = '' }) {
           <p className="tabular-nums">1:1 {rs(r.t1)} <span className="text-muted-foreground">({from(r.t1)}, information)</span></p>
           <p className="tabular-nums">1:3 <b className="text-success">{rs(r.t3)}</b> <span className="text-muted-foreground">({from(r.t3)}, information)</span></p>
           <p className="tabular-nums">1:5 <b className="text-success">{rs(r.t5)}</b> <span className="text-muted-foreground">({from(r.t5)}) — book the profit here</span></p>
+          {r.risk && !r.closed && <TradeLadder stop={r.stop} entry={r.ref} entryLabel={r.old ? 'Start' : 'Buy'} price={r.price_now}
+            steps={[{ value: r.t1, label: '1:1' }, { value: r.t3, label: '1:3' }, { value: r.t5, label: '1:5', tone: 'text-success' }]} />}
           <p className="text-muted-foreground">Keep the stop where it is. In the test, moving it to cost at 1:1 or booking half at 1:3 lowered profit.</p>
         </Box>
 
@@ -234,6 +301,7 @@ export function MyStockDetail({ id, member = '' }) {
             <p><b>{p.lo}:</b> {lines(c.ltf_lines)} <span className="text-muted-foreground">({dayText(c.ltf_lines?.date)})</span></p>
             <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>
             <p className="text-muted-foreground">{holdFacts(r, c, p)}</p>
+            <MomentumPart id={id} member={member} hi={p.hi} />
           </> : <p className="text-muted-foreground">Appears after the next check.</p>}
         </Box>
 

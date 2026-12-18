@@ -280,6 +280,42 @@ def options(uid: str, sid: str, viewer: str) -> dict:
             "income_open": round(sum(x["pnl"] for x in view_legs if not x.get("closed") and x["pnl"] is not None), 2)}
 
 
+_charts = {}
+
+
+def chart(uid: str, sid: str, viewer: str) -> dict:
+    """Candles of the guiding (lower) timeframe and the higher momentum lines, for the stock page
+    charts (owner, 18 Dec 2026: "beautiful statistics … light colours"). Kept 10 minutes."""
+    row = next((r for r in _read().get(uid, []) if r["id"] == sid), None)
+    if not row:
+        raise KeyError("not found")
+    sym, pair = row["symbol"], row["pair"]
+    key = (sym, pair)
+    hit = _charts.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    login = _data_login(viewer)
+    if not login:
+        return {"error": "The chart needs a connected Zerodha login."}
+    ctx.set_current_user(login)
+    tok = kite.get_token(sym)
+    if not tok:
+        return {"error": f"{sym}: not found on NSE."}
+    D = es._closed_daily(es._daily(sym, tok))
+    W, M = es._group(D, "W"), es._group(D, "M")
+    lo_rows, hi_rows = {"mw": (W, M), "wd": (D, W), "d75": (D, D)}[pair]
+    lo, hi = es._prep(lo_rows), es._prep(hi_rows)
+    keep = {"mw": 160, "wd": 400, "d75": 400}[pair]
+    r1 = lambda v: None if v is None else round(v, 2)
+    out = {"symbol": sym, "pair": pair,
+           "candles": [{"t": str(x["t"])[:10], "o": r1(x["o"]), "h": r1(x["h"]), "l": r1(x["l"]), "c": r1(x["c"])}
+                       for x in lo_rows[-keep:]],
+           "momentum": [{"t": hi["t"][j][:10], "R": r1(hi["R"][j]), "G": r1(hi["G"][j]), "B": r1(hi["B"][j])}
+                        for j in range(max(0, hi["n"] - 48), hi["n"])]}
+    _charts[key] = (time.time(), out)
+    return out
+
+
 def _leg_bells(uid: str, row: dict) -> None:
     """Once a day: a bell for each open leg that needs action."""
     open_ = [l for l in row.get("legs", []) if not l.get("closed")]

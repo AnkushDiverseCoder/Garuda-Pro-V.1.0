@@ -4,7 +4,7 @@ import { Briefcase, ChevronRight, Download, Loader2, MoreHorizontal, Plus, Refre
 import { cn } from '@/lib/utils'
 import {
   Badge, Button, Card, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label, Skeleton,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Donut, Input, Label, Skeleton, toneBg,
 } from '@/components/ui'
 import { MyStockDialog, PersonPicker, SignedNum, TvLink, fmtIn } from '@/components/common'
 import { STEPS, dayText, loadZerodhaHoldings, pairOf, useMyStocks } from '@/hooks/useMyStocks'
@@ -52,6 +52,62 @@ function SellDialog({ row, onClose, onSell }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/* Where the money is (donut, value now by stock) and which stock makes or loses money (bars). */
+const SLOT = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5', 'chart-6']
+function PortfolioCharts({ rows }) {
+  const by = {}
+  rows.forEach((r) => {
+    const k = r.symbol
+    by[k] = by[k] || { symbol: k, value: 0, invested: 0, pnl: 0 }
+    by[k].value += r.value || 0; by[k].invested += r.invested || 0; by[k].pnl += r.open_pnl || 0
+  })
+  const list = Object.values(by).sort((a, b) => b.value - a.value)
+  if (!list.length) return null
+  const total = list.reduce((s, x) => s + x.value, 0) || 1
+  const top = list.slice(0, 6), rest = list.slice(6)
+  const segs = [...top.map((x, i) => ({ ...x, tone: SLOT[i] })),
+    ...(rest.length ? [{ symbol: `Other (${rest.length})`, value: rest.reduce((s, x) => s + x.value, 0), tone: 'muted' }] : [])]
+  const pl = [...list].sort((a, b) => b.pnl - a.pnl)
+  const maxAbs = Math.max(...pl.map((x) => Math.abs(x.pnl)), 1)
+  return (
+    <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="rounded-2xl bg-muted/60 p-3">
+        <p className="text-xs font-medium text-muted-foreground">Where your money is — value now</p>
+        <div className="mt-2 flex flex-wrap items-center gap-4">
+          <Donut segments={segs} size={132} thickness={18} centerTop="Value" centerBottom={`₹${fmtIn(total / 1e5, 2)} L`} />
+          <ul className="min-w-0 flex-1 space-y-1 text-sm">
+            {segs.map((s) => (
+              <li key={s.symbol} className="flex items-center gap-2 tabular-nums">
+                <span className={cn('size-2.5 shrink-0 rounded-full', toneBg(s.tone))} />
+                <span className="min-w-0 flex-1 truncate font-medium">{s.symbol}</span>
+                <span className="text-muted-foreground">{fmtIn((s.value / total) * 100, 1)}%</span>
+                <span className="w-24 text-right">{rs(s.value, 0)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="rounded-2xl bg-muted/60 p-3">
+        <p className="text-xs font-medium text-muted-foreground">Open profit / loss by stock</p>
+        <ul className="mt-2 space-y-1.5 text-sm">
+          {pl.slice(0, 8).map((x) => (
+            <li key={x.symbol} className="grid grid-cols-[5.5rem_1fr_5.5rem] items-center gap-2 tabular-nums">
+              <span className="truncate font-medium">{x.symbol}</span>
+              <span className="relative h-3 rounded-full bg-card">
+                <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
+                <span className={cn('absolute inset-y-0.5 rounded-full', x.pnl >= 0 ? 'left-1/2 bg-success/60' : 'right-1/2 bg-danger/60')}
+                  style={{ width: `${(Math.abs(x.pnl) / maxAbs) * 50}%` }} />
+              </span>
+              <span className="text-right"><SignedNum v={x.pnl} d={0} /></span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[11px] text-muted-foreground">Green = profit, red = loss, at today's price (LTP when connected). Cash and MTF rows of one stock are added together.</p>
+      </div>
+    </div>
   )
 }
 
@@ -178,6 +234,8 @@ export function MyStocks({ className }) {
           </div>
         ))}
       </div>
+
+      <PortfolioCharts rows={m.rows.filter((r) => !r.closed)} />
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
         <span className="mr-auto">

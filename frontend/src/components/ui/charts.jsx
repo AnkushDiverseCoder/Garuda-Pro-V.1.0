@@ -12,6 +12,12 @@ const TONE = {
   muted: { s: 'stroke-muted-foreground', f: 'fill-muted-foreground', b: 'bg-muted-foreground', t: 'text-muted-foreground' },
   success: { s: 'stroke-success', f: 'fill-success', b: 'bg-success', t: 'text-success' },
   danger: { s: 'stroke-danger', f: 'fill-danger', b: 'bg-danger', t: 'text-danger' },
+  'chart-1': { s: 'stroke-chart-1', f: 'fill-chart-1', b: 'bg-chart-1', t: 'text-chart-1' },
+  'chart-2': { s: 'stroke-chart-2', f: 'fill-chart-2', b: 'bg-chart-2', t: 'text-chart-2' },
+  'chart-3': { s: 'stroke-chart-3', f: 'fill-chart-3', b: 'bg-chart-3', t: 'text-chart-3' },
+  'chart-4': { s: 'stroke-chart-4', f: 'fill-chart-4', b: 'bg-chart-4', t: 'text-chart-4' },
+  'chart-5': { s: 'stroke-chart-5', f: 'fill-chart-5', b: 'bg-chart-5', t: 'text-chart-5' },
+  'chart-6': { s: 'stroke-chart-6', f: 'fill-chart-6', b: 'bg-chart-6', t: 'text-chart-6' },
 }
 export const toneBg = (t) => (TONE[t] || TONE.muted).b
 

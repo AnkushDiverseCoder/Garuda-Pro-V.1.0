@@ -131,6 +131,13 @@ export function useMyStocks(member = '') {
   }
 }
 
+/* Candles of the guiding timeframe + higher momentum lines for the stock page charts. */
+export function useStockChart(id, member = '') {
+  const r = useShared(`analysis:mystock-chart:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}/chart${member ? `?member=${encodeURIComponent(member)}` : ''}`))
+  const d = r.data && !r.data._error && !r.data._offline ? r.data : null
+  return { state: r.state, data: d }
+}
+
 /* Part 3B: option idea + my recorded option legs for one stock (live prices from Kite). */
 export function useStockOptions(id, member = '') {
   const r = useShared(`analysis:mystock-opt:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}/options${member ? `?member=${encodeURIComponent(member)}` : ''}`))

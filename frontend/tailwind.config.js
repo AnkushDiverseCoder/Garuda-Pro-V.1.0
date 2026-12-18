@@ -24,6 +24,7 @@ export default {
         primary: { DEFAULT: v('primary'), foreground: v('primary-foreground'), soft: v('primary-soft') },
         ink: { DEFAULT: v('ink'), foreground: v('ink-foreground') },
         info: { DEFAULT: v('info'), soft: v('info-soft') },
+        chart: { 1: v('chart-1'), 2: v('chart-2'), 3: v('chart-3'), 4: v('chart-4'), 5: v('chart-5'), 6: v('chart-6') },
         coral: { DEFAULT: v('coral'), soft: v('coral-soft') },
         sand: { DEFAULT: v('sand'), soft: v('sand-soft'), foreground: v('sand-foreground') },
         success: { DEFAULT: v('success'), soft: v('success-soft') },
