@@ -106,6 +106,35 @@ def _turnover(symbols: list) -> dict:
     return _memo(f"turn-{mh.today_ist()}", 12 * 3600, load) or {}
 
 
+def lots_ahead() -> dict:
+    """symbol -> {"now": lot this month, "next": lot of the next month, "next_month": "JAN-27"}.
+    NSE revises lot sizes; a covered call sold for next month uses next month's lot
+    (owner, 18 Dec 2026: ITC 1,725 in Dec-26 → 1,975 from Jan-27)."""
+    def load():
+        st, txt = nse.fetch_text(results_cal._LOTS)
+        if st != 200:
+            return None
+        rows = list(csv.reader(io.StringIO(txt)))
+        if not rows:
+            return None
+        months = [h.strip() for h in rows[0][2:]]
+        out = {}
+        for row in rows[1:]:
+            if len(row) < 4:
+                continue
+            vals = []
+            for m, v in zip(months, row[2:]):
+                try:
+                    vals.append((m, int(float(v.strip()))))
+                except ValueError:
+                    pass
+            if vals:
+                nxt = vals[1] if len(vals) > 1 else vals[0]
+                out[row[1].strip().upper()] = {"now": vals[0][1], "now_month": vals[0][0], "next": nxt[1], "next_month": nxt[0]}
+        return out or None
+    return _memo("lots-ahead", 6 * 3600, load) or {}
+
+
 def _quarter_due(today: dt.date) -> str:
     """Plain line on when the coming results are due (SEBI: 45 days after a
     quarter ends; the March quarter / full year: 60 days)."""
@@ -123,13 +152,16 @@ def get() -> dict:
         stocks = stock_universe.nifty500() or []
         syms = [s["symbol"] for s in stocks]
         lots, ban, res = results_cal._fno(), set(_ban()), _results()
+        ahead = lots_ahead()
         turn = _turnover(syms) if syms else {}
     tags = {}
     for s in syms:
         lot = lots.get(s)
         fno = s in lots
         t = turn.get(s)
+        la = ahead.get(s) or {}
         tags[s] = {"fno": fno, "lot": lot, "ban": s in ban, "results": res.get(s),
+                   "lot_next": la.get("next") if la.get("next") != lot else None, "lot_next_month": la.get("next_month"),
                    "turnover_cr": t, "liquid": bool(fno and t is not None and t >= LIQUID_CR)}
     return {"tags": tags, "as_of": mh.stamp("%d %b %Y %H:%M"), "liquid_cr": LIQUID_CR,
             "ban_list": sorted(ban), "results_note": _quarter_due(mh.today_ist()),

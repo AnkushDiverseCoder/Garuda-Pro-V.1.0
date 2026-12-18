@@ -20,6 +20,30 @@ export const dayText = (t) => {
   return t.length > 10 ? `${s} ${t.slice(11, 16)}` : s
 }
 
+/* Plain words on where the higher momentum and the weekly trend stand, and which exit applies —
+   so "Hold" always says the real reason (owner, 18 Dec 2026: ITC monthly STARTED + weekly trend down). */
+export function holdFacts(r, c, p) {
+  const hi = p.hi.toLowerCase()
+  const out = []
+  if (c.htf_short) {
+    out.push(`The ${hi} Slow line needs about 2 years of price history; this stock has only ${c.htf_candles} ${hi} candles, so the ${hi} exit cannot be checked yet.`)
+  } else if (c.htf === 'confirmed') out.push(`${p.hi} momentum is CONFIRMED (above 50).`)
+  else if (c.htf === 'started') out.push(`${p.hi} momentum is STARTED — turning up, but still below 50.`)
+  else if (c.htf === 'down') out.push(`${p.hi} Fast and Signal are below 50.`)
+  else if (c.htf === 'mixed') out.push(`${p.hi} momentum has no clear order yet.`)
+  if (!c.htf_short) {
+    out.push(c.landed
+      ? `Exit if ${hi} Fast and Signal both fall below 50.`
+      : `This trade began with ${hi} momentum below 50, so (as in the test) the exit is a turn down — Fast below Signal below Slow — until Fast and Signal have been above 50.`)
+  }
+  if (c.weekly === 'BULLISH') out.push('The weekly trend is up.')
+  else if (c.weekly === 'MIXED') out.push('The weekly trend is mixed — it becomes an exit only if it turns down.')
+  else if (c.weekly === 'BEARISH') out.push(c.armed
+    ? 'The weekly trend is down.'
+    : 'The weekly trend was already down when this trade began; as in the test, it becomes an exit only after it recovers and then turns down again.')
+  return out.join(' ')
+}
+
 /* The next step: label, tone, Why (plain words) and Learn (what it means, why it matters). */
 export const STEPS = {
   exit_stop: {
@@ -46,17 +70,17 @@ export const STEPS = {
   },
   hold_resting: {
     label: 'Hold — resting, not a sell', tone: 'sand', action: false,
-    why: (r, c, p) => `The ${p.hi.toLowerCase()} momentum turned down, but Fast and Signal are still above 50. This is a rest, not a sell. Keep your stop at ${rs(r.stop)}.`,
+    why: (r, c, p) => `The ${p.hi.toLowerCase()} momentum turned down, but Fast and Signal are still above 50. This is a rest, not a sell. ${holdFacts(r, c, p)} Keep your stop at ${rs(r.stop)}.`,
     learn: 'Strong stocks rest often on the way up. In the test, selling at every rest earned much less than holding until momentum fell below 50.',
   },
   hold_below: {
     label: 'Hold — below your buy price', tone: 'muted', action: false,
-    why: (r) => `The price is below your buy price ${rs(r.price)}, but the stop ${rs(r.stop)} is not hit and no exit rule has fired. Hold, with the stop at ${rs(r.stop)}.`,
+    why: (r, c, p) => `The price is below your buy price ${rs(r.price)}, but the stop ${rs(r.stop)} is not hit and no exit rule has fired. ${holdFacts(r, c, p)} Hold, with the stop at ${rs(r.stop)}.`,
     learn: 'Never buy more to bring your average price down. If the plan is wrong, the stop takes you out with a small loss. Averaging down turns a small loss into a large one.',
   },
   hold: {
     label: 'Hold', tone: 'neutral', action: false,
-    why: (r) => `All is in order: the stop ${rs(r.stop)} is not hit, the higher momentum is above 50, and the weekly trend is not down. Hold, with the stop at ${rs(r.stop)}.`,
+    why: (r, c, p) => `No exit rule has fired and the stop ${rs(r.stop)} is not hit. ${holdFacts(r, c, p)} Hold, with the stop at ${rs(r.stop)}.`,
     learn: 'Most of the profit in the test came from a few trades held for a long time. Holding while the rules say “hold” is how those trades happen.',
   },
 }
@@ -69,6 +93,8 @@ export function stepNotes(r) {
   const n = []
   if (r.old) n.push(`Old holding — the rules started on ${dayText(r.track_from)}${r.start_price ? ` at ${rs(r.start_price)}` : ''}; your buy price ${rs(r.price)} is used only for P&L.`)
   if (r.funding === 'mtf') n.push('Bought with MTF (Zerodha margin funding) — interest is charged every day, so a slow trade costs more, and a fall hurts more.')
+  if (c.htf === 'down' && !c.landed && !c.htf_short) n.push(`${pairOf(r.pair).hi} momentum is below 50 and not turning up — in Part 2 this is “stay away” (no new buying). The tested rules never bought in this state, so holding here is your call.`)
+  if (c.htf_short && r.pair === 'mw') n.push('Short price history — think about guiding it with Weekly → Daily (Edit) until it has about 2 years of monthly candles.')
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
   if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
   if (c.results_soon) n.push(`Results on ${dayText(c.results)} — prices can jump either way around results.`)

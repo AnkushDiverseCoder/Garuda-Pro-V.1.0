@@ -207,17 +207,42 @@ def _strong() -> set:
     return {r["symbol"] for r in (quality_list._read() or {}).get("rows") or [] if r.get("grade") == "investable"}
 
 
-def view(row: dict, strong: set, owner: str = "", owner_name: str = "") -> dict:
+_q = {"at": 0.0, "data": {}}
+
+
+def _quotes(symbols: list, prefer: str) -> dict:
+    """Live price (LTP) for the open stocks, with any connected login; kept for 60 seconds."""
+    want = sorted(set(symbols))
+    if not want:
+        return {}
+    if time.time() - _q["at"] < 60 and all(s in _q["data"] for s in want):
+        return _q["data"]
+    login = _data_login(prefer)
+    if not login:
+        return _q["data"]
+    try:
+        ctx.set_current_user(login)
+        res = kite.get_kite(login).quote([f"NSE:{s}" for s in want]) or {}
+        _q["data"].update({k.split(":", 1)[1]: {"ltp": v.get("last_price"), "at": mh.stamp("%d %b %H:%M")}
+                           for k, v in res.items() if v.get("last_price")})
+        _q["at"] = time.time()
+    except Exception:
+        pass
+    return _q["data"]
+
+
+def view(row: dict, strong: set, owner: str = "", owner_name: str = "", live: dict | None = None) -> dict:
     sold = sum(s["qty"] for s in row.get("sales", []))
     left = row["qty"] - sold
     booked = sum((s["price"] - row["price"]) * s["qty"] for s in row.get("sales", []))
     c = row.get("check") or {}
-    now = c.get("close")
+    q = (live or {}).get(row["symbol"]) or {}
+    now = q.get("ltp") or c.get("close")
     open_pnl = (now - row["price"]) * left if now is not None and left > 0 else 0.0
     ref = _ref(row)
     risk = ref - row["stop"] if ref is not None else None
     t = (lambda n: ref + n * risk) if risk and risk > 0 else (lambda n: None)
-    return {**row, "owner": owner, "owner_name": owner_name, "left": left, "closed": left <= 0, "booked": booked,
+    return {**row, "owner": owner, "owner_name": owner_name, "left": left, "ltp": q.get("ltp"), "ltp_at": q.get("at"), "price_now": now, "closed": left <= 0, "booked": booked,
             "invested": row["price"] * left, "value": (now if now is not None else row["price"]) * left,
             "open_pnl": open_pnl, "open_pct": (now - row["price"]) / row["price"] * 100 if now is not None else None,
             "ref": ref, "risk": risk if risk and risk > 0 else None, "t1": t(1), "t3": t(3), "t5": t(5),
@@ -243,7 +268,8 @@ def listing(viewer: str, member: str = "", admin: bool = False) -> dict:
     if admin and member:
         who = member
     owners = list(d) if who == "all" else [who]
-    rows = [view(r, strong, o, names.get(o, o)) for o in owners for r in d.get(o, [])]
+    live = _quotes([r["symbol"] for o in owners for r in d.get(o, []) if r["qty"] > sum(x["qty"] for x in r.get("sales", []))], viewer)
+    rows = [view(r, strong, o, names.get(o, o), live) for o in owners for r in d.get(o, [])]
     rows.sort(key=lambda r: (r["closed"], not r["action"], r["symbol"]))
     live = [r for r in rows if not r["closed"]]
     tot = {"invested": sum(r["invested"] for r in live), "value": sum(r["value"] for r in live),
@@ -273,7 +299,9 @@ def one(uid: str, sid: str) -> dict | None:
         note = tags.get("results_note", "")
     except Exception:
         tag, note = {}, ""
-    return {"row": view(row, _strong()), "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
+    live = _quotes([row["symbol"]], uid)
+    held = sum(r["qty"] - sum(x["qty"] for x in r.get("sales", [])) for r in _read().get(uid, []) if r["symbol"] == row["symbol"])
+    return {"row": view(row, _strong(), live=live), "held_total": held, "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
             "tags": tag, "results_note": note}
 
 
@@ -324,7 +352,10 @@ def zerodha_holdings(uid: str) -> dict:
         mq = int(float(m.get("quantity") or 0))
         avg, ltp = float(h.get("average_price") or 0), float(h.get("last_price") or 0)
         mavg = float(m.get("average_price") or 0) or avg
-        for fund, q, a in (("cash", cash, avg), ("mtf", mq, mavg)):
+        # Zerodha's average_price is for ALL the shares (cash + MTF together), so the cash
+        # part's own average = (all × average − MTF × MTF average) ÷ cash shares
+        cavg = (avg * (cash + mq) - mavg * mq) / cash if cash and mq else avg
+        for fund, q, a in (("cash", cash, cavg), ("mtf", mq, mavg)):
             if q > 0:
                 out.append({"symbol": sym, "company": _company(sym), "funding": fund, "qty": q, "avg": round(a, 2),
                             "ltp": round(ltp, 2), "added": (sym, fund) in mine})
@@ -374,8 +405,7 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
     if row.get("old"):
         # the last closed candle on or before the day it was added: the rules start there
         i = max([j for j, t in enumerate(lo["t"]) if t[:10] <= start] or [n])
-        if not row.get("start_price"):
-            row["start_price"] = lo["c"][i]
+        row["start_price"] = lo["c"][i]        # re-read each check: Kite may correct a late candle
     ref = _ref(row)
     risk = ref - row["stop"]
     if risk <= 0:
@@ -383,6 +413,10 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
     plan = {"stop": row["stop"], "t3": ref + 3 * risk, "t5": ref + 5 * risk}
     slow = es.PAIRS[pair][4]
     tr = es._track(lo, hi, hmap, wv, i, plan, 10 ** 9, slow) if i < n else {"status": "open", "held": 0, "slow": False, "hit3": None}
+    landed = any(es._land(hi, hmap[j]) for j in range(i + 1, n + 1))
+    armed = wv[i] != -1 or any(wv[j] != -1 for j in range(i + 1, n + 1))
+    k = hmap[n]
+    hl = None if k < 0 else {"date": hi["t"][k], **{x: (round(hi[x][k], 1) if hi[x][k] is not None else None) for x in ("R", "G", "B")}}
     end = lo["t"].index(tr["date"]) if tr.get("date") in lo["t"] and tr["status"] != "open" else n
     hit1 = next((lo["t"][j] for j in range(i + 1, end + 1) if lo["h"][j] >= ref + risk), None)
     htf = es._htf(hi, hmap[n])
@@ -395,7 +429,8 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
     soon = bool(res and 0 <= (dt.date.fromisoformat(res) - mh.today_ist()).days <= 7)
     return {"step": step, "step_date": tr.get("date") or lo["t"][n], "step_price": tr.get("price"),
             "as_of": D[-1]["t"], "close": close, "lo_as_of": lo["t"][n],
-            "htf": htf, "htf_lines": es._lines(hi, hmap[n]), "ltf_lines": es._lines(lo, n),
+            "htf": htf, "htf_lines": hl, "ltf_lines": es._lines(lo, n),
+            "landed": landed, "armed": armed, "htf_candles": hi["n"], "htf_short": hl is None or hl["B"] is None,
             "weekly": {1: "BULLISH", -1: "BEARISH", 0: "MIXED"}[wv[n]],
             "hit1": hit1, "hit3": tr.get("hit3"), "held": tr.get("held", n - i), "slow": bool(tr.get("slow")),
             "start_price": row.get("start_price"), "results": res, "results_soon": soon, "fib": es._fib(lo, n), "strong": sym in strong,
@@ -454,7 +489,7 @@ def _run(login: str, only: str | None):
                 if cur:
                     prev = (cur.get("check") or {}).get("step")
                     cur["check"] = c
-                    if cur.get("old") and not cur.get("start_price"):
+                    if cur.get("old"):
                         cur["start_price"] = c.get("start_price")
                     if prev != c["step"]:
                         cur.setdefault("steps", []).append({"date": c["step_date"], "step": c["step"], "text": STEPS[c["step"]][0]})
@@ -488,7 +523,8 @@ def start(prefer: str, only: str | None = None, force: bool = False) -> dict:
     return {"started": True}
 
 
-def check_all() -> str:
-    """Daily job after the close (jobs.py)."""
-    r = start("admin")
+def check_all(force: bool = False) -> str:
+    """Daily job after the close (jobs.py): 16:10, and again at 19:00 (force) because Kite
+    sometimes finishes the day's candle late — the 18 Dec 2026 BORANA close came in mid-day."""
+    r = start("admin", force=force)
     return "started" if r.get("started") else r.get("note", "")

@@ -4,12 +4,12 @@ import { ArrowLeft, BookOpen, Pencil } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, Skeleton } from '@/components/ui'
 import { MyStockDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { HTF_WORDS, STEPS, dayText, pairOf, stepNotes, useMyStock } from '@/hooks/useMyStocks'
+import { HTF_WORDS, STEPS, dayText, holdFacts, pairOf, stepNotes, useMyStock } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
 const rs = (v, d = 2) => (v == null ? '—' : `₹${fmtIn(v, d)}`)
-const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${fmtIn(l.B, 1)}` : '—')
+const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${l.B == null ? '— (needs more history)' : fmtIn(l.B, 1)}` : '—')
 const GRADE = { investable: ['Strong company', 'success'], watch: ['Watchlist', 'butter'], avoid: ['Avoid', 'danger'] }
 const TAG = { discount: 'Discount', fair: 'Fair price', expensive: 'Expensive' }
 
@@ -62,7 +62,7 @@ export function MyStockDetail({ id, member = '' }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5 2xl:grid-cols-3">
         {/* 2. trade plan */}
         <Box title="Trade plan">
-          <p className="tabular-nums">Close {rs(c.close)} {c.as_of && <span className="text-muted-foreground">({dayText(c.as_of)})</span>} · P&L (₹) {r.closed ? <SignedNum v={r.booked} d={0} /> : <SignedNum v={r.open_pnl} d={0} />}</p>
+          <p className="tabular-nums">{r.ltp ? <>LTP <b>{rs(r.ltp)}</b> <span className="text-muted-foreground">({r.ltp_at})</span> · </> : null}Close {rs(c.close)} {c.as_of && <span className="text-muted-foreground">({dayText(c.as_of)}, used by the rules)</span>} · P&L (₹) {r.closed ? <SignedNum v={r.booked} d={0} /> : <SignedNum v={r.open_pnl} d={0} />}</p>
           {r.old && <p className="text-muted-foreground">Old holding: the plan is measured from {rs(r.start_price)} (close when the rules started, {dayText(r.track_from)}). Your buy price is used only for P&amp;L.</p>}
           <p className="tabular-nums">Buy {rs(r.price)}{r.funding === 'mtf' ? ' (MTF)' : ''} · Stop <b className="text-danger">{rs(r.stop)}</b> <span className="text-muted-foreground">({from(r.stop)})</span> · Risk {rs(r.risk)} a share</p>
           <p className="tabular-nums">1:1 {rs(r.t1)} <span className="text-muted-foreground">({from(r.t1)}, information)</span></p>
@@ -74,10 +74,10 @@ export function MyStockDetail({ id, member = '' }) {
         {/* 3. momentum */}
         <Box title="Momentum">
           {c.htf ? <>
-            <p><b>{p.hi}:</b> {HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>
+            <p><b>{p.hi}:</b> {c.htf_short ? 'not enough history' : HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>
             <p><b>{p.lo}:</b> {lines(c.ltf_lines)} <span className="text-muted-foreground">({dayText(c.ltf_lines?.date)})</span></p>
             <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>
-            <p className="text-muted-foreground">Exit when {p.hi.toLowerCase()} Fast and Signal both fall below 50. A turn down that stays above 50 is a rest — hold.</p>
+            <p className="text-muted-foreground">{holdFacts(r, c, p)}</p>
           </> : <p className="text-muted-foreground">Appears after the next check.</p>}
         </Box>
 
@@ -102,7 +102,9 @@ export function MyStockDetail({ id, member = '' }) {
             {r.old && <Badge variant="muted">Old holding</Badge>}
           </p>
           {q?.industry && <p>Industry: {q.industry}</p>}
-          <p>{tg.fno ? `F&O stock · 1 lot = ${fmtIn(tg.lot)} shares${c.close ? ` ≈ ₹${fmtIn(tg.lot * c.close / 1e5, 1)} lakh` : ''}` : 'Not an F&O stock.'}</p>
+          <p>{tg.fno ? `F&O stock · 1 lot = ${fmtIn(tg.lot)} shares${r.price_now ? ` ≈ ₹${fmtIn(tg.lot * r.price_now / 1e5, 1)} lakh` : ''}` : 'Not an F&O stock.'}
+            {tg.lot_next && <> · <b>from {tg.lot_next_month?.replace('-', ' 20')}: {fmtIn(tg.lot_next)} shares</b></>}
+            {tg.fno && <> · you hold {fmtIn(data.held_total ?? r.left)}{data.held_total > r.left ? ' (cash + MTF rows together)' : ''}{(data.held_total ?? r.left) >= (tg.lot_next || tg.lot) ? ' — at least 1 lot' : ''}</>}</p>
           <p>{c.results ? `Next results: ${dayText(c.results)}` : tg.results ? `Next results: ${dayText(tg.results)}` : data.results_note}</p>
         </Box>
 

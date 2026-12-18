@@ -104,12 +104,12 @@ function Row({ r, mine, member, onEdit, onSell, onDelete }) {
           {fmtIn(r.left)} × {rs(r.price)}
         </span>
         <span className="tabular-nums">
-          <span className="block text-xs text-muted-foreground">{c.as_of ? `Close ${dayText(c.as_of)}` : 'Price now'}</span>
-          {c.close != null ? rs(c.close) : '—'}
+          <span className="block text-xs text-muted-foreground">{r.ltp ? `LTP ${r.ltp_at || ''}` : c.as_of ? `Close ${dayText(c.as_of)}` : 'Price now'}</span>
+          {r.price_now != null ? rs(r.price_now) : '—'}
         </span>
         <span className="tabular-nums">
           <span className="block text-xs text-muted-foreground">{r.closed ? 'Booked P&L' : 'P&L'}</span>
-          {r.closed ? <SignedNum v={r.booked} d={0} /> : c.close != null ? <><SignedNum v={r.open_pnl} d={0} /> <span className="text-xs text-muted-foreground">({r.open_pct >= 0 ? '+' : '−'}{fmtIn(Math.abs(r.open_pct), 1)}%)</span></> : '—'}
+          {r.closed ? <SignedNum v={r.booked} d={0} /> : r.price_now != null ? <><SignedNum v={r.open_pnl} d={0} /> <span className="text-xs text-muted-foreground">({r.open_pct >= 0 ? '+' : '−'}{fmtIn(Math.abs(r.open_pct), 1)}%)</span></> : '—'}
         </span>
         <span className="col-span-2 flex flex-wrap items-center gap-1.5 sm:col-span-1">
           {r.closed ? <Badge variant="muted">Sold</Badge>
