@@ -26,6 +26,8 @@
     --primary-soft: 48 100% 91%;       /* #FFF4C7 */
     --ink: 0 0% 13%;                   /* #212121 black pills, active rail */
     --ink-foreground: 0 0% 100%;
+    --info: 212 60% 38%;               /* light-blue tags (owner, 18 Dec 2026: no black labels) */
+    --info-soft: 212 85% 93%;
     --coral: 5 100% 66%;               /* #FF6B5B */
     --coral-soft: 6 100% 94%;
     --sand: 38 19% 75%;                /* #CBC3B2 taupe card */
@@ -69,6 +71,8 @@
     --primary-soft: 46 45% 17%;
     --ink: 40 25% 94%;                 /* pills turn cream in dark mode */
     --ink-foreground: 0 0% 10%;
+    --info: 212 80% 72%;
+    --info-soft: 212 35% 18%;
     --coral: 5 95% 68%;
     --coral-soft: 5 40% 18%;
     --sand: 35 9% 24%;

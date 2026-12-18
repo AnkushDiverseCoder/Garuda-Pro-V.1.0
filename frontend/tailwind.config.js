@@ -23,6 +23,7 @@ export default {
         ring: v('ring'),
         primary: { DEFAULT: v('primary'), foreground: v('primary-foreground'), soft: v('primary-soft') },
         ink: { DEFAULT: v('ink'), foreground: v('ink-foreground') },
+        info: { DEFAULT: v('info'), soft: v('info-soft') },
         coral: { DEFAULT: v('coral'), soft: v('coral-soft') },
         sand: { DEFAULT: v('sand'), soft: v('sand-soft'), foreground: v('sand-foreground') },
         success: { DEFAULT: v('success'), soft: v('success-soft') },

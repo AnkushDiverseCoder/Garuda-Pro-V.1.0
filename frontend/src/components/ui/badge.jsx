@@ -13,7 +13,7 @@ export const badgeVariants = cva(
         yellow: 'bg-primary text-primary-foreground',
         coral: 'bg-coral-soft text-coral',
         sand: 'bg-sand-soft text-foreground',
-        ink: 'bg-ink text-ink-foreground',
+        ink: 'bg-info-soft text-info',      // light blue — owner, 18 Dec 2026: no black labels
         success: 'bg-success-soft text-success',
         warning: 'bg-warning-soft text-warning',
         danger: 'bg-danger-soft text-danger',
