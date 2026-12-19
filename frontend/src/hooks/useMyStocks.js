@@ -169,6 +169,13 @@ export function useCompanyInfo(symbol) {
   return { state: r.state, info: d }
 }
 
+/* Shareholding by quarter, 5 years of sales / profit / dividend, peers (information only). */
+export function useCompanyMore(symbol) {
+  const r = useShared(`analysis:company-more:${symbol}`, () => (symbol ? req(`/api/analysis/company/${encodeURIComponent(symbol)}/more`) : null))
+  const d = r.data && !r.data._error && !r.data._offline && !r.data.error ? r.data : null
+  return { state: r.state, more: d }
+}
+
 /* Add or edit one stock. Returns { row } or { error }. */
 export async function saveMyStock(body, id) {
   const res = await req(`/api/analysis/mystocks${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) })

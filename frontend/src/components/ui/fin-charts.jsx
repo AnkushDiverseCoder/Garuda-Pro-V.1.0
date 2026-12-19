@@ -285,3 +285,83 @@ export function PayoffChart({ points = [], spot, height = 120, className }) {
     </div>
   )
 }
+
+/* 100% stacked rows (one per period), e.g. who holds the shares each quarter.
+   rows [{label, values:{key:pct}}] · groups [{key,label,cls}] (cls = 'chart-1'… or 'muted') */
+const GROUP_BG = { ...Object.fromEntries(Object.entries(SERIES).map(([k, v]) => [k, v.b])), muted: 'bg-muted-foreground/50' }
+export function ShareStack({ rows = [], groups = [], className }) {
+  const [hov, setHov] = useState(null)
+  if (!rows.length) return null
+  return (
+    <div className={cn('space-y-1.5', className)}>
+      {rows.map((r, i) => (
+        <div key={r.label} className="grid grid-cols-[4.5rem_1fr] items-center gap-2" onMouseLeave={() => setHov(null)}>
+          <span className="text-[11px] tabular-nums text-muted-foreground">{r.label}</span>
+          <div className="flex h-5 gap-[2px] overflow-hidden rounded-md">
+            {groups.filter((g) => (r.values[g.key] || 0) > 0).map((g) => (
+              <div key={g.key} className={cn('h-full first:rounded-l-md last:rounded-r-md', GROUP_BG[g.cls] || GROUP_BG.muted, hov && (hov.i !== i || hov.k !== g.key) && 'opacity-60')}
+                style={{ width: `${r.values[g.key]}%` }} onMouseEnter={() => setHov({ i, k: g.key })}
+                title={`${r.label} · ${g.label} ${r.values[g.key].toFixed(2)}%`} />
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="h-4 text-[11px] tabular-nums text-muted-foreground">
+        {hov ? `${rows[hov.i].label} · ${groups.find((g) => g.key === hov.k)?.label} ${rows[hov.i].values[hov.k].toFixed(2)}%` : 'Touch or hover a part of a bar for its share.'}
+      </p>
+    </div>
+  )
+}
+
+/* Grouped columns on one ₹ / number axis with values on top. data [{label, …keys}] · series [{key,label,cls}] */
+export function ColumnBars({ data = [], series = [], height = 150, fmt = (v) => Math.round(v).toLocaleString('en-IN'), className }) {
+  const [ref, W] = useWidth(320)
+  const [hov, setHov] = useState(null)
+  if (!data.length) return <div ref={ref} />
+  const P = { l: 4, r: 4, t: 16, b: 18 }
+  const iw = W - P.l - P.r, ih = height - P.t - P.b
+  const vals = data.flatMap((d) => series.map((s) => d[s.key]).filter((v) => v != null))
+  const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals)
+  const Y = (v) => P.t + (1 - (v - lo) / (hi - lo || 1)) * ih
+  const gw = iw / data.length, bw = Math.min(28, (gw * 0.7) / series.length)
+  const showVal = series.length === 1 || W > 420
+  return (
+    <div ref={ref} className={cn('relative w-full select-none', className)}>
+      <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`} role="img" aria-label={series.map((s) => s.label).join(' and ')} onMouseLeave={() => setHov(null)}>
+        <line x1={P.l} x2={P.l + iw} y1={Y(0)} y2={Y(0)} className="stroke-border" />
+        {data.map((d, i) => {
+          const x0 = P.l + gw * i + (gw - bw * series.length - 2 * (series.length - 1)) / 2
+          return (
+            <g key={d.label} onMouseEnter={() => setHov(i)}>
+              <rect x={P.l + gw * i} y={P.t} width={gw} height={ih} fill="transparent" />
+              {series.map((s, k) => {
+                const v = d[s.key]
+                if (v == null) return null
+                const y1 = Y(Math.max(0, v)), y2 = Y(Math.min(0, v))
+                const neg = v < 0
+                return (
+                  <g key={s.key}>
+                    <rect x={x0 + k * (bw + 2)} y={y1} width={bw} height={Math.max(1, y2 - y1)} rx="3"
+                      className={neg ? 'fill-danger/70' : SERIES[s.cls]?.f} opacity={hov == null || hov === i ? 1 : 0.55} />
+                    {showVal && <text x={x0 + k * (bw + 2) + bw / 2} y={neg ? y2 + 10 : y1 - 4} textAnchor="middle" className="fill-foreground text-[9px] tabular-nums">{fmt(v)}</text>}
+                  </g>
+                )
+              })}
+              <text x={P.l + gw * i + gw / 2} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-[10px]">{d.label}</text>
+            </g>
+          )
+        })}
+      </svg>
+      {hov != null && !showVal && (
+        <div className="pointer-events-none absolute top-0 rounded-lg border border-border bg-card/95 px-2 py-1 text-[11px] tabular-nums shadow-sm" style={{ left: Math.min(P.l + gw * hov, W - 130) }}>
+          <b>{data[hov].label}</b>{series.map((s) => <div key={s.key}>{s.label} {data[hov][s.key] == null ? '—' : fmt(data[hov][s.key])}</div>)}
+        </div>
+      )}
+      {series.length > 1 && (
+        <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-muted-foreground">
+          {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><span className={cn('size-2.5 rounded-sm', SERIES[s.cls]?.b)} />{s.label}</span>)}
+        </div>
+      )}
+    </div>
+  )
+}

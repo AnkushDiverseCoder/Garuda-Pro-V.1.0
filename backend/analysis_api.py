@@ -10,6 +10,7 @@
     POST /api/analysis/mystocks             -> add one {symbol, pair, kind, buy_date, price, qty, stop, note}
     GET  /api/analysis/mystocks/suggest     -> ?symbol=&pair= suggested stop (2nd swing low)
     GET  /api/analysis/mystocks/zerodha     -> my own Zerodha holdings (cash / MTF) to add as an old holding
+    GET  /api/analysis/company/{symbol}/more -> shareholding by quarter, 5 years of results, dividends, peers
     GET  /api/analysis/company/{symbol}     -> short company card: sector, size, market cap, PE, board meetings, corporate actions
     POST /api/analysis/mystocks/check       -> work out the next step now
     GET|PUT|DELETE /api/analysis/mystocks/{id}, POST /api/analysis/mystocks/{id}/sell {date, qty, price}
@@ -114,6 +115,12 @@ def mystocks_suggest(symbol: str = "", pair: str = "wd"):
 def mystocks_zerodha(request: Request):
     """My own broker holdings (cash and MTF apart) to pick an old holding from."""
     return my_stocks.zerodha_holdings(_uid(request))
+
+
+@router.get("/api/analysis/company/{symbol}/more")
+def company_more(symbol: str):
+    """Shareholding by quarter, 5 years of sales / profit / dividend, and peers."""
+    return _do(lambda: company_info.more(symbol))
 
 
 @router.get("/api/analysis/company/{symbol}")

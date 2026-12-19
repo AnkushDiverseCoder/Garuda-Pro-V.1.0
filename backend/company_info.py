@@ -155,3 +155,124 @@ def company(symbol: str) -> dict:
         "board_next": nb, "board_last": lb, "actions_next": ca_next, "actions_past": ca_past,
         "checked": mh.stamp("%d %b %H:%M"),
     }
+
+
+# ---- more company facts for the stock page (owner, 19 Dec 2026: "shares holding FII/DII/HNI/Retail,
+# peers, last 3 to 5 year net profit, dividend") — information only, never changes the next step.
+
+_SHP = "https://www.nseindia.com/api/corporate-share-holdings-master?index=equities&symbol={s}"
+_QEND = ("31-MAR", "30-JUN", "30-SEP", "31-DEC")
+_HIST = ["fiscal_period_end_fy", "total_revenue_fy_h", "net_income_fy_h", "earnings_per_share_basic_fy_h",
+         "dps_common_stock_prim_issue_fy_h", "dividends_yield_current", "dividend_payout_ratio_fy", "net_margin_fy"]
+_PEER = ["name", "description", "close", "market_cap_basic", "price_earnings_ttm", "return_on_equity",
+         "net_margin_fy", "Perf.Y", "dividends_yield_current"]
+
+
+def _shp_file(url):
+    """Percent of all shares per group, from one NSE shareholding XBRL file."""
+    def load():
+        t = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30).text
+        pct = {m.group(1): float(m.group(2)) * 100 for m in re.finditer(
+            r'ShareholdingAsAPercentageOfTotalNumberOfShares contextRef="(\w+)_ContextI"[^>]*>([-\d.]+)<', t)}
+        cnt = {m.group(1): int(float(m.group(2))) for m in re.finditer(
+            r'NumberOfShareholders contextRef="(\w+)_ContextI"[^>]*>([\d.]+)<', t)}
+        if not pct:
+            return None
+        g = lambda k: round(pct.get(k, 0.0), 2)
+        foreign, fdi = g("InstitutionsForeign"), g("ForeignDirectInvestment")
+        retail = g("ResidentIndividualShareholdersHoldingNominalShareCapitalUpToRsTwoLakh")
+        hni = g("ResidentIndividualShareholdersHoldingNominalShareCapitalInExcessOfRsTwoLakh")
+        promoter, dii, govt = g("ShareholdingOfPromoterAndPromoterGroup"), g("InstitutionsDomestic"), g("Governments")
+        out = {"promoter": promoter, "fii": round(foreign - fdi, 2), "fdi": fdi, "dii": dii,
+               "mf": g("MutualFundsOrUTI"), "insurance": g("InsuranceCompanies"), "govt": govt,
+               "retail": retail, "hni": hni,
+               "holders": cnt.get("ShareholdingPattern") or cnt.get("PublicShareholding")}
+        rest = 100 - sum(out[k] for k in ("promoter", "fii", "fdi", "dii", "govt", "retail", "hni"))
+        out["others"] = round(max(0.0, rest), 2)
+        return out
+    return _cached(f"shpx:{url}", 30 * 24 * 3600, load)
+
+
+def _holding(sym):
+    rows = _cached(f"shp:{sym}", TTL, lambda: (lambda d: d if isinstance(d, list) else None)(
+        nse._fetch(_SHP.format(s=requests.utils.quote(sym))))) or []
+    seen, picks = set(), []
+    for r in rows:                                   # NSE lists newest first
+        d = (r.get("date") or "").upper()
+        if d[:6] in _QEND and d not in seen and r.get("xbrl"):
+            seen.add(d)
+            picks.append(r)
+        if len(picks) == 5:
+            break
+    out = []
+    for r in reversed(picks):
+        f = _shp_file(r["xbrl"].replace("nsearchives.nseindia.in/", "nsearchives.nseindia.com/"))
+        day = _date(r["date"].title())
+        if f and day:
+            out.append({"date": day.isoformat(), **f})
+    return out
+
+
+def _years(sym):
+    def load():
+        body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"},
+                           {"left": "name", "operation": "equal", "right": sym.replace("-", "_")}],
+                "markets": ["india"], "columns": _HIST, "range": [0, 1]}
+        rows = requests.post(_TV, json=body, headers=_HDR, timeout=30).json().get("data") or []
+        return dict(zip(_HIST, rows[0]["d"])) if rows else {}
+    h = _cached(f"tvh:{sym}", TTL, load) or {}
+    end = h.get("fiscal_period_end_fy")
+    if not end:
+        return [], {}
+    fy = dt.datetime.utcfromtimestamp(end).year
+    arr = lambda k: h.get(k) or []
+    years = []
+    for i in range(5):
+        sales, profit = (arr("total_revenue_fy_h")[i:i + 1] or [None])[0], (arr("net_income_fy_h")[i:i + 1] or [None])[0]
+        if sales is None and profit is None:
+            break
+        years.append({"fy": f"FY{str(fy - i)[-2:]}", "sales_cr": round(sales / CR) if sales is not None else None,
+                      "profit_cr": round(profit / CR) if profit is not None else None,
+                      "eps": _num((arr("earnings_per_share_basic_fy_h")[i:i + 1] or [None])[0]),
+                      "dps": _num((arr("dps_common_stock_prim_issue_fy_h")[i:i + 1] or [None])[0])})
+    return years[::-1], {"yield": _num(h.get("dividends_yield_current"), 2),
+                         "payout": _num(h.get("dividend_payout_ratio_fy"), 1), "margin": _num(h.get("net_margin_fy"), 1)}
+
+
+def _peers(sym, industry):
+    """The stock itself + the 5 NSE companies of the same industry closest to it in market cap."""
+    if not industry:
+        return []
+    def load():
+        body = {"filter": [{"left": "exchange", "operation": "equal", "right": "NSE"},
+                           {"left": "type", "operation": "equal", "right": "stock"},
+                           {"left": "industry", "operation": "equal", "right": industry}],
+                "markets": ["india"], "columns": _PEER,
+                "sort": {"sortBy": "market_cap_basic", "sortOrder": "desc"}, "range": [0, 150]}
+        rows = requests.post(_TV, json=body, headers=_HDR, timeout=30).json().get("data") or []
+        return [dict(zip(_PEER, r["d"])) for r in rows]
+    rows = [r for r in (_cached(f"peer:{industry}", TTL, load) or []) if r.get("market_cap_basic")]
+    own = sym.replace("-", "_")
+    me = next((r for r in rows if r["name"] == own), None)
+    if not me:
+        return []
+    import math
+    near = sorted((r for r in rows if r is not me),
+                  key=lambda r: abs(math.log(r["market_cap_basic"] / me["market_cap_basic"])))[:5]
+    pick = sorted([me] + near, key=lambda r: -r["market_cap_basic"])
+    return [{"symbol": r["name"].replace("_", "-"), "name": r.get("description") or "", "me": r is me,
+             "price": _num(r.get("close")), "mcap_cr": round(r["market_cap_basic"] / CR),
+             "pe": _num(r.get("price_earnings_ttm"), 1), "roe": _num(r.get("return_on_equity"), 1),
+             "margin": _num(r.get("net_margin_fy"), 1), "year": _num(r.get("Perf.Y"), 1),
+             "yield": _num(r.get("dividends_yield_current"), 2)} for r in pick]
+
+
+def more(symbol: str) -> dict:
+    sym = (symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9&\-]{1,20}", sym):
+        raise ValueError("Unknown symbol")
+    tv = _tv(sym) or {}
+    years, div = _years(sym)
+    return {"symbol": sym, "holding": _holding(sym), "years": years, "dividend": div,
+            "peers": _peers(sym, tv.get("industry")), "industry": tv.get("industry") or "",
+            "checked": mh.stamp("%d %b %H:%M")}

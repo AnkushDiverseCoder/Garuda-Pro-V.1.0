@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Alert, Badge, Button, Card, MomentumLines, PayoffChart, PriceChart, RangeBar, Skeleton, TradeLadder } from '@/components/ui'
+import { Alert, Badge, Button, Card, ColumnBars, MomentumLines, ShareStack, PayoffChart, PriceChart, RangeBar, Skeleton, TradeLadder } from '@/components/ui'
 import { MyStockDialog, OptionLegDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useMyStock, useStockChart, useStockOptions } from '@/hooks/useMyStocks'
+import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useCompanyMore, useMyStock, useStockChart, useStockOptions } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
@@ -235,9 +235,125 @@ function Box({ title, children, className }) {
   )
 }
 
+/* ---- more company facts (owner, 19 Dec 2026) ---- */
+const qText = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })
+const HOLD = [
+  { key: 'promoter', label: 'Promoter', cls: 'chart-1' },
+  { key: 'fii', label: 'FII (foreign funds)', cls: 'chart-2' },
+  { key: 'fdi', label: 'Foreign parent (FDI)', cls: 'chart-5' },
+  { key: 'dii', label: 'DII (Indian funds, insurance)', cls: 'chart-3' },
+  { key: 'retail', label: 'Retail (up to ₹2 lakh)', cls: 'chart-4' },
+  { key: 'hni', label: 'HNI (above ₹2 lakh)', cls: 'chart-6' },
+  { key: 'others', label: 'Others (companies, NRI, govt…)', cls: 'muted' },
+]
+const DOT = { 'chart-1': 'bg-chart-1', 'chart-2': 'bg-chart-2', 'chart-3': 'bg-chart-3', 'chart-4': 'bg-chart-4', 'chart-5': 'bg-chart-5', 'chart-6': 'bg-chart-6', muted: 'bg-muted-foreground/50' }
+const Chg = ({ v }) => (v == null || Math.abs(v) < 0.005 ? <span className="text-muted-foreground">0.00</span>
+  : <span className={v > 0 ? 'text-success' : 'text-danger'}>{v > 0 ? '▲' : '▼'} {fmtIn(Math.abs(v), 2)}</span>)
+const cagr = (a, b, n) => (a > 0 && b > 0 && n > 0 ? ((b / a) ** (1 / n) - 1) * 100 : null)
+
+function HoldingBox({ more, loading }) {
+  const h = more?.holding || []
+  const last = h[h.length - 1], first = h[0]
+  const groups = HOLD.filter((g) => h.some((q) => q[g.key] > 0))
+  const rows = h.map((q) => ({ label: qText(q.date), values: Object.fromEntries(HOLD.map((g) => [g.key, g.key === 'others' ? q.others + q.govt : q[g.key]])) }))
+  return (
+    <Box title="Who holds the shares">
+      {!last ? <p className="text-muted-foreground">{loading ? 'Loading…' : 'Not available from NSE.'}</p> : <>
+        <ShareStack rows={rows} groups={groups} />
+        <table className="w-full text-xs tabular-nums">
+          <thead><tr className="text-muted-foreground"><th className="text-left font-normal">Group</th><th className="text-right font-normal">{qText(last.date)}</th><th className="text-right font-normal">change since {qText(first.date)}</th></tr></thead>
+          <tbody>
+            {groups.map((g) => {
+              const v = (q) => (g.key === 'others' ? q.others + q.govt : q[g.key])
+              return (
+                <tr key={g.key}>
+                  <td className="py-0.5"><span className="flex items-center gap-1.5"><span className={cn('size-2.5 shrink-0 rounded-sm', DOT[g.cls])} />{g.label}</span></td>
+                  <td className="text-right font-medium">{fmtIn(v(last), 2)}%</td>
+                  <td className="text-right"><Chg v={v(last) - v(first)} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <p className="text-[11px] text-muted-foreground">Mutual funds {fmtIn(last.mf, 2)}% and insurance {fmtIn(last.insurance, 2)}% are inside DII · {fmtIn(last.holders)} shareholders · NSE shareholding filings, quarter ends.</p>
+      </>}
+    </Box>
+  )
+}
+
+function ResultsBox({ more }) {
+  const y = more?.years || []
+  if (!y.length) return <Box title="Sales and net profit — 5 years"><p className="text-muted-foreground">{more ? 'Not available.' : 'Loading…'}</p></Box>
+  const n = y.length - 1
+  const gS = cagr(y[0].sales_cr, y[n].sales_cr, n), gP = cagr(y[0].profit_cr, y[n].profit_cr, n)
+  const lossYears = y.filter((x) => x.profit_cr < 0).length
+  return (
+    <Box title="Sales and net profit — 5 years">
+      <p className="text-xs font-medium text-muted-foreground">Net profit (₹ Cr)</p>
+      <ColumnBars data={y.map((x) => ({ label: x.fy, v: x.profit_cr }))} series={[{ key: 'v', label: 'Net profit', cls: 'chart-1' }]} height={130} />
+      <p className="text-xs font-medium text-muted-foreground">Sales (₹ Cr)</p>
+      <ColumnBars data={y.map((x) => ({ label: x.fy, v: x.sales_cr }))} series={[{ key: 'v', label: 'Sales', cls: 'chart-3' }]} height={110} />
+      <p className="tabular-nums">
+        {gS != null && <>Sales grew <b>{fmtIn(gS, 1)}%</b> a year · </>}
+        {gP != null && <>profit {gP >= 0 ? 'grew' : 'fell'} <b>{fmtIn(Math.abs(gP), 1)}%</b> a year ({y[0].fy}–{y[n].fy})</>}
+        {more.dividend?.margin != null && <> · net margin {fmtIn(more.dividend.margin, 1)}%</>}
+      </p>
+      <p className="text-[11px] text-muted-foreground">{lossYears ? `${lossYears} loss year(s) in red. ` : 'No loss year. '}Yearly results, consolidated where filed; a one-time gain or loss shows in the year it was booked.</p>
+    </Box>
+  )
+}
+
+function DividendBox({ more }) {
+  const y = more?.years || []
+  const d = more?.dividend || {}
+  if (!y.length) return null
+  const paid = y.filter((x) => x.dps > 0)
+  return (
+    <Box title="Dividend and earnings per share">
+      <ColumnBars data={y.map((x) => ({ label: x.fy, eps: x.eps, dps: x.dps || 0 }))}
+        series={[{ key: 'eps', label: 'Earnings per share (₹)', cls: 'chart-6' }, { key: 'dps', label: 'Dividend per share (₹)', cls: 'chart-4' }]}
+        fmt={(v) => fmtIn(v, v >= 100 ? 0 : 1)} height={150} />
+      <p className="tabular-nums">
+        {paid.length ? <>Dividend paid in <b>{paid.length} of {y.length}</b> years · last ₹{fmtIn(y[y.length - 1].dps || 0, 2)} a share</> : 'No dividend in these years'}
+        {d.payout != null && <> · pays out {fmtIn(d.payout, 0)}% of profit</>}
+        {d.yield != null && <> · yield {fmtIn(d.yield, 2)}% at today's price</>}
+      </p>
+      <p className="text-[11px] text-muted-foreground">The gap between the two bars is the profit the company keeps to grow. Exact ex-dates are in Company details.</p>
+    </Box>
+  )
+}
+
+function PeersBox({ more }) {
+  const p = more?.peers || []
+  if (!p.length) return null
+  const maxM = Math.max(...p.map((x) => x.mcap_cr || 0), 1)
+  return (
+    <Box title={`Peers — ${more.industry}`}>
+      <div className="-mx-1 overflow-x-auto">
+        <table className="w-full min-w-[22rem] text-xs tabular-nums">
+          <thead><tr className="text-muted-foreground">{['Stock', 'Market cap', 'PE', 'ROE %', '1 year'].map((h, i) => <th key={h} className={cn('px-1 pb-1 font-normal', i ? 'text-right' : 'text-left')}>{h}</th>)}</tr></thead>
+          <tbody>
+            {p.map((x) => (
+              <tr key={x.symbol} className={cn(x.me && 'bg-info-soft/60 font-semibold')}>
+                <td className="rounded-l-md px-1 py-1"><span className="block truncate">{x.symbol}</span><span className="block h-1 rounded-full bg-chart-1/70" style={{ width: `${Math.max(4, (x.mcap_cr / maxM) * 100)}%` }} /></td>
+                <td className="px-1 text-right">₹{fmtIn(x.mcap_cr)} Cr</td>
+                <td className="px-1 text-right">{x.pe == null ? '—' : fmtIn(x.pe, 1)}</td>
+                <td className="px-1 text-right">{x.roe == null ? '—' : fmtIn(x.roe, 1)}</td>
+                <td className={cn('rounded-r-md px-1 text-right', x.year == null ? '' : x.year >= 0 ? 'text-success' : 'text-danger')}>{x.year == null ? '—' : `${x.year >= 0 ? '+' : '−'}${fmtIn(Math.abs(x.year), 1)}%`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-muted-foreground">Same industry on NSE, the 5 closest in size to this stock (blue row). Blue bar = market cap. TradingView free screener, checked {more.checked}.</p>
+    </Box>
+  )
+}
+
 export function MyStockDetail({ id, member = '' }) {
   const { state, data, error } = useMyStock(id, member)
   const { info: company } = useCompanyInfo(data?.row?.symbol)
+  const { state: moreState, more } = useCompanyMore(data?.row?.symbol)
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
@@ -335,8 +451,14 @@ export function MyStockDetail({ id, member = '' }) {
         {/* 6. company details */}
         <CompanyBox info={company} />
 
-        {/* 7. step history */}
-        <Box title="Step history" className="lg:col-span-2 2xl:col-span-2">
+        {/* 7–10. who holds the shares, 5 years of results, dividends, peers (information only) */}
+        <HoldingBox more={more} loading={moreState === 'loading'} />
+        <ResultsBox more={more} />
+        <DividendBox more={more} />
+        <PeersBox more={more} />
+
+        {/* 11. step history */}
+        <Box title="Step history" className="2xl:col-span-3">
           {!(r.steps || []).length ? <p className="text-muted-foreground">No step yet.</p> : (
             <ul className="space-y-1">
               {[...r.steps].reverse().map((x, i) => (
