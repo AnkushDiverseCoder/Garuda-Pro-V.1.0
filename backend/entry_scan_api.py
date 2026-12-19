@@ -3,6 +3,7 @@ how to remove it).
 
     GET  /api/analysis/entry?group=daily|d75   -> last scan (Monthly→Weekly + Weekly→Daily, or Daily→75 min)
     POST /api/analysis/entry/scan?group=...    -> scan now with this user's Kite connection
+    &scope=stars on both                        -> only my starred Part 1 stocks, kept for me alone
 """
 from fastapi import APIRouter, Request
 
@@ -20,13 +21,14 @@ def _group(g: str) -> str:
 
 
 @router.get("/api/analysis/entry")
-def entry_get(request: Request, group: str = "daily"):
-    g = _group(group)
-    if g == "daily":                      # once a day, on the first visit after the close
-        entry_scan.start(g, _uid(request))
-    return entry_scan.get(g)
+def entry_get(request: Request, group: str = "daily", scope: str = ""):
+    """scope=stars: my own scan of only my starred Part 1 stocks (owner, 19 Dec 2026)."""
+    g, st = _group(group), scope == "stars"
+    if g == "daily" or st:                # once a day, on the first visit after the close (stars: also when they change)
+        entry_scan.start(g, _uid(request), stars=st)
+    return entry_scan.get(g, _uid(request), st)
 
 
 @router.post("/api/analysis/entry/scan")
-def entry_scan_now(request: Request, group: str = "daily"):
-    return entry_scan.start(_group(group), _uid(request), force=True)
+def entry_scan_now(request: Request, group: str = "daily", scope: str = ""):
+    return entry_scan.start(_group(group), _uid(request), force=True, stars=scope == "stars")

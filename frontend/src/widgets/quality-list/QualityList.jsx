@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ExternalLink, FileSpreadsheet, HelpCircle, ListChecks, Loader2, Minus, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
+import { Badge, Button, Card, Input, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
 import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { GRADES, PRICE_TAGS, downloadQualityExcel, filterQuality, shortDate, tvName, useAnalysisStars, useQualityList, useStockTags } from '@/hooks/useQualityList'
+import { GRADES, IPO_PERIODS, PRICE_TAGS, downloadQualityExcel, filterQuality, ipoAge, ipoInPeriod, shortDate, tvName, useAnalysisStars, useQualityList, useStockTags } from '@/hooks/useQualityList'
 
 const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
 const PASS_TEXT = {
@@ -25,7 +25,7 @@ function valueText(i, c, row) {
   switch (i) {
     case 0: return `Sales up in ${v.sales_up} of ${v.years} years (${pct(v.sales_chg, 0)}) · Profit up in ${v.profit_up} of ${v.profit_years} years (${pct(v.profit_chg, 0)})`
     case 1: return row.financial ? `${fmtIn(v, 2)}% — banks and finance companies are judged on return on assets, as lending (debt) is their business` : `${fmtIn(v, 2)}`
-    case 2: return `${fmtIn(v, 1)}%`
+    case 2: return `${fmtIn(v, 1)}%${row.roe_calc ? ' — worked out as the latest yearly net profit ÷ shareholders’ equity (the screener has none yet for this new listing)' : ''}`
     case 3: return v.none ? 'No promoter group — a professionally run company, so this check is not used'
       : `${fmtIn(v.promoter, 1)}%${v.change != null ? ` (${v.change > 0 ? '+' : ''}${fmtIn(v.change, 2)} vs a quarter ago)` : ''}`
     case 4: return `Latest year ${cr(v.fy_cr)} · last 12 months ${cr(v.ttm_cr)}`
@@ -98,6 +98,13 @@ function Row({ x, t, liquidCr, resultsNote, open, onToggle, star, onStar }) {
           </div>
           <p className="truncate text-xs text-muted-foreground">{x.company}</p>
           <p className="truncate text-[11px] text-muted-foreground">{x.industry}</p>
+          {x.ipo && (
+            <p className="truncate text-[11px] tabular-nums text-muted-foreground">
+              Listed {new Date(`${x.listed}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · {ipoAge(x.age_days)} ago
+              {x.issue_price ? <> · issue ₹{fmtIn(x.issue_price, 0)}</> : null}
+              {x.vs_issue != null && <> · <span className={x.vs_issue >= 0 ? 'text-success' : 'text-danger'}>{pct(x.vs_issue)} from issue</span></>}
+            </p>
+          )}
         </div>
         <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
           <Dots checks={x.checks} />
@@ -141,10 +148,32 @@ function Row({ x, t, liquidCr, resultsNote, open, onToggle, star, onStar }) {
   )
 }
 
+function SourcePick({ source, onSource }) {
+  return (
+    <div role="tablist" aria-label="Stock list" className="flex rounded-full bg-muted p-0.5">
+      {SOURCES.map(([k, label]) => (
+        <button key={k || 'n500'} role="tab" aria-selected={source === k} type="button" onClick={() => onSource(k)}
+          className={cn('rounded-full px-3.5 py-1 text-sm font-semibold', source === k ? 'bg-card shadow-sm' : 'text-muted-foreground')}>{label}</button>
+      ))}
+    </div>
+  )
+}
+
 /* The graded list: tabs per group, search, industry, price tag, sort.
    Tap a stock to see its 6 checks. `grade` / `onGrade` let the page drive the tab. */
+const SOURCES = [['', 'NIFTY 500'], ['ipo', 'IPOs']]
 export function QualityList({ grade, onGrade, className }) {
-  const { rows, sectors, counts, total, state, building } = useQualityList()
+  const [source, setSource] = useState('')
+  const [period, setPeriod] = useState('365')
+  const [range, setRange] = useState({ from: '', to: '' })
+  const ql = useQualityList(source)
+  const { state, building } = ql
+  const ipo = source === 'ipo'
+  // IPOs: only those listed in the chosen period; counts follow the period (owner, 19 Dec 2026)
+  const rows = useMemo(() => (ipo ? ipoInPeriod(ql.rows, period, range.from, range.to) : ql.rows), [ipo, ql.rows, period, range])
+  const sectors = useMemo(() => (ipo ? [...new Set(rows.map((x) => x.industry).filter(Boolean))].sort() : ql.sectors), [ipo, rows, ql.sectors])
+  const counts = useMemo(() => (ipo ? Object.fromEntries(['investable', 'watch', 'avoid'].map((k) => [k, rows.filter((x) => x.grade === k).length])) : ql.counts), [ipo, rows, ql.counts])
+  const total = ipo ? rows.length : ql.total
   const { stars, isStar, toggle } = useAnalysisStars()
   const { tags, liquidCr, resultsNote } = useStockTags()
   const [saving, setSaving] = useState(false)
@@ -163,13 +192,15 @@ export function QualityList({ grade, onGrade, className }) {
     return Object.keys(by).map(Number).sort((a, b) => b - a).map((n) => [n, by[n]])
   }, [shown, g])
   const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
-  const fileName = `${TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.fno ? ` - ${f.fno === 'liquid' ? 'Best liquidity' : 'F&O'}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
-  const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName); setSaving(false) }
+  const periodWord = period === 'custom' ? `${range.from || 'start'} to ${range.to || 'today'}` : IPO_PERIODS.find((p) => p[0] === period)?.[1]
+  const fileName = `${ipo ? `IPO ${periodWord} - ` : ''}${g === 'all' && ipo ? 'All IPOs' : TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.fno ? ` - ${f.fno === 'liquid' ? 'Best liquidity' : 'F&O'}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
+  const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName, source); setSaving(false) }
 
   if (!rows.length && (state === 'loading' || building)) {
     return (
       <Card className={cn('p-6', className)}>
-        <p className="text-sm text-muted-foreground">{building ? 'Checking all 500 companies for the first time — this takes under a minute…' : 'Loading…'}</p>
+        <SourcePick source={source} onSource={setSource} />
+        <p className="mt-3 text-sm text-muted-foreground">{building ? `Checking all ${ipo ? 'IPO' : '500'} companies for the first time — this takes under a minute…` : 'Loading…'}</p>
         <Skeleton className="mt-4 h-64 w-full rounded-2xl" />
       </Card>
     )
@@ -179,14 +210,40 @@ export function QualityList({ grade, onGrade, className }) {
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <h3 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5" />Part 1 result — your stock list</h3>
         <span className="text-xs text-muted-foreground">tap a stock to see its 6 checks</span>
+        <span className="mr-auto" />
+        <SourcePick source={source} onSource={(s) => { setSource(s); setOpen(null) }} />
       </div>
+      {ipo && (
+        <div className="mb-3 space-y-2 rounded-2xl bg-info-soft/50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">IPOs listed in</span>
+            {IPO_PERIODS.map(([k, label]) => (
+              <button key={k} type="button" onClick={() => setPeriod(k)}
+                className={cn('rounded-full border px-3 py-1 text-xs font-semibold', period === k ? 'border-info bg-card text-info' : 'border-transparent bg-card/60 text-muted-foreground hover:bg-card')}>{label}</button>
+            ))}
+            {period === 'custom' && (
+              <span className="flex flex-wrap items-center gap-2 text-xs">
+                <Label htmlFor="ipo-from" className="text-xs">From</Label>
+                <Input id="ipo-from" type="date" value={range.from} max={range.to || undefined} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} className="h-8 w-auto" />
+                <Label htmlFor="ipo-to" className="text-xs">to</Label>
+                <Input id="ipo-to" type="date" value={range.to} min={range.from || undefined} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} className="h-8 w-auto" />
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Mainboard IPOs from NSE (SME IPOs left out), graded with the same 6 checks and limits as the NIFTY 500. A new listing that has no ROE yet gets it worked out from its yearly profit ÷ equity; one too new to have yearly figures shows “No data”.
+            Strong IPOs also go to the Part 2 scan, but the chart needs history: Monthly → Weekly about 2½ years of trading, Weekly → Daily about 30 weeks.
+            {ql.builtAt && <> Checked {ql.builtAt} IST.</>}
+          </p>
+        </div>
+      )}
 
       <div role="tablist" aria-label="Group" className="flex flex-wrap gap-2">
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={g === k} type="button" onClick={() => { setG(k); setOpen(null) }}
             className={cn('rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               g === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
-            {label} <span className="tabular-nums opacity-70">{tabCount[k] ?? 0}</span>
+            {k === 'all' && ipo ? 'All IPOs' : label} <span className="tabular-nums opacity-70">{tabCount[k] ?? 0}</span>
           </button>
         ))}
       </div>

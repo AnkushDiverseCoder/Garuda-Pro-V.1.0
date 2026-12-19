@@ -1,6 +1,6 @@
 """analysis_api.py — My Analysis (owner, 13 Dec 2026).
 
-    GET  /api/analysis/quality              -> Part 1: the NIFTY 500 graded by the 6 company checks
+    GET  /api/analysis/quality              -> Part 1: the NIFTY 500 graded by the 6 company checks (?source=ipo: mainboard IPOs)
     POST /api/analysis/quality/refresh      -> rebuild that list now (at most every 10 minutes)
     GET  /api/analysis/quality/export.xlsx  -> the list (optionally ?grade= / ?symbols=A,B) as Excel
     GET  /api/analysis/tags                 -> Part 1 information tags (F&O, lot, ban, results, liquidity)
@@ -23,6 +23,7 @@ from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import Response
 
 import company_info
+import ipo_list
 import market_hours as mh
 import my_stocks
 import quality_list
@@ -35,20 +36,25 @@ def _uid(request: Request) -> str:
     return (getattr(request.state, "user", None) or {}).get("id", "unknown")
 
 
+def _src(source: str):
+    """Part 1 list: the NIFTY 500 (default) or the IPO list (owner, 19 Dec 2026)."""
+    return ipo_list if source == "ipo" else quality_list
+
+
 @router.get("/api/analysis/quality")
-def quality():
-    return quality_list.get()
+def quality(source: str = ""):
+    return _src(source).get()
 
 
 @router.post("/api/analysis/quality/refresh")
-def quality_refresh():
-    started = quality_list.start(force=True)
+def quality_refresh(source: str = ""):
+    started = _src(source).start(force=True)
     return {"started": started, **({} if started else {"note": "The list was refreshed a few minutes ago, or is being refreshed now."})}
 
 
 @router.get("/api/analysis/quality/export.xlsx")
-def quality_export(grade: str = "", symbols: str = "", label: str = ""):
-    d = quality_list.get()
+def quality_export(grade: str = "", symbols: str = "", label: str = "", source: str = ""):
+    d = _src(source).get()
     rows = d.get("rows") or []
     if symbols:
         want = [s.strip().upper() for s in symbols.split(",") if s.strip()]
@@ -56,7 +62,7 @@ def quality_export(grade: str = "", symbols: str = "", label: str = ""):
         rows = [by[s] for s in want if s in by]
     elif grade in ("investable", "watch", "avoid"):
         rows = [r for r in rows if r["grade"] == grade]
-    name = label or (quality_list.grade_word(grade) if grade else "All NIFTY 500")
+    name = label or (quality_list.grade_word(grade) if grade else "All IPOs" if source == "ipo" else "All NIFTY 500")
     title = f"Garuda Pro — My Analysis Part 1 · {name} · {len(rows)} stocks · checked {d.get('built_at', '')} IST"
     safe = "".join(c for c in name if c.isalnum() or c == " ").strip().replace(" ", "_") or "List"
     return Response(quality_list.workbook(rows, title),

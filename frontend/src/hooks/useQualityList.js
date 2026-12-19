@@ -24,10 +24,11 @@ export const PRICE_TAGS = {
   expensive: { label: 'Expensive', tone: 'danger', text: 'Price is 50% or more above its rough fair value — wait for a better price.' },
 }
 
-const load = () => req('/api/analysis/quality')
+/* source '' = the NIFTY 500; 'ipo' = mainboard IPOs graded with the same 6 checks (owner, 19 Dec 2026). */
+const q = (source) => (source === 'ipo' ? '?source=ipo' : '')
 
-export function useQualityList() {
-  const r = useShared('analysis:quality', load)
+export function useQualityList(source = '') {
+  const r = useShared(`analysis:quality${source ? `:${source}` : ''}`, () => req(`/api/analysis/quality${q(source)}`))
   const d = r.data || {}
   const building = !!d.building
 
@@ -41,7 +42,7 @@ export function useQualityList() {
   const [busy, setBusy] = useState(false)
   const refresh = async () => {
     setBusy(true)
-    await req('/api/analysis/quality/refresh', { method: 'POST', body: '{}' })
+    await req(`/api/analysis/quality/refresh${q(source)}`, { method: 'POST', body: '{}' })
     await r.reload({ quiet: true })
     setBusy(false)
   }
@@ -82,11 +83,21 @@ export function useAnalysisStars() {
 }
 
 /* Excel of exactly the stocks on screen. */
-export function downloadQualityExcel(symbols, label) {
-  const q = new URLSearchParams({ symbols: symbols.join(','), label })
+export function downloadQualityExcel(symbols, label, source = '') {
+  const p = new URLSearchParams({ symbols: symbols.join(','), label, ...(source ? { source } : {}) })
   const day = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '')
-  return downloadFile(`/api/analysis/quality/export.xlsx?${q}`, `My Analysis_${label}_${day}.xlsx`)
+  return downloadFile(`/api/analysis/quality/export.xlsx?${p}`, `My Analysis_${label}_${day}.xlsx`)
 }
+
+/* IPO periods: listed within the last N days, or a custom from–to range (ISO dates). */
+export const IPO_PERIODS = [['180', 'Last 6 months'], ['365', 'Last 1 year'], ['730', 'Last 2 years'], ['1095', 'Last 3 years'], ['custom', 'Custom range']]
+const isoDaysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) }
+export function ipoInPeriod(rows, period, from, to) {
+  if (period === 'custom') return rows.filter((x) => (!from || x.listed >= from) && (!to || x.listed <= to))
+  const since = isoDaysAgo(Number(period) || 365)
+  return rows.filter((x) => x.listed >= since)
+}
+export const ipoAge = (days) => (days == null ? '' : days < 60 ? `${days} days` : days < 730 ? `${Math.round(days / 30.4)} months` : `${(days / 365).toFixed(1)} years`)
 
 /* TradingView writes '-' in an NSE symbol as '_' (BAJAJ-AUTO → NSE:BAJAJ_AUTO). */
 export const tvName = (s) => s.replace(/-/g, '_')

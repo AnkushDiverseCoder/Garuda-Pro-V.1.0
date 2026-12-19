@@ -45,6 +45,7 @@ import hm_calc as hc
 import kite_client as kite
 import kite_history
 import market_hours as mh
+import ipo_list
 import quality_list
 
 VERSION = 2
@@ -58,20 +59,38 @@ PAIRS = {            # key: (title, lower, higher, candles a trade is tracked, "
     "wd": ("Weekly → Daily", "D", "W", 750, 60),
     "d75": ("Daily → 75 min", "75", "D", 300, 60),
 }
+_STARS_DIR = Path(config.data_path("entry_scan_stars"))
 _lock = threading.Lock()
-_state = {k: {"building": False, "done": 0, "total": 0, "error": "", "last_try": 0.0} for k in _FILE}
+_state = {}
+
+
+def _st(key: str) -> dict:
+    return _state.setdefault(key, {"building": False, "done": 0, "total": 0, "error": "", "last_try": 0.0})
+
+
+def _key(group: str, uid: str = "", stars: bool = False) -> str:
+    """Shared team scan: 'daily' / 'd75'. A person's own "My stars" scan: 'daily@<uid>' (owner, 19 Dec 2026)."""
+    return f"{group}@{uid}" if stars else group
+
+
+def _path(key: str) -> Path:
+    if "@" in key:
+        group, uid = key.split("@", 1)
+        safe = "".join(c for c in uid if c.isalnum() or c in "-_")[:60] or "user"
+        return _STARS_DIR / f"{safe}_{group}.json"
+    return _FILE[key]
 
 
 # ---------------------------------------------------------------- storage
 def _read(group: str) -> dict:
     try:
-        return json.loads(_FILE[group].read_text(encoding="utf-8"))
+        return json.loads(_path(group).read_text(encoding="utf-8"))
     except Exception:
         return {}
 
 
 def _write(group: str, data: dict) -> None:
-    f = _FILE[group]
+    f = _path(group)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
@@ -388,18 +407,33 @@ def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | Non
 
 
 # ---------------------------------------------------------------- the build
-def _stocks() -> list:
-    rows = (quality_list._read() or {}).get("rows") or []
-    return [r for r in rows if r.get("grade") == "investable"]
+def _part1() -> list:
+    """Every Part 1 row: the NIFTY 500 list first, then the IPO list (an IPO already in the 500 is not repeated)."""
+    rows = list((quality_list._read() or {}).get("rows") or [])
+    have = {r["symbol"] for r in rows}
+    rows += [dict(r, from_ipo=True) for r in (ipo_list._read() or {}).get("rows") or [] if r["symbol"] not in have]
+    return rows
 
 
-def _build(group: str, uid: str):
+def _stocks(stars: list | None = None) -> list:
+    """The shared scan: Strong companies of both Part 1 lists. A stars scan: exactly my starred stocks,
+    whatever their grade (a star on a symbol no list knows is still scanned)."""
+    rows = _part1()
+    if stars is None:
+        return [r for r in rows if r.get("grade") == "investable"]
+    by = {r["symbol"]: r for r in rows}
+    return [by.get(s) or {"symbol": s, "company": s} for s in dict.fromkeys(stars)]
+
+
+def _build(group: str, uid: str, key: str = "", stars: list | None = None):
     ctx.set_current_user(uid)
-    s = _state[group]
+    key = key or group
+    s = _st(key)
     try:
-        stocks = _stocks()
+        stocks = _stocks(stars)
         if not stocks:
-            raise RuntimeError("Part 1 has no Strong companies yet — open Part 1 first and let it finish.")
+            raise RuntimeError("Star stocks in Part 1 first — then scan them here." if stars is not None
+                               else "Part 1 has no Strong companies yet — open Part 1 first and let it finish.")
         s.update(total=len(stocks), done=0)
         out, failed = [], []
         for r in stocks:
@@ -417,12 +451,13 @@ def _build(group: str, uid: str):
                 else:
                     res["d75"] = analyse("d75", _m75(tok), D, W)
                 out.append({"symbol": sym, "company": r.get("company"), "industry": r.get("industry"),
-                            "price_tag": r.get("price_tag"), **res})
+                            "price_tag": r.get("price_tag"), "grade": r.get("grade"),
+                            "ipo": bool(r.get("from_ipo") or r.get("ipo")), "listed": r.get("listed"), **res})
             except Exception as e:
                 failed.append(f"{sym}: {e}")
             s["done"] += 1
-        old = _read(group)
-        _write(group, {"version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
+        old = _read(key)
+        _write(key, {"stars": stars is not None, "symbols": stars or [], "version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
                        "built_day": mh.today_ist().isoformat(), "rows": out, "failed": failed[:30],
                        "pairs": {k: v[0] for k, v in PAIRS.items()}} if out else old)
         s["error"] = "" if out else ("Kite gave no candles. " + "; ".join(failed[:3]))
@@ -432,13 +467,20 @@ def _build(group: str, uid: str):
         s["building"] = False
 
 
-def start(group: str, uid: str, force: bool = False) -> dict:
-    """Start a scan in the background if needed (needs this user's Kite connection)."""
-    s = _state[group]
+def start(group: str, uid: str, force: bool = False, stars: bool = False) -> dict:
+    """Start a scan in the background if needed (needs this user's Kite connection).
+    stars=True scans only this person's starred Part 1 stocks, saved for them alone."""
+    key = _key(group, uid, stars)
+    mine = quality_list.stars(uid) if stars else None
+    if stars and not mine:
+        return {"started": False, "note": "Star stocks in Part 1 first (tap ☆ beside a stock) — then scan them here."}
+    s = _st(key)
     with _lock:
         if s["building"]:
             return {"started": False, "note": "Already scanning."}
-        d = _read(group)
+        d = _read(key)
+        if stars and sorted(d.get("symbols") or []) != sorted(mine):
+            force = True                                  # my stars changed since the last scan
         if not force and d.get("version") == VERSION:
             fresh = d.get("built_day") == mh.today_ist().isoformat() and (group == "daily" or time.time() - d.get("built_ts", 0) < 75 * 60)
             if fresh:
@@ -448,12 +490,13 @@ def start(group: str, uid: str, force: bool = False) -> dict:
         if not kite.is_connected(uid=uid).get("connected"):
             return {"started": False, "note": "Connect Zerodha (Kite) first — the scan reads candles from Kite."}
         s.update(building=True, last_try=time.time(), error="", done=0, total=0)
-    threading.Thread(target=_build, args=(group, uid), daemon=True, name=f"entry-scan-{group}").start()
+    threading.Thread(target=_build, args=(group, uid, key, mine), daemon=True, name=f"entry-scan-{key}").start()
     return {"started": True}
 
 
-def get(group: str) -> dict:
-    d = _read(group)
-    s = _state[group]
+def get(group: str, uid: str = "", stars: bool = False) -> dict:
+    key = _key(group, uid, stars)
+    d = _read(key)
+    s = _st(key)
     meta = {"building": s["building"], "done": s["done"], "total": s["total"], "error": s["error"]}
     return {**d, **meta} if d.get("version") == VERSION else {"rows": [], **meta}

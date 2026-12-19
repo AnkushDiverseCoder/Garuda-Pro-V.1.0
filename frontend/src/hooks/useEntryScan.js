@@ -65,8 +65,11 @@ export const TRACK = {
   old: { label: 'Old signal', tone: 'muted' },
 }
 
-export function useEntryScan(group) {
-  const r = useShared(`analysis:entry:${group}`, () => req(`/api/analysis/entry?group=${group}`))
+/* scope '' = the shared scan of every Strong company (NIFTY 500 + IPOs);
+   'stars' = my own scan of only the stocks I starred in Part 1, any grade (owner, 19 Dec 2026). */
+export function useEntryScan(group, scope = '') {
+  const sc = scope === 'stars' ? '&scope=stars' : ''
+  const r = useShared(`analysis:entry:${group}${sc ? ':stars' : ''}`, () => req(`/api/analysis/entry?group=${group}${sc}`))
   const d = r.data || {}
   const building = !!d.building
 
@@ -79,15 +82,18 @@ export function useEntryScan(group) {
   const [note, setNote] = useState('')
   const scan = async () => {
     setNote('')
-    const res = await req(`/api/analysis/entry/scan?group=${group}`, { method: 'POST', body: '{}' })
+    const res = await req(`/api/analysis/entry/scan?group=${group}${sc}`, { method: 'POST', body: '{}' })
     if (res && !res.started && res.note) setNote(res.note)
     await r.reload({ quiet: true })
   }
   return {
-    state: r.state, error: r.error || d.error || '', note, scan, building,
+    state: r.state, error: r.error || d.error || '', note, scan, building, reload: r.reload,
     done: d.done || 0, total: d.total || 0, rows: d.rows || [], builtAt: d.built_at || '', failed: d.failed || [],
   }
 }
+
+/* stocks with too little history for this pair (a new IPO) — the scan leaves the pair empty */
+export const tooNew = (rows, pair) => rows.filter((x) => !x[pair])
 
 /* rows of one pair, filtered for the screen. f = { status: 'entry'|'ready'|'wait'|'exit'|'all', q, price, starsOnly } */
 export function filterEntry(rows, pair, f, stars = []) {

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Crosshair, FlaskConical, Loader2, Plus, RefreshCw, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Button, Card, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
+import { Badge, Button, Card, SearchInput, Select, Skeleton } from '@/components/ui'
 import { MyStockDialog, TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, testLine, useEntryScan } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, testLine, tooNew, useEntryScan } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars } from '@/hooks/useQualityList'
 
 /* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
@@ -68,7 +68,9 @@ function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
         <button type="button" onClick={onToggle} aria-expanded={open}
           className="flex min-w-0 flex-1 flex-col gap-2 p-3 text-left focus-visible:outline-none sm:flex-row sm:items-center">
           <span className="min-w-0 sm:w-56 sm:shrink-0">
-            <span className="flex items-center gap-2"><b className="truncate">{x.symbol}</b><TvLink name={x.symbol} tf={cfg.tvTf} /></span>
+            <span className="flex items-center gap-2"><b className="truncate">{x.symbol}</b><TvLink name={x.symbol} tf={cfg.tvTf} />
+              {x.ipo && <Badge variant="ink" title={x.listed ? `Listed ${x.listed}` : 'From the IPO list'}>IPO</Badge>}
+              {x.grade && x.grade !== 'investable' && <Badge variant={x.grade === 'watch' ? 'butter' : 'danger'} title="Grade in Part 1">{x.grade === 'watch' ? 'Watchlist' : 'Avoid'}</Badge>}</span>
             <span className="block truncate text-xs text-muted-foreground">{x.company}</span>
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -122,9 +124,15 @@ function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
 export function EntryScan({ className }) {
   const [pk, setPk] = useState('mw')
   const cfg = ENTRY_PAIRS.find((p) => p.key === pk)
-  const scan = useEntryScan(cfg.group)
+  const [scope, setScope] = useState('')
+  const scan = useEntryScan(cfg.group, scope)
   const { stars, isStar, toggle } = useAnalysisStars()
-  const [f, setF] = useState({ status: 'entry', q: '', price: '', starsOnly: false })
+  const [f, setF] = useState({ status: 'entry', q: '', price: '' })
+  const starKey = stars.join(',')
+  // my stars changed → the server re-scans them on the next look
+  useEffect(() => { if (scope === 'stars') scan.reload({ quiet: true }) }, [starKey, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  const young = useMemo(() => tooNew(scan.rows, pk), [scan.rows, pk])
+  const what = scope === 'stars' ? 'of my starred stocks' : 'Strong companies'
   const [open, setOpen] = useState(null)
   const [bought, setBought] = useState(null)
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }))
@@ -136,7 +144,21 @@ export function EntryScan({ className }) {
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Part 2 — Entry scan</h3>
         <Badge variant="sand" className="gap-1"><FlaskConical className="size-3" />On trial</Badge>
-        <span className="text-xs text-muted-foreground">momentum method on the Strong companies · may change after the trial</span>
+        <span className="text-xs text-muted-foreground">momentum method · may change after the trial</span>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">Scan</span>
+        <div role="tablist" aria-label="Which stocks" className="flex rounded-full bg-muted p-0.5">
+          {[['', 'All Strong companies (Part 1)'], ['stars', `★ My stars (${stars.length})`]].map(([k, label]) => (
+            <button key={k || 'all'} role="tab" aria-selected={scope === k} type="button" onClick={() => { setScope(k); setOpen(null) }}
+              className={cn('rounded-full px-3.5 py-1 text-sm font-semibold', scope === k ? 'bg-card shadow-sm' : 'text-muted-foreground')}>{label}</button>
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {scope === 'stars' ? 'Only the stocks you starred in Part 1 (any grade, NIFTY 500 or IPO) — scanned with your Zerodha, seen only by you.'
+            : 'Every Strong company of the NIFTY 500 and the IPO list — one scan shared by the team.'}
+        </span>
       </div>
 
       <div role="tablist" aria-label="Timeframe" className="mt-3 flex flex-wrap gap-2">
@@ -152,8 +174,8 @@ export function EntryScan({ className }) {
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
         <span className="mr-auto">
-          {scan.building ? `Scanning ${scan.done} of ${scan.total || '…'} Strong companies…`
-            : scan.builtAt ? `Last scan ${scan.builtAt} IST · ${scan.rows.length} Strong companies` : 'Not scanned yet.'}
+          {scan.building ? `Scanning ${scan.done} of ${scan.total || '…'} ${what}…`
+            : scan.builtAt ? `Last scan ${scan.builtAt} IST · ${scan.rows.length} ${what}` : scope === 'stars' && !stars.length ? 'No stars yet — tap ☆ beside a stock in Part 1.' : 'Not scanned yet.'}
         </span>
         <Button variant="outline" size="sm" onClick={scan.scan} disabled={scan.building}>
           {scan.building ? <Loader2 className="animate-spin" /> : <RefreshCw />}Scan now
@@ -178,7 +200,6 @@ export function EntryScan({ className }) {
           <option value="">Any price tag</option>
           {Object.entries(PRICE_TAGS).map(([k, t]) => <option key={k} value={k}>Only {t.label}</option>)}
         </Select>
-        <Label className="flex items-center gap-2 text-sm"><Switch checked={f.starsOnly} onCheckedChange={set('starsOnly')} />★ My stars only</Label>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -186,6 +207,12 @@ export function EntryScan({ className }) {
         {!!shown.length && <TvWatchlist small names={shown.map((x) => tvName(x.symbol))} file={`Garuda Part2 ${cfg.label} ${FILTERS.find((y) => y[0] === f.status)[1]}`} />}
       </div>
 
+      {!!young.length && (
+        <p className="mt-2 rounded-xl bg-info-soft/60 px-3 py-2 text-xs text-info">
+          Too new for {cfg.label} ({young.length}): {young.slice(0, 12).map((x) => x.symbol).join(', ')}{young.length > 12 ? ' …' : ''} — not enough candles yet
+          (Monthly → Weekly needs about 2½ years of trading, Weekly → Daily about 30 weeks). Try a shorter timeframe.
+        </p>
+      )}
       <div className="mt-3 space-y-2">
         {!scan.rows.length && (scan.state === 'loading' || scan.building) && <Skeleton className="h-48 w-full rounded-2xl" />}
         {!!scan.rows.length && !shown.length && <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock in this group right now.</p>}

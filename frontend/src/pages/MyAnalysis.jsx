@@ -64,7 +64,7 @@ export default function MyAnalysis() {
       <div id="part2" className="scroll-mt-20"><EntryScan /></div>
       <div id="part3" className="scroll-mt-20"><MyStocks /></div>
       <p className="text-xs text-muted-foreground">
-        The list is NIFTY 500 from NSE. Company figures come from TradingView’s free stock screener and promoter holding from NSE’s shareholding list.
+        The list is NIFTY 500 from NSE, or (IPOs) every listed mainboard IPO from NSE’s public IPO list. Company figures come from TradingView’s free stock screener and promoter holding from NSE’s shareholding list.
         Promoter pledge is not in any free list at the moment — check it on screener.in (link inside each stock) before you buy.
         A missing figure counts as “not passed”. Price tag (not part of the grade): rough fair value = earnings per share × the industry’s middle PE;
         price 20% or more below it = Discount, 50% or more above it = Expensive, in between = Fair price. It compares with companies of every size in the industry, so treat it as a rough guide only.
