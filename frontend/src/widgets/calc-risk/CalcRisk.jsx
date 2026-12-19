@@ -60,7 +60,7 @@ export function CalcRisk({ className }) {
           columns={[
             { key: 'k', label: 'Outcome', align: 'left' },
             { key: 'count', label: 'Trades' },
-            { key: 'amt', label: 'Amount', fmt: (v, row) => (row.pos ? '+' : row.neg ? '−' : '') + inr(Math.abs(v)), cls: (row) => (row.pos ? 'text-success font-bold' : row.neg ? 'text-danger font-bold' : 'font-bold') },
+            { key: 'amt', label: 'Amount', fmt: (v, row) => (row.pos ? '+' : row.neg ? '−' : '') + inr(Math.abs(v)), money: (row) => (row.pos ? 'gain' : row.neg ? 'out' : null), cls: () => 'font-bold' },
           ]}
           rows={[
             { k: 'Winning trades', count: r.wins, amt: r.grossWin, pos: true },

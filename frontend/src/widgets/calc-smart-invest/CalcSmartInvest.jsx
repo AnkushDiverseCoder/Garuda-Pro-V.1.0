@@ -162,9 +162,9 @@ export function CalcSmartInvest({ className }) {
             <CalcTable
               columns={[
                 { key: 'label', label: 'Instrument', align: 'left' }, { key: 'rate', label: 'Return', fmt: (x) => x + '%' },
-                { key: 'invested', label: 'You put in', fmt: inr }, { key: 'growth', label: 'Growth', fmt: inr },
-                { key: 'withdrawn', label: 'Taken out', fmt: (x) => (x ? inr(x) : '—') }, { key: 'final', label: 'Value at end', fmt: inr },
-                { key: 'tax', label: 'Tax', fmt: (x) => (x ? '−' + inr(x) : '—') }, { key: 'net', label: 'After tax', fmt: inr, cls: () => 'font-bold' },
+                { key: 'invested', label: 'You put in', fmt: inr }, { key: 'growth', label: 'Growth', fmt: inr, money: 'gain' },
+                { key: 'withdrawn', label: 'Taken out', fmt: (x) => (x ? inr(x) : '—'), money: 'out' }, { key: 'final', label: 'Value at end', fmt: inr },
+                { key: 'tax', label: 'Tax', fmt: (x) => (x ? '−' + inr(x) : '—'), money: 'out' }, { key: 'net', label: 'After tax', fmt: inr, cls: () => 'font-bold' },
               ]}
               rows={r.legs.map((l) => ({ ...l, net: Math.max(0, l.final - l.tax) }))}
               footer={{ label: 'Total', rate: r.blended.toFixed(2) + '%', invested: inr(r.legs.reduce((t, l) => t + l.invested, 0)), growth: inr(r.legs.reduce((t, l) => t + l.growth, 0)), withdrawn: inr(r.withdrawn), final: inr(r.final), tax: '−' + inr(r.legTax), net: inr(Math.max(0, r.final - r.legTax)) }} />
@@ -204,10 +204,10 @@ export function CalcSmartInvest({ className }) {
           <CalcTable
             columns={[
               { key: 'y', label: 'Year', align: 'left', fmt: (x) => 'Year ' + x },
-              { key: 'a_add', label: `${short2(r.legs[0].label)} in`, fmt: (x) => (x ? inr(x) : '—') }, { key: 'a_grow', label: 'grew', fmt: inr },
-              { key: 'a_wd', label: 'out', fmt: (x) => (x ? inr(x) : '—') }, { key: 'a_close', label: 'held', fmt: inr },
-              { key: 'b_add', label: `${short2(r.legs[1].label)} in`, fmt: (x) => (x ? inr(x) : '—') }, { key: 'b_grow', label: 'grew', fmt: inr },
-              { key: 'b_wd', label: 'out', fmt: (x) => (x ? inr(x) : '—') }, { key: 'b_close', label: 'held', fmt: inr },
+              { key: 'a_add', label: `${short2(r.legs[0].label)} in`, fmt: (x) => (x ? inr(x) : '—') }, { key: 'a_grow', label: 'grew', fmt: inr, money: 'gain' },
+              { key: 'a_wd', label: 'out', fmt: (x) => (x ? inr(x) : '—'), money: 'out' }, { key: 'a_close', label: 'held', fmt: inr },
+              { key: 'b_add', label: `${short2(r.legs[1].label)} in`, fmt: (x) => (x ? inr(x) : '—') }, { key: 'b_grow', label: 'grew', fmt: inr, money: 'gain' },
+              { key: 'b_wd', label: 'out', fmt: (x) => (x ? inr(x) : '—'), money: 'out' }, { key: 'b_close', label: 'held', fmt: inr },
               { key: 'closing', label: 'Total', fmt: inr, cls: () => 'font-bold' },
             ]}
             rows={r.rows.map((x) => ({ y: x.y, a_add: x.legs[0].added, a_grow: x.legs[0].growth, a_wd: x.legs[0].withdrawn, a_close: x.legs[0].closing, b_add: x.legs[1].added, b_grow: x.legs[1].growth, b_wd: x.legs[1].withdrawn, b_close: x.legs[1].closing, closing: x.closing }))}

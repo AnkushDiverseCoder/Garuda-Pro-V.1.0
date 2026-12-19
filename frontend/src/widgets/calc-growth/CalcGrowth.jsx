@@ -96,11 +96,11 @@ export function CalcGrowth({ mode = 'sip', className }) {
             { key: 'invYear', label: 'Invested (yr)', fmt: inr },
             { key: 'invested', label: 'Total invested', fmt: inr },
             { key: 'value', label: 'Value', fmt: inr, cls: () => 'font-bold' },
-            { key: 'gains', label: 'Gains', fmt: inr },
+            { key: 'gains', label: 'Gains', fmt: inr, money: 'gain' },
           ] : [
             { key: 'y', label: 'Year', align: 'left', fmt: yr },
             { key: 'opening', label: 'Opening', fmt: inr },
-            { key: 'interest', label: 'Growth', fmt: inr },
+            { key: 'interest', label: 'Growth', fmt: inr, money: 'gain' },
             { key: 'closing', label: 'Value', fmt: inr, cls: () => 'font-bold' },
           ]}
           rows={r.rows}

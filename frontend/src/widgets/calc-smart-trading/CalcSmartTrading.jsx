@@ -110,7 +110,7 @@ export function CalcSmartTrading({ className }) {
         <CalcNote tone={r.costPctOfGross >= 35 ? 'warn' : 'good'}>
           Every month you make <b>{inr(r.perMonth.gross)}</b> gross on {inrS(r.cap)}. Trading <b>{inrS(r.perMonth.traded)}</b> costs <b>{inr(r.perMonth.cost)}</b> in charges and slippage — <b>{r.costPctOfGross.toFixed(0)}% of the gross</b>. Tax takes {inr(r.perMonth.tax)}, leaving <b>{inr(r.perMonth.net)}</b> in hand.
         </CalcNote>
-        <CalcTable columns={[{ key: 'k', label: 'One month, rupee by rupee', align: 'left' }, { key: 'v', label: 'Amount', fmt: (x) => (x < 0 ? '−' + inr(-x) : inr(x)), cls: (x) => (x.v < 0 ? 'text-danger' : '') }]}
+        <CalcTable columns={[{ key: 'k', label: 'One month, rupee by rupee', align: 'left' }, { key: 'v', label: 'Amount', fmt: (x) => (x < 0 ? '−' + inr(-x) : inr(x)), money: 'gain' }]}
           rows={[
             { k: 'Gross profit', v: r.perMonth.gross },
             { k: `Charges (${r.p.chargePct}% of ${inrS(r.perMonth.traded)})`, v: -r.perMonth.charges },
@@ -137,8 +137,8 @@ export function CalcSmartTrading({ className }) {
         <CalcTable
           columns={[
             { key: 'label', label: 'Where', align: 'left' }, { key: 'pct', label: 'Share', fmt: (x) => x + '%' }, { key: 'monthly', label: 'A month', fmt: inr },
-            { key: 'rate', label: 'Return', fmt: (x) => x + '%' }, { key: 'contributed', label: 'Put in', fmt: inr }, { key: 'gain', label: 'Growth', fmt: inr },
-            { key: 'tax', label: 'Tax', fmt: (x) => (x ? '−' + inr(x) : '—') }, { key: 'afterTax', label: 'Value', fmt: inr, cls: () => 'font-bold' },
+            { key: 'rate', label: 'Return', fmt: (x) => x + '%' }, { key: 'contributed', label: 'Put in', fmt: inr }, { key: 'gain', label: 'Growth', fmt: inr, money: 'gain' },
+            { key: 'tax', label: 'Tax', fmt: (x) => (x ? '−' + inr(x) : '—'), money: 'out' }, { key: 'afterTax', label: 'Value', fmt: inr, cls: () => 'font-bold' },
           ]}
           rows={r.buckets}
           footer={{ label: 'Total', pct: r.allocPct.toFixed(0) + '%', monthly: inr(r.perMonth.re), rate: r.blended.toFixed(2) + '%', contributed: inr(r.contributed), gain: inr(r.invGain), tax: '−' + inr(r.invTax), afterTax: inr(r.afterTax) }} />
@@ -151,7 +151,7 @@ export function CalcSmartTrading({ className }) {
         </div>
         <CalcTable columns={[
           { key: 'y', label: 'Year', align: 'left', fmt: (x) => 'Year ' + x }, { key: 'opening', label: 'Opening', fmt: inr },
-          { key: 'added', label: 'Added', fmt: (x) => (x ? inr(x) : '—') }, { key: 'growth', label: 'Growth', fmt: inr }, { key: 'closing', label: 'Closing', fmt: inr, cls: () => 'font-bold' },
+          { key: 'added', label: 'Added', fmt: (x) => (x ? inr(x) : '—') }, { key: 'growth', label: 'Growth', fmt: inr, money: 'gain' }, { key: 'closing', label: 'Closing', fmt: inr, cls: () => 'font-bold' },
         ]} rows={r.rows} footer={{ y: 'Total', added: inr(r.contributed), growth: inr(r.invGain), closing: inr(r.pot) }} />
 
         <CalcHead icon={<ShieldAlert />} title="Reality check" />

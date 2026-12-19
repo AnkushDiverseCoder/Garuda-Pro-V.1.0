@@ -77,7 +77,7 @@ export function CalcEmi({ className }) {
               { key: 'emi', label: 'EMI', fmt: inr },
               { key: 'extra', label: 'Extra', fmt: (v) => (v ? inr(v) : '—') },
               { key: 'oneTime', label: 'One-time', fmt: (v) => (v ? inr(v) : '—') },
-              { key: 'interest', label: 'Interest', fmt: inr },
+              { key: 'interest', label: 'Interest', fmt: inr, money: 'out' },
               { key: 'principal', label: 'Principal', fmt: inr },
               { key: 'closing', label: 'Closing', fmt: inr, cls: () => 'font-bold' },
             ]}

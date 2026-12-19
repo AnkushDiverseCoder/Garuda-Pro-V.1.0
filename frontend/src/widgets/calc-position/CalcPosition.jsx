@@ -81,7 +81,7 @@ export function CalcPosition({ prefill = {}, className }) {
           columns={[
             { key: 'R', label: 'Target', align: 'left' },
             { key: 'tp', label: 'Target price', fmt: (v) => inr2(v) },
-            { key: 'profit', label: 'Profit', fmt: (v) => inr(v), cls: () => 'text-success font-bold' },
+            { key: 'profit', label: 'Profit', fmt: (v) => inr(v), money: 'gain', cls: () => 'font-bold' },
             { key: 'roc', label: 'On capital', fmt: (v) => pct(v) },
           ]}
           rows={r.targets} />

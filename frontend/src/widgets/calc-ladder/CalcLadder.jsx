@@ -100,7 +100,7 @@ export function CalcLadder({ className }) {
         <CalcTable maxHeight="max-h-[20rem]"
           columns={[
             { key: 'y', label: 'Year', align: 'left', fmt: (x) => 'Year ' + x }, { key: 'opening', label: 'Opening', fmt: inr },
-            { key: 'growth', label: 'Growth', fmt: inr }, { key: 'added', label: 'Your ladder', fmt: inr }, { key: 'closing', label: 'Value', fmt: inr, cls: () => 'font-bold' },
+            { key: 'growth', label: 'Growth', fmt: inr, money: 'gain' }, { key: 'added', label: 'Your ladder', fmt: inr }, { key: 'closing', label: 'Value', fmt: inr, cls: () => 'font-bold' },
           ]}
           rows={r.rows} footer={{ y: 'Total', growth: inr(r.gains), added: inr(r.pot * r.n), closing: inr(r.fv) }} />
 

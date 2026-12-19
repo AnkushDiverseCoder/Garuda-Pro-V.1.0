@@ -86,7 +86,7 @@ export function CalcCharges({ className }) {
           <CalcTile label="Charges of profit" value={res?.total != null && gross > 0 ? (res.total / gross * 100).toFixed(1) + '%' : '—'} tone={TILE.in} />
           <CalcTile label="Margin needed" value={margin?.total != null ? inr(margin.total) : '—'} note={margin?.total != null ? 'from Zerodha' : 'type a symbol'} tone={TILE.growth} />
         </div>
-        {rows.length > 0 && <CalcTable columns={[{ key: 'k', label: 'Charge', align: 'left' }, { key: 'v', label: 'Amount', fmt: (v) => inr2(v) }]} rows={rows} footer={{ k: 'Total', v: inr2(res.total) }} />}
+        {rows.length > 0 && <CalcTable columns={[{ key: 'k', label: 'Charge', align: 'left' }, { key: 'v', label: 'Amount', fmt: (v) => inr2(v), money: 'out' }]} rows={rows} footer={{ k: 'Total', v: inr2(res.total) }} />}
         {res?.note && <p className="text-xs text-muted-foreground">{res.note} Same maths as the Trade Journal.</p>}
       </>} />
   )

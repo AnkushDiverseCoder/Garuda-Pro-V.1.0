@@ -114,8 +114,10 @@ export function CalcNote({ tone = 'info', children, className }) {
 }
 
 /* Table with optional total row. columns = [{key,label,align,fmt,cls}] where
-   cls(row) returns a text class. money: 'out' paints money going out red;
-   'gain' paints growth green (red if it is a loss). Long tables scroll inside. */
+   cls(row) returns a text class. money ('out' | 'gain', or row => one of them)
+   puts the value in a light accounting pill: 'out' = money going out / a cost
+   (light red); 'gain' = growth or profit (light green, light red if negative).
+   Long tables scroll inside. */
 const moneyCls = (kind, loss) => kind === 'out' || (kind === 'gain' && loss) ? 'bg-danger-soft/70 text-danger/90' : kind === 'gain' ? 'bg-success-soft/70 text-success/90' : ''
 const Money = ({ kind, loss, bold, children }) => (kind
   ? <span className={cn('inline-block rounded-md px-2 py-0.5', bold ? 'font-bold' : 'font-medium', moneyCls(kind, loss))}>{children}</span>
@@ -130,14 +132,14 @@ export function CalcTable({ columns, rows, footer, maxHeight = 'max-h-[28rem]', 
             <TR key={i} className={cn(highlight?.(r) && '[&>td]:bg-primary-soft')}>
               {columns.map((c) => (
                 <TD key={c.key} className={cn('py-2 tabular-nums', c.align === 'left' ? 'font-semibold' : 'text-right', c.cls?.(r))}>
-                  <Money kind={r[c.key] ? c.money : null} loss={Number(r[c.key]) < 0}>{c.fmt ? c.fmt(r[c.key], r) : r[c.key]}</Money>
+                  <Money kind={r[c.key] ? (typeof c.money === 'function' ? c.money(r) : c.money) : null} loss={Number(r[c.key]) < 0}>{c.fmt ? c.fmt(r[c.key], r) : r[c.key]}</Money>
                 </TD>
               ))}
             </TR>
           ))}
           {footer && (
             <TR className="[&>td]:bg-sand-soft [&>td]:font-bold">
-              {columns.map((c) => <TD key={c.key} className={cn('py-2 tabular-nums', c.align === 'left' ? '' : 'text-right')}>{footer[c.key] != null && footer[c.key] !== '' ? <Money bold kind={c.money} loss={String(footer[c.key]).includes('-')}>{footer[c.key]}</Money> : ''}</TD>)}
+              {columns.map((c) => <TD key={c.key} className={cn('py-2 tabular-nums', c.align === 'left' ? '' : 'text-right')}>{footer[c.key] != null && footer[c.key] !== '' ? <Money bold kind={typeof c.money === 'function' ? null : c.money} loss={/[-−]/.test(String(footer[c.key]))}>{footer[c.key]}</Money> : ''}</TD>)}
             </TR>
           )}
         </TBody>
