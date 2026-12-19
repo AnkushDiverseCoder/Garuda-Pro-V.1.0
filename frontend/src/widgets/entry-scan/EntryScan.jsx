@@ -159,7 +159,7 @@ export function EntryScan({ className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Part 2 — Entry scan</h3>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Entry scan</h3>
         <Badge variant="sand" className="gap-1"><FlaskConical className="size-3" />On trial</Badge>
         <span className="text-xs text-muted-foreground">momentum method · may change after the trial</span>
       </div>
@@ -198,7 +198,7 @@ export function EntryScan({ className }) {
           </button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{cfg.note} <b className={cn(cfg.key === 'd75' && 'text-warning')}>{cfg.tested}</b></p>
+      <p className="mt-2 text-sm text-muted-foreground">{cfg.note} <b>{cfg.tested}</b></p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
         <span className="mr-auto">

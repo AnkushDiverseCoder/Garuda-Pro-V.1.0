@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
+import { PartSection } from '@/components/common'
 import { useQualityList } from '@/hooks/useQualityList'
 import { AnalysisSteps, EntryScan, MyStocks, QualityChanges, QualityList } from '@/widgets'
 
@@ -47,9 +48,10 @@ export default function MyAnalysis() {
       </Alert>
       <AnalysisSteps onPick={pick} />
 
+      <PartSection n={1} tone="blue" title="What to buy" sub="keep only financially strong companies — the 6 checks">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-6">
         {CHECKS.map(([t, s], i) => (
-          <div key={t} className="rounded-2xl bg-muted/60 p-3">
+          <div key={t} className="rounded-2xl bg-card p-3">
             <p className="text-sm font-semibold"><span className="mr-1.5 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-[11px] text-background">{i + 1}</span>{t}</p>
             <p className="mt-0.5 text-xs text-muted-foreground">{s}</p>
           </div>
@@ -61,8 +63,13 @@ export default function MyAnalysis() {
       <div id="part1-list" className="scroll-mt-20">
         <QualityList grade={grade} onGrade={(g) => setParams({ g }, { replace: true })} />
       </div>
-      <div id="part2" className="scroll-mt-20"><EntryScan /></div>
-      <div id="part3" className="scroll-mt-20"><MyStocks /></div>
+      </PartSection>
+      <PartSection n={2} id="part2" tone="violet" title="When to buy" sub="the chart says Entry, Get ready, Wait or Exit — on the Strong list or your stars">
+        <EntryScan />
+      </PartSection>
+      <PartSection n={3} id="part3" tone="amber" title="My stocks" sub="one clear next step for every stock you bought">
+        <MyStocks />
+      </PartSection>
       <p className="text-xs text-muted-foreground">
         The list is NIFTY 500 from NSE, or (IPOs) every listed mainboard IPO from NSE’s public IPO list. Company figures come from TradingView’s free stock screener and promoter holding from NSE’s shareholding list.
         Promoter pledge is not in any free list at the moment — check it on screener.in (link inside each stock) before you buy.

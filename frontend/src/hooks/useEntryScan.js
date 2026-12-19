@@ -8,7 +8,9 @@ import { useShared } from './useShared'
   delete this file and widgets/entry-scan/ (see entry_scan.py for the full list).
   Every timeframe pair is one config row below; the widget is the same for all three.
 */
-export const ENTRY_PAIRS = [
+/* Part 2 scans two pairs. Daily → 75 min was taken off the scan (owner, 19 Dec 2026: never tested);
+   it stays in ALL_PAIRS only so stocks already bought on it in Part 3 still show the right labels. */
+export const ALL_PAIRS = [
   { key: 'mw', group: 'daily', label: 'Investing', tf: 'Monthly → Weekly', hi: 'Monthly', lo: 'Weekly', unit: 'week', tvTf: 'weekly',
     note: 'Monthly momentum decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
     tested: 'Tested 2014–2026 on the Strong list: 795 trades, 52% won, +1.31R a trade on average, typical hold 38 weeks — the best of the three.',
@@ -19,8 +21,9 @@ export const ENTRY_PAIRS = [
     test: { pullback: [1703, 43, 0.84, '50 days'], aggressive: [279, 37, 0.79, '25 days'], small: [1816, 33, 0.45, '23 days'] } },
   { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
     note: 'Daily momentum decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
-    tested: 'NOT tested yet (no long 75-minute price history) — use with extra care.', test: null },
+    tested: 'NOT tested — taken off the Part 2 scan.', test: null, retired: true },
 ]
+export const ENTRY_PAIRS = ALL_PAIRS.filter((p) => !p.retired)
 
 /* Test result for one entry type (backtests/myanalysis_bt/part2_refine_bt.py, Strong list,
    2014 → Oct 2026, the live exit rules). R = the money risked on the trade (buy − stop). */

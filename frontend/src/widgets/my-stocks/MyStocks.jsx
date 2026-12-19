@@ -215,7 +215,7 @@ export function MyStocks({ className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Part 3 — My Stocks</h3>
+        <h3 className="mr-auto flex items-center gap-2 text-lg font-semibold"><Briefcase className="size-5" />Stocks I bought</h3>
         {m.people.length > 0 && <PersonPicker people={m.people} value={member} onChange={setMember} teamLabel="Whole team" />}
         {mine && <Button size="sm" variant="outline" onClick={() => setPicking(true)}><Download />From my Zerodha</Button>}
         {mine && <Button size="sm" onClick={() => setDlg({})}><Plus />Add a stock</Button>}

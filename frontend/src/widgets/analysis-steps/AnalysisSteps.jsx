@@ -11,13 +11,13 @@ export function AnalysisSteps({ onPick, className }) {
   if (!rows.length && state === 'loading') return <Skeleton className={cn('h-60 w-full rounded-3xl', className)} />
   return (
     <div className={cn('grid grid-cols-1 gap-4 lg:gap-5 xl:grid-cols-[1.4fr_auto_1fr] 2xl:gap-6', className)}>
-      <Card className="p-4 sm:p-6">
+      <Card className="border border-chart-1/30 bg-chart-1/[0.11] p-4 sm:p-6">
         <div className="flex flex-wrap items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><ShieldCheck className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Part 1 · What to buy</p>
             <h3 className="text-lg font-semibold">Good companies only</h3>
-            <p className="text-sm text-muted-foreground">All {total || 500} NIFTY 500 stocks are checked with the 6 company checks below.</p>
+            <p className="text-sm text-muted-foreground">All {total || 500} NIFTY 500 stocks (and, on the IPOs switch, every mainboard IPO) are checked with the 6 company checks below.</p>
           </div>
           <Button variant="soft" size="sm" onClick={refresh} disabled={refreshing}>
             {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}{refreshing ? 'Checking…' : 'Check again'}
@@ -40,7 +40,7 @@ export function AnalysisSteps({ onPick, className }) {
 
       <div className="hidden items-center justify-center xl:flex" aria-hidden><ArrowRight className="size-7 text-muted-foreground" /></div>
 
-      <Card tone="sand" className="p-4 sm:p-6">
+      <Card className="border border-chart-6/30 bg-chart-6/[0.09] p-4 sm:p-6">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-card"><Clock3 className="size-5" /></span>
           <div className="min-w-0 flex-1">
@@ -50,7 +50,7 @@ export function AnalysisSteps({ onPick, className }) {
           </div>
         </div>
         <ul className="mt-4 space-y-1.5 text-sm">
-          {['Investing: Monthly → Weekly · Swing: Weekly → Daily', 'Short swing: Daily → 75 min (not tested yet)', 'Higher STARTED = 33% quantity · CONFIRMED = full'].map((t) => (
+          {['Investing: Monthly → Weekly (tested: +1.31R a trade)', 'Swing: Weekly → Daily (tested: +0.65R a trade)', 'Higher STARTED = 33% quantity · CONFIRMED = full'].map((t) => (
             <li key={t} className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />{t}</li>
           ))}
         </ul>

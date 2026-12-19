@@ -210,7 +210,7 @@ export function QualityList({ grade, onGrade, className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2 pb-3">
-        <h3 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5" />Part 1 result — your stock list</h3>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><ListChecks className="size-5" />Your stock list</h3>
         <span className="text-xs text-muted-foreground">tap a stock to see its 6 checks</span>
         <span className="mr-auto" />
         <SourcePick source={source} onSource={(s) => { setSource(s); setOpen(null) }} />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { req } from '@/lib/api'
 import { refreshShared, useShared } from './useShared'
-import { ENTRY_PAIRS } from './useEntryScan'
+import { ALL_PAIRS, ENTRY_PAIRS } from './useEntryScan'
 
 /*
   My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026) — the ONE place this logic lives
@@ -10,7 +10,7 @@ import { ENTRY_PAIRS } from './useEntryScan'
   Moving the stop to cost at 1:1 and booking half at 1:3 were tested and LOWERED profit,
   so 1:1 and 1:3 are information only (backtests/myanalysis_bt/part3_stop_bt.py).
 */
-export const pairOf = (key) => ENTRY_PAIRS.find((p) => p.key === key) || ENTRY_PAIRS[1]
+export const pairOf = (key) => ALL_PAIRS.find((p) => p.key === key) || ENTRY_PAIRS[1]
 
 const rs = (v) => (v == null ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`)
 export const dayText = (t) => {
