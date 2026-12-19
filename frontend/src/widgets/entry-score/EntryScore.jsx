@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ChevronDown, Gauge } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Gauge } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge, Card, Skeleton } from '@/components/ui'
+import { Badge, Button, Card, Skeleton } from '@/components/ui'
 import { fmtIn } from '@/components/common'
 import { ENTRY_PAIRS, TRACK, useEntryScore } from '@/hooks/useEntryScan'
 
@@ -11,6 +11,9 @@ const rs = (v) => (v == null ? '—' : `₹${fmtIn(v, 2)}`)
 const R = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, 2)}R`)
 const day = (t) => (t ? new Date(`${t.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—')
 const MIN = 30
+/* hidden by default (owner, 19 Dec 2026); "Show" is remembered on this device */
+const HKEY = 'garuda:live-score-shown'
+const shownAtStart = () => { try { return localStorage.getItem(HKEY) === '1' } catch { return false } }
 const TYPE = { pullback: 'Pullback', aggressive: 'Aggressive', small: 'Small (33%)' }
 
 function PairTile({ cfg, s }) {
@@ -35,17 +38,26 @@ function PairTile({ cfg, s }) {
 export function EntryScore() {
   const sc = useEntryScore()
   const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState(shownAtStart)
+  const toggle = () => {
+    const v = !shown
+    setShown(v)
+    try { localStorage.setItem(HKEY, v ? '1' : '0') } catch { /* private mode */ }
+  }
   const label = Object.fromEntries(ENTRY_PAIRS.map((p) => [p.key, p.label]))
   return (
-    <Card className="space-y-3 p-4">
+    <Card className={cn('p-4', shown && 'space-y-3')}>
       <div className="flex flex-wrap items-center gap-2">
         <Gauge className="size-4 text-info" />
         <h3 className="text-base font-semibold">Live score</h3>
         <span className="text-xs text-muted-foreground">
           every Entry signal of the Strong-list scan since {day(sc.since)}, followed to its exit{sc.updated && ` · updated ${sc.updated} IST`}
         </span>
+        <Button size="sm" variant="outline" className="ml-auto" onClick={toggle} aria-expanded={shown}>
+          {shown ? <><EyeOff />Hide</> : <><Eye />Show</>}
+        </Button>
       </div>
-      {sc.state === 'loading' ? <Skeleton className="h-28 w-full" /> : (
+      {!shown ? null : sc.state === 'loading' ? <Skeleton className="h-28 w-full" /> : (
         <>
           <div className="grid gap-3 md:grid-cols-2">
             {ENTRY_PAIRS.map((p) => <PairTile key={p.key} cfg={p} s={sc.sum[p.key] || {}} />)}
