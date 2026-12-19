@@ -3,6 +3,7 @@ how to remove it).
 
     GET  /api/analysis/entry?group=daily|d75   -> last scan (Monthly→Weekly + Weekly→Daily, or Daily→75 min)
     POST /api/analysis/entry/scan?group=...    -> scan now with this user's Kite connection
+    GET  /api/analysis/entry/score              -> live score of the signals since 19 Dec 2026
     &scope=stars on both                        -> only my starred Part 1 stocks, kept for me alone
 """
 from fastapi import APIRouter, Request
@@ -27,6 +28,12 @@ def entry_get(request: Request, group: str = "daily", scope: str = ""):
     if g == "daily" or st:                # once a day, on the first visit after the close (stars: also when they change)
         entry_scan.start(g, _uid(request), stars=st)
     return entry_scan.get(g, _uid(request), st)
+
+
+@router.get("/api/analysis/entry/score")
+def entry_score():
+    """Live score: every entry of the shared scan since 19 Dec 2026, followed to its exit."""
+    return entry_scan.score()
 
 
 @router.post("/api/analysis/entry/scan")

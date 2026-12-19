@@ -423,6 +423,69 @@ def _market() -> dict | None:
         return None
 
 
+# ---------------------------------------------------------------- live score
+# Live score (owner, 19 Dec 2026): from SCORE_SINCE on, every entry the SHARED scan finds is written
+# down once (its entry candle on or after that day) and followed on every later scan until it closes,
+# with the same exit rules as the test. R = the money at risk (buy − stop): stop −1R, 1:5 target +5R,
+# an exit at its closing price. Stars scans are personal and not counted.
+SCORE_SINCE = "2026-12-19"
+_SCORE = Path(config.data_path("entry_scan_score.json"))
+
+
+def _score_read() -> dict:
+    try:
+        d = json.loads(_SCORE.read_text(encoding="utf-8"))
+        if d.get("since"):
+            return d
+    except Exception:
+        pass
+    return {"since": SCORE_SINCE, "signals": {}}
+
+
+def _score_r(sig: dict, tr: dict, lo: dict) -> float:
+    e, risk = sig["price"], sig["price"] - sig["stop"]
+    st = tr["status"]
+    if st == "stop_hit":
+        return -1.0
+    if st == "target5":
+        return 5.0
+    if st in ("exit_htf", "exit_trend"):
+        return (tr["price"] - e) / risk
+    if st == "old":
+        return (lo["c"][lo["t"].index(tr["date"])] - e) / risk
+    return (tr["last"] - e) / risk                        # still open: where it stands today
+
+
+def _score_update(score: dict, r: dict, data: dict, res: dict, market: dict | None) -> None:
+    sym, sigs = r["symbol"], score.setdefault("signals", {})
+    for pair, (lo_rows, hi_rows, w_rows) in data.items():
+        e = (res.get(pair) or {}).get("entry")
+        if e and e["date"] >= score["since"]:
+            k = f"{pair}|{sym}|{e['date']}"
+            if k not in sigs:
+                sigs[k] = {"pair": pair, "symbol": sym, "company": r.get("company"), "date": e["date"], "kind": e["kind"],
+                           "price": e["price"], "stop": e["stop"], "t3": e["t3"], "t5": e["t5"], "qty": e["qty"],
+                           "half": bool(market and market.get("half")), "seen": mh.today_ist().isoformat(), "status": "open"}
+        mine = [x for x in sigs.values() if x["pair"] == pair and x["symbol"] == sym and x["status"] == "open"]
+        if not mine:
+            continue
+        _, _, _, maxhold, slow = PAIRS[pair]
+        lo, hi, W = _prep(lo_rows), _prep(hi_rows), _prep(w_rows)
+        hmap, wv = _closed_map(lo, hi), _weekly_verdict(lo, W)
+        for x in mine:
+            if x["date"] not in lo["t"]:
+                continue
+            tr = _track(lo, hi, hmap, wv, lo["t"].index(x["date"]), x, maxhold, slow)
+            x.update(status=tr["status"], r=round(_score_r(x, tr, lo), 2), hit3=tr.get("hit3"), last=lo["c"][-1],
+                     closed=None if tr["status"] == "open" else tr.get("date"))
+
+
+def score() -> dict:
+    d = _score_read()
+    rows = sorted(d["signals"].values(), key=lambda x: (x["date"], x["symbol"]), reverse=True)
+    return {"since": d["since"], "updated": d.get("updated", ""), "signals": rows}
+
+
 # ---------------------------------------------------------------- the build
 def _part1() -> list:
     """Every Part 1 row: the NIFTY 500 list first, then the IPO list (an IPO already in the 500 is not repeated)."""
@@ -458,6 +521,7 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                                else "Part 1 has no Strong companies yet — open Part 1 first and let it finish.")
         s.update(total=len(stocks), done=0)
         market = _market()
+        live = _score_read() if key == "daily" else None   # the live score follows the shared scan only
         out, failed = [], []
         for r in stocks:
             sym = r["symbol"]
@@ -471,6 +535,11 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 if group == "daily":
                     res["mw"] = analyse("mw", W, M, W)
                     res["wd"] = analyse("wd", D, W, W)
+                    if live is not None:
+                        try:
+                            _score_update(live, r, {"mw": (W, M, W), "wd": (D, W, W)}, res, market)
+                        except Exception:
+                            pass                          # the score never stops the scan
                 else:
                     res["d75"] = analyse("d75", _m75(tok), D, W)
                 out.append({"symbol": sym, "company": r.get("company"), "industry": r.get("industry"),
@@ -483,6 +552,21 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 failed.append(f"{sym}: {e}")
             s["done"] += 1
         old = _read(key)
+        if live is not None and out:
+            # a stock that left the Strong list keeps being followed until its open signal closes
+            gone = {x["symbol"] for x in live["signals"].values() if x["status"] == "open"} - {o["symbol"] for o in out}
+            for sym in sorted(gone):
+                try:
+                    D = _closed_daily(_daily(sym, kite.get_token(sym)))
+                    W, M = _group(D, "W"), _group(D, "M")
+                    _score_update(live, {"symbol": sym}, {"mw": (W, M, W), "wd": (D, W, W)}, {}, market)
+                except Exception:
+                    pass
+            live["updated"] = mh.stamp("%d %b %Y %H:%M")
+            _SCORE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = _SCORE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(live, separators=(",", ":")), encoding="utf-8")
+            tmp.replace(_SCORE)
         _write(key, {"market": market, "stars": stars is not None, "symbols": stars or [], "version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
                        "built_day": mh.today_ist().isoformat(), "rows": out, "failed": failed[:30],
                        "pairs": {k: v[0] for k, v in PAIRS.items()}} if out else old)

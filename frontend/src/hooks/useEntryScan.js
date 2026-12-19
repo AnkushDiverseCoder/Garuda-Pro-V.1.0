@@ -14,10 +14,12 @@ export const ALL_PAIRS = [
   { key: 'mw', group: 'daily', label: 'Investing', tf: 'Monthly → Weekly', hi: 'Monthly', lo: 'Weekly', unit: 'week', tvTf: 'weekly',
     note: 'Monthly momentum decides the quantity, the weekly chart gives the entry. Scanned once a day after the close.',
     tested: 'Tested 2014–2026 on the Strong list: 795 trades, 52% won, +1.31R a trade on average, typical hold 38 weeks — the best of the three.',
+    score: { trades: 795, won: 52, r: 1.31 },
     test: { pullback: [494, 53, 1.40, '52 weeks'], aggressive: [41, 41, 1.28, '17 weeks'], small: [260, 52, 1.15, '20 weeks'] } },
   { key: 'wd', group: 'daily', label: 'Swing', tf: 'Weekly → Daily', hi: 'Weekly', lo: 'Daily', unit: 'day', tvTf: 'daily',
     note: 'Weekly momentum decides the quantity, the daily chart gives the entry. Scanned once a day after the close.',
     tested: 'Tested 2014–2026 on the Strong list: 3,798 trades, 38% won, +0.65R a trade on average, typical hold 32 days. Weekly only STARTED was the weakest — keep those very small.',
+    score: { trades: 3798, won: 38, r: 0.65 },
     test: { pullback: [1703, 43, 0.84, '50 days'], aggressive: [279, 37, 0.79, '25 days'], small: [1816, 33, 0.45, '23 days'] } },
   { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
     note: 'Daily momentum decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
@@ -124,6 +126,31 @@ export function sharesFor(e, cap, market) {
   const size = (e.qty === 'Full' ? 1 : (parseFloat(e.qty) || 100) / 100) * (market?.half ? 0.5 : 1)
   const shares = Math.floor((cap * RISK_PCT / 100) * size / gap)
   return { shares, money: shares * e.price, loss: shares * gap }
+}
+
+/* Live score (owner, 19 Dec 2026; server: entry_scan.score). Every entry of the shared scan
+   since 19 Dec 2026 is written down once and followed to its exit — nobody picks or drops signals.
+   Returns the signals and, per pair, { n, closed, won, winPct, avgR, totalR, open, openR }. */
+export function useEntryScore() {
+  const r = useShared('analysis:entry:score', () => req('/api/analysis/entry/score'))
+  const builtAt = useEntryScan('daily').builtAt          // same shared request as the scan itself
+  useEffect(() => { if (builtAt) r.reload({ quiet: true }) }, [builtAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const d = r.data || {}
+  const signals = d.signals || []
+  const sum = {}
+  ENTRY_PAIRS.forEach(({ key }) => {
+    const x = signals.filter((s) => s.pair === key)
+    const cl = x.filter((s) => s.status !== 'open' && s.r != null)
+    const op = x.filter((s) => s.status === 'open' && s.r != null)
+    const won = cl.filter((s) => s.r > 0).length
+    const total = cl.reduce((a, s) => a + s.r, 0)
+    sum[key] = {
+      n: x.length, closed: cl.length, won, winPct: cl.length ? Math.round((won / cl.length) * 100) : null,
+      avgR: cl.length ? total / cl.length : null, totalR: total,
+      open: x.length - cl.length, openR: op.length ? op.reduce((a, s) => a + s.r, 0) / op.length : null,
+    }
+  })
+  return { state: r.state, error: r.error || '', since: d.since || '', updated: d.updated || '', signals, sum }
 }
 
 /* stocks with too little history for this pair (a new IPO) — the scan leaves the pair empty */
