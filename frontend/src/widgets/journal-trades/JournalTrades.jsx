@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, DoorOpen, Image as ImageIcon, Pencil, Radar, RefreshCw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui'
-import { holdText, inr, num, plTone, when } from '@/lib/journal'
+import { holdText, inr, num, plPill, plTone, when } from '@/lib/journal'
 import { TradePictures } from './TradePictures'
 
 const RESULT = {
@@ -77,7 +77,7 @@ function Detail({ t, onMeasure, readOnly }) {
                   <td className="tabular-nums">{num(l.qty, 0)}</td>
                   <td className="tabular-nums">{num(l.entry)}</td>
                   <td className="tabular-nums">{l.exit != null ? num(l.exit) : <span className="text-muted-foreground">open</span>}</td>
-                  <td className={cn('text-right font-semibold tabular-nums', plTone(pl))}>{pl != null ? inr(pl, { sign: true }) : '—'}</td>
+                  <td className="text-right font-semibold tabular-nums">{pl != null ? <span className={plPill(pl)}>{inr(pl, { sign: true })}</span> : '—'}</td>
                 </tr>
               )
             })}
@@ -143,7 +143,7 @@ export function JournalTrades({ trades, onEdit, onClose, onDelete, onMeasure, re
                   </td>
                   <td className="whitespace-nowrap"><p>{t.style}</p><p className="text-[11px] text-muted-foreground">{t.strategy || '—'}</p></td>
                   <td className="whitespace-nowrap text-right tabular-nums">{t.risk_inr ? inr(t.risk_inr) : <span className="text-muted-foreground">—</span>}</td>
-                  <td className={cn('whitespace-nowrap text-right font-bold tabular-nums', plTone(t.net_pl))}>{t.net_pl != null ? inr(t.net_pl, { sign: true }) : <span className="font-normal text-muted-foreground">open</span>}</td>
+                  <td className="whitespace-nowrap text-right font-bold tabular-nums">{t.net_pl != null ? <span className={plPill(t.net_pl)}>{inr(t.net_pl, { sign: true })}</span> : <span className="font-normal text-muted-foreground">open</span>}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">
                     <p className={cn('font-semibold', plTone(t.r_multiple))}>{t.r_multiple != null ? `${t.r_multiple > 0 ? '+' : ''}${t.r_multiple}R` : '—'}</p>
                     {t.planned_r && <p className="text-[11px] text-muted-foreground" title="Planned R: (target − entry) ÷ (entry − stop loss)">plan {t.planned_r}R</p>}

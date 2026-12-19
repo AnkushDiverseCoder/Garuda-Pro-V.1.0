@@ -12,6 +12,8 @@ export const compactInr = (v) => {
   return a >= 1e7 ? `${s}₹${(a / 1e7).toFixed(2)}Cr` : a >= 1e5 ? `${s}₹${(a / 1e5).toFixed(2)}L` : a >= 1e3 ? `${s}₹${(a / 1e3).toFixed(1)}K` : `${s}₹${Math.round(a)}`
 }
 export const plTone = (v) => (v > 0 ? 'text-success' : v < 0 ? 'text-danger' : '')
+/* Light accounting pill for P&L in table rows (same look as the calculators). */
+export const plPill = (v) => (v > 0 ? 'inline-block rounded-md px-2 py-0.5 bg-success-soft/70 text-success/90' : v < 0 ? 'inline-block rounded-md px-2 py-0.5 bg-danger-soft/70 text-danger/90' : '')
 export const num = (v, dp = 2) => (v == null || v === '' ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: dp }))
 export const holdText = (m) => {
   if (m == null) return '—'

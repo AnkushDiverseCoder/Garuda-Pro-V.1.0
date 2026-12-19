@@ -1,7 +1,7 @@
 import { ArrowUpRight, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button, MoveChip } from '@/components/ui'
-import { compactInr, inr, plTone, when } from '@/lib/journal'
+import { compactInr, inr, plPill, plTone, when } from '@/lib/journal'
 
 function Spark({ pts }) {
   if (!pts || pts.length < 2) return <span className="text-[11px] text-muted-foreground">—</span>
@@ -43,12 +43,12 @@ export function JournalTeam({ members, total, period, onOpen, className }) {
                 <td><p className="font-semibold">{m.name}</p><p className="text-[11px] text-muted-foreground">{m.id}{m.role === 'admin' && m.id !== 'admin' ? ' · admin' : ''}{m.open ? ` · ${m.open} open` : ''}</p></td>
                 <td className="text-right tabular-nums">{m.trades}</td>
                 <td className="text-right tabular-nums">{m.trades ? `${m.win_rate}%` : '—'}</td>
-                <td className={cn('text-right font-bold tabular-nums', plTone(m.net_pl))}>{m.trades ? inr(m.net_pl, { sign: true }) : '—'}</td>
+                <td className="text-right font-bold tabular-nums">{m.trades ? <span className={plPill(m.net_pl)}>{inr(m.net_pl, { sign: true })}</span> : '—'}</td>
                 <td><Spark pts={m.curve} /></td>
                 <td className="text-right tabular-nums">{m.profit_factor ?? '—'}</td>
                 <td className={cn('text-right tabular-nums', plTone(m.avg_r))}>{m.avg_r != null ? `${m.avg_r > 0 ? '+' : ''}${m.avg_r}R` : '—'}</td>
                 <td className="text-right tabular-nums">{m.max_drawdown ? compactInr(-m.max_drawdown) : '—'}</td>
-                <td className={cn('text-right tabular-nums', m.mistakes_cost ? 'font-semibold text-danger' : '')}>{m.mistakes_cost ? compactInr(-m.mistakes_cost) : '—'}</td>
+                <td className="text-right font-semibold tabular-nums">{m.mistakes_cost ? <span className={plPill(-m.mistakes_cost)}>{compactInr(-m.mistakes_cost)}</span> : '—'}</td>
                 <td className={cn('text-right tabular-nums', m.risk_breaches ? 'font-semibold text-danger' : '')}>{m.risk_breaches || '—'}</td>
                 <td className="text-xs">{m.followed_scan ? <>{m.followed_scan.trades} · <span className={plTone(m.followed_scan.net_pl)}>{compactInr(m.followed_scan.net_pl)}</span></> : '—'}</td>
                 <td className="text-xs text-muted-foreground">{when(m.last_trade)}</td>

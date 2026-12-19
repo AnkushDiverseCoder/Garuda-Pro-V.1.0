@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { inr, num, plTone, when } from '@/lib/journal'
+import { inr, num, plPill, when } from '@/lib/journal'
 
 /* Compact trade register for the monthly journal PDF (fits A4 portrait):
    one line per trade with legs, risk, P&L, R and tags. */
@@ -22,7 +22,7 @@ export function JournalRegister({ trades, title = 'Trade register', className })
                 <span key={i} className="block"><b className={l.side === 'SELL' ? 'text-danger' : 'text-success'}>{l.side}</b> {num(l.qty, 0)} {l.symbol} {num(l.entry)}{l.exit != null ? ` → ${num(l.exit)}` : ''}</span>
               ))}</td>
               <td className="text-right tabular-nums">{t.risk_inr ? inr(t.risk_inr) : '—'}</td>
-              <td className={cn('text-right font-bold tabular-nums', plTone(t.net_pl))}>{t.net_pl != null ? inr(t.net_pl, { sign: true }) : 'open'}</td>
+              <td className="text-right font-bold tabular-nums">{t.net_pl != null ? <span className={plPill(t.net_pl)}>{inr(t.net_pl, { sign: true })}</span> : 'open'}</td>
               <td className="text-right tabular-nums">{t.r_multiple != null ? `${t.r_multiple}R` : '—'}</td>
               <td>{[t.emotion, ...t.mistakes].filter(Boolean).join(', ') || '—'}{t.scan ? ` · ${t.scan_followed === 'changed' ? 'changed scan' : 'followed scan'}` : ''}</td>
             </tr>
