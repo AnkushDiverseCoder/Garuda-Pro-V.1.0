@@ -406,6 +406,23 @@ def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | Non
             "fib": _fib(lo, i)}
 
 
+def _market() -> dict | None:
+    """NIFTY 50 monthly momentum lines (closed month) — the market quantity rule (owner, 19 Dec 2026).
+    Tested in backtests/myanalysis_bt/part2_market_bt.py: skipping entries always lost profit, but
+    HALF quantity while the NIFTY monthly lines are bearish (fast < signal < slow) cut the worst
+    losing stretch 14-24 % for about 5-6 % less profit (Swing +0.34R vs +0.76R a trade)."""
+    try:
+        tok = kite.get_token("NIFTY 50") or 256265
+        M = _prep(_group(_closed_daily(_daily("_NIFTY50", tok)), "M"))
+        k = M["n"] - 1
+        if k < 25:
+            return None
+        trend = "up" if _up(M, k) else "down" if _dn(M, k) else "mixed"
+        return {"monthly": trend, "lines": _lines(M, k), "half": trend == "down"}
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------- the build
 def _part1() -> list:
     """Every Part 1 row: the NIFTY 500 list first, then the IPO list (an IPO already in the 500 is not repeated)."""
@@ -440,6 +457,7 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
             raise RuntimeError("Star stocks in Part 1 first — then scan them here." if stars is not None
                                else "Part 1 has no Strong companies yet — open Part 1 first and let it finish.")
         s.update(total=len(stocks), done=0)
+        market = _market()
         out, failed = [], []
         for r in stocks:
             sym = r["symbol"]
@@ -465,7 +483,7 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 failed.append(f"{sym}: {e}")
             s["done"] += 1
         old = _read(key)
-        _write(key, {"stars": stars is not None, "symbols": stars or [], "version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
+        _write(key, {"market": market, "stars": stars is not None, "symbols": stars or [], "version": VERSION, "built_at": mh.stamp("%d %b %Y %H:%M"), "built_ts": time.time(),
                        "built_day": mh.today_ist().isoformat(), "rows": out, "failed": failed[:30],
                        "pairs": {k: v[0] for k, v in PAIRS.items()}} if out else old)
         s["error"] = "" if out else ("Kite gave no candles. " + "; ".join(failed[:3]))

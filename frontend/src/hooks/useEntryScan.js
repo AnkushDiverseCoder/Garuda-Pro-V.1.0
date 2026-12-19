@@ -90,9 +90,16 @@ export function useEntryScan(group, scope = '') {
     await r.reload({ quiet: true })
   }
   return {
-    state: r.state, error: r.error || d.error || '', note, scan, building, reload: r.reload,
+    state: r.state, error: r.error || d.error || '', note, scan, building, reload: r.reload, market: d.market || null,
     done: d.done || 0, total: d.total || 0, rows: d.rows || [], builtAt: d.built_at || '', failed: d.failed || [],
   }
+}
+
+/* Market quantity rule (owner, 19 Dec 2026; backtests/myanalysis_bt/part2_market_bt.py):
+   while the NIFTY 50 monthly lines are bearish, take HALF of the usual quantity. */
+export function qtyNow(qty, market) {
+  if (!market?.half) return qty === 'Full' ? 'Full' : qty
+  return qty === 'Full' ? 'Half (50%) — market down' : qty === '33%' ? '16% (half of 33%) — market down' : qty
 }
 
 /* stocks with too little history for this pair (a new IPO) — the scan leaves the pair empty */

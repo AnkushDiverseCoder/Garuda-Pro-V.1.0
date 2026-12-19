@@ -3,7 +3,7 @@ import { ChevronDown, Crosshair, FlaskConical, Loader2, Plus, RefreshCw, Star } 
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, SearchInput, Select, Skeleton } from '@/components/ui'
 import { MyStockDialog, TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, testLine, tooNew, useEntryScan } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, qtyNow, testLine, tooNew, useEntryScan } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars, useIpoPeriod } from '@/hooks/useQualityList'
 
 /* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
@@ -20,14 +20,14 @@ const day = (t) => {
 const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · Slow ${fmtIn(l.B, 1)}` : '—')
 const TREND = { BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }
 
-function Plan({ e, cfg }) {
+function Plan({ e, cfg, market }) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
       <span>Buy ≈ <b>{rs(e.price)}</b></span>
       <span>Stop <b className="text-danger">{rs(e.stop)}</b> <span className="text-muted-foreground">(−{fmtIn(e.risk_pct, 1)}%)</span></span>
       <span>1:3 <b className="text-success">{rs(e.t3)}</b></span>
       <span>1:5 <b className="text-success">{rs(e.t5)}</b></span>
-      <span>Qty <b>{e.qty}</b></span>
+      <span>Qty <b className={cn(market?.half && 'text-danger')}>{qtyNow(e.qty, market)}</b></span>
       <span className="text-muted-foreground">{day(e.date)} · {e.ago === 0 ? 'last closed ' + cfg.unit : `${e.ago} ${cfg.unit}${e.ago === 1 ? '' : 's'} ago`}</span>
     </div>
   )
@@ -54,7 +54,7 @@ function FibLine({ f, cfg }) {
 /* a row belongs to the NIFTY 500 list (older scans have no n500 flag: then "not from the IPO list") */
 const inN500 = (x) => (x.n500 ?? !x.ipo)
 
-function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
+function Row({ x, cfg, market, open, onToggle, star, onStar, onBought }) {
   const a = x[cfg.key]
   const s = STATUS[a.status] || STATUS.no_trade
   const h = HTF[a.htf] || HTF.none
@@ -88,7 +88,7 @@ function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
               {tr && a.track.status !== 'open' && <Badge variant={tr.tone}>Last signal: {tr.label}</Badge>}
               {a.track?.slow && <Badge variant="muted" title="Target not reached for a long time. The test showed a forced time exit lowers profit — your call.">Slow trade</Badge>}
             </span>
-            {showPlan && <Plan e={a.entry} cfg={cfg} />}
+            {showPlan && <Plan e={a.entry} cfg={cfg} market={market} />}
           </span>
           <span className="flex items-center gap-3 sm:justify-end">
             <span className="text-right tabular-nums"><b>{rs(a.close)}</b><span className="block text-xs text-muted-foreground">{day(a.as_of)}</span></span>
@@ -106,7 +106,7 @@ function Row({ x, cfg, open, onToggle, star, onStar, onBought }) {
               <p className="font-semibold">Last signal: {KINDS[a.entry.kind]} on {day(a.entry.date)} at {rs(a.entry.price)}</p>
               <p className="text-muted-foreground">
                 Stop: 2nd swing low {rs(a.entry.stop_second)} · nearest swing low {rs(a.entry.stop_nearest)} → used {rs(a.entry.stop)} (−{fmtIn(a.entry.risk_pct, 1)}%).
-                Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {a.entry.qty}.
+                Targets 1:3 {rs(a.entry.t3)} · 1:5 {rs(a.entry.t5)}. Quantity: {qtyNow(a.entry.qty, market)}.
               </p>
               {testLine(cfg, a.entry.kind) && <p className="mt-1"><b>In the test, this entry type:</b> {testLine(cfg, a.entry.kind)}</p>}
               {showPlan && <Button size="sm" className="mt-2" onClick={() => onBought({ symbol: x.symbol, pair: cfg.key, kind: a.entry.kind, buy_date: a.entry.date, price: a.entry.price, stop: a.entry.stop })}><Plus />I bought this</Button>}
@@ -148,6 +148,7 @@ export function EntryScan({ className }) {
   // my stars changed → the server re-scans them on the next look
   useEffect(() => { if (scope === 'stars') scan.reload({ quiet: true }) }, [starKey, scope]) // eslint-disable-line react-hooks/exhaustive-deps
   const young = useMemo(() => tooNew(base, pk), [base, pk])
+  const market = scan.market || shared.market
   const what = scope === 'stars' ? `of my starred stocks${from === 'all' ? '' : from === 'ipo' ? ' (IPOs)' : ' (NIFTY 500)'}`
     : scope === 'ipo' ? `Strong IPOs (${ipoP.label.toLowerCase()})` : 'Strong NIFTY 500 companies'
   const [open, setOpen] = useState(null)
@@ -177,6 +178,14 @@ export function EntryScan({ className }) {
             : scope === 'ipo' ? `Strong IPOs listed in the period chosen in Part 1: ${ipoP.label}. Change it in Part 1 → IPOs.`
             : 'Every Strong company of the NIFTY 500 — one scan shared by the team.'}
         </span>
+        {market && (
+          <p className={cn('basis-full rounded-xl px-3 py-2 text-sm', market.half ? 'bg-danger-soft' : 'bg-success-soft')}>
+            <b>Market: NIFTY 50 monthly trend {market.monthly === 'up' ? 'UP' : market.monthly === 'down' ? 'DOWN' : 'MIXED'}</b>
+            {' '}<span className="text-muted-foreground">({lines(market.lines)}, closed month {day(market.lines?.date)})</span>
+            {' → '}{market.half ? <b className="text-danger">take HALF of the usual quantity on new entries</b> : <b>full quantity as usual</b>}.
+            <span className="text-muted-foreground"> Tested 2014–2026: half quantity in a falling NIFTY month cut the worst losing stretch by 14–24% for about 5–6% less profit.</span>
+          </p>
+        )}
         {scope === 'stars' && !!mineScan.rows.length && (
           <div role="tablist" aria-label="Stars from" className="flex basis-full flex-wrap gap-2 sm:basis-auto">
             {[['all', 'All'], ['n500', 'NIFTY 500'], ['ipo', 'IPOs']].map(([k, label]) => (
@@ -246,7 +255,7 @@ export function EntryScan({ className }) {
         {!!scan.rows.length && !shown.length && !base.length && scope === 'ipo' && <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No Strong IPO in this period — pick a longer period in Part 1 → IPOs.</p>}
         {!!base.length && !shown.length && <p className="rounded-2xl bg-muted/60 p-6 text-center text-sm text-muted-foreground">No stock in this group right now.</p>}
         {shown.map((x) => (
-          <Row key={x.symbol} x={x} cfg={cfg} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
+          <Row key={x.symbol} x={x} cfg={cfg} market={market} open={open === x.symbol} onToggle={() => setOpen(open === x.symbol ? null : x.symbol)}
             star={isStar(x.symbol)} onStar={() => toggle(x.symbol)} onBought={setBought} />
         ))}
       </div>
@@ -258,6 +267,7 @@ export function EntryScan({ className }) {
         <summary className="cursor-pointer font-semibold">The rules used</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
           <li><b>Momentum lines:</b> Fast = RSI (9), Signal = its 3-period EMA, Slow = its 21-period WMA. <b>Higher timeframe</b> (closed candle): Fast &gt; Signal &gt; Slow below 50 = STARTED → 33% quantity; all three above 50 = CONFIRMED → full quantity; otherwise no trade.</li>
+          <li><b>Market:</b> while the NIFTY 50 monthly lines are bearish (Fast &lt; Signal &lt; Slow, closed month), take half of that quantity — full becomes 50%, 33% becomes 16%.</li>
           <li><b>Pullback buy:</b> higher CONFIRMED; lower momentum dipped (Fast &lt; Signal &lt; Slow) while staying above 50, then turned back to Fast &gt; Signal &gt; Slow.</li>
           <li><b>Aggressive entry:</b> higher CONFIRMED; lower momentum turned to Fast &gt; Signal &gt; Slow below 50. <b>Small entry:</b> higher only STARTED.</li>
           <li><b>Strong weekly trend</b> (Weekly → Daily only): the entry came while the last closed week had Fast above 80 and the Slow line rising. Information only — the rules do not change.</li>
