@@ -3,7 +3,7 @@ import { Check, ChevronDown, ExternalLink, FileSpreadsheet, HelpCircle, ListChec
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Input, Label, SearchInput, Select, Skeleton, Switch } from '@/components/ui'
 import { TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { GRADES, IPO_PERIODS, PRICE_TAGS, downloadQualityExcel, filterQuality, ipoAge, ipoInPeriod, shortDate, tvName, useAnalysisStars, useQualityList, useStockTags } from '@/hooks/useQualityList'
+import { GRADES, IPO_PERIODS, PRICE_TAGS, downloadQualityExcel, filterQuality, ipoAge, ipoInPeriod, useIpoPeriod, shortDate, tvName, useAnalysisStars, useQualityList, useStockTags } from '@/hooks/useQualityList'
 
 const TABS = [['investable', 'Strong company'], ['watch', 'Watchlist'], ['avoid', 'Avoid'], ['stars', '★ My stars'], ['all', 'All 500']]
 const PASS_TEXT = {
@@ -164,8 +164,8 @@ function SourcePick({ source, onSource }) {
 const SOURCES = [['', 'NIFTY 500'], ['ipo', 'IPOs']]
 export function QualityList({ grade, onGrade, className }) {
   const [source, setSource] = useState('')
-  const [period, setPeriod] = useState('365')
-  const [range, setRange] = useState({ from: '', to: '' })
+  const { period, range, setPeriod, setRange, label: periodWord } = useIpoPeriod()
+  const [clearAsk, setClearAsk] = useState(false)
   const ql = useQualityList(source)
   const { state, building } = ql
   const ipo = source === 'ipo'
@@ -174,7 +174,7 @@ export function QualityList({ grade, onGrade, className }) {
   const sectors = useMemo(() => (ipo ? [...new Set(rows.map((x) => x.industry).filter(Boolean))].sort() : ql.sectors), [ipo, rows, ql.sectors])
   const counts = useMemo(() => (ipo ? Object.fromEntries(['investable', 'watch', 'avoid'].map((k) => [k, rows.filter((x) => x.grade === k).length])) : ql.counts), [ipo, rows, ql.counts])
   const total = ipo ? rows.length : ql.total
-  const { stars, isStar, toggle } = useAnalysisStars()
+  const { stars, isStar, toggle, clear } = useAnalysisStars()
   const { tags, liquidCr, resultsNote } = useStockTags()
   const [saving, setSaving] = useState(false)
   const [own, setOwn] = useState('investable')
@@ -192,7 +192,9 @@ export function QualityList({ grade, onGrade, className }) {
     return Object.keys(by).map(Number).sort((a, b) => b - a).map((n) => [n, by[n]])
   }, [shown, g])
   const tabCount = { ...counts, stars: rows.filter((x) => stars.includes(x.symbol)).length, all: total }
-  const periodWord = period === 'custom' ? `${range.from || 'start'} to ${range.to || 'today'}` : IPO_PERIODS.find((p) => p[0] === period)?.[1]
+  // stars of the list on screen (NIFTY 500, or the IPOs of the chosen period)
+  const listStars = rows.filter((x) => stars.includes(x.symbol)).map((x) => x.symbol)
+  const clearAll = async () => { await clear(listStars); setClearAsk(false) }
   const fileName = `${ipo ? `IPO ${periodWord} - ` : ''}${g === 'all' && ipo ? 'All IPOs' : TAB_FILE[g] || 'List'}${f.price ? ` - ${PRICE_TAGS[f.price].label}` : ''}${f.fno ? ` - ${f.fno === 'liquid' ? 'Best liquidity' : 'F&O'}` : ''}${f.sector ? ` - ${f.sector}` : ''}`
   const excel = async () => { setSaving(true); await downloadQualityExcel(shown.map((x) => x.symbol), fileName, source); setSaving(false) }
 
@@ -248,7 +250,20 @@ export function QualityList({ grade, onGrade, className }) {
         ))}
       </div>
       {GRADES[g] && <p className="mt-2 text-sm text-muted-foreground">{GRADES[g].text}</p>}
-      {g === 'stars' && <p className="mt-2 text-sm text-muted-foreground">Your own short list — tap ☆ on any stock to add it. Only you see your stars.</p>}
+      {g === 'stars' && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="mr-auto text-sm text-muted-foreground">Your own short list — tap ☆ on any stock to add it. Only you see your stars.</p>
+          {!!listStars.length && (clearAsk ? (
+            <span className="flex flex-wrap items-center gap-2 rounded-full bg-danger-soft px-3 py-1 text-sm">
+              Remove all {listStars.length} {ipo ? 'IPO' : 'NIFTY 500'} star{listStars.length === 1 ? '' : 's'}?
+              <Button size="sm" variant="outline" onClick={clearAll}>Yes, clear</Button>
+              <Button size="sm" variant="ghost" onClick={() => setClearAsk(false)}>No</Button>
+            </span>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setClearAsk(true)}><X />Clear all stars ({listStars.length})</Button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <SearchInput wrapperClassName="w-full min-w-0 flex-1 sm:basis-64" className="bg-muted/60" placeholder="Search company or symbol"

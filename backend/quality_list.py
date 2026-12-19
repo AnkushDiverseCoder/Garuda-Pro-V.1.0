@@ -388,6 +388,22 @@ def set_star(uid: str, symbol: str, on: bool) -> list:
     return all_[uid]
 
 
+def clear_stars(uid: str, symbols: list) -> list:
+    """Remove many stars at once (the "Clear all stars" button, owner 19 Dec 2026)."""
+    drop = {re.sub(r"[^A-Z0-9&_-]", "", str(x or "").upper())[:20] for x in symbols or []}
+    with _star_lock:
+        try:
+            all_ = json.loads(_STARS.read_text(encoding="utf-8"))
+        except Exception:
+            all_ = {}
+        all_[uid] = [s for s in all_.get(uid, []) if s not in drop]
+        _STARS.parent.mkdir(parents=True, exist_ok=True)
+        tmp = _STARS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(all_), encoding="utf-8")
+        tmp.replace(_STARS)
+        return all_[uid]
+
+
 def _build_bg():
     try:
         build()

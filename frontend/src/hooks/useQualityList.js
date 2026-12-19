@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { downloadFile, req } from '@/lib/api'
 import { useShared } from './useShared'
 
@@ -79,7 +79,11 @@ export function useAnalysisStars() {
     await req('/api/analysis/stars', { method: 'POST', body: JSON.stringify({ symbol, on }) })
     await r.reload({ quiet: true })
   }
-  return { stars: list, isStar: (s) => list.includes(s), toggle }
+  const clear = async (symbols) => {
+    await req('/api/analysis/stars/clear', { method: 'POST', body: JSON.stringify({ symbols }) })
+    await r.reload({ quiet: true })
+  }
+  return { stars: list, isStar: (s) => list.includes(s), toggle, clear }
 }
 
 /* Excel of exactly the stocks on screen. */
@@ -96,6 +100,25 @@ export function ipoInPeriod(rows, period, from, to) {
   if (period === 'custom') return rows.filter((x) => (!from || x.listed >= from) && (!to || x.listed <= to))
   const since = isoDaysAgo(Number(period) || 365)
   return rows.filter((x) => x.listed >= since)
+}
+/* The IPO period chosen in Part 1 — shared so Part 2's "Strong IPOs" scan shows the same IPOs. Kept on this device. */
+const PKEY = 'garuda:ipo-period'
+let ipoP = (() => { try { return { period: '365', from: '', to: '', ...JSON.parse(localStorage.getItem(PKEY) || '{}') } } catch { return { period: '365', from: '', to: '' } } })()
+const ipoSubs = new Set()
+const setIpoP = (next) => {
+  ipoP = { ...ipoP, ...next }
+  try { localStorage.setItem(PKEY, JSON.stringify(ipoP)) } catch { /* private mode */ }
+  ipoSubs.forEach((cb) => cb())
+}
+export function useIpoPeriod() {
+  const p = useSyncExternalStore((cb) => { ipoSubs.add(cb); return () => ipoSubs.delete(cb) }, () => ipoP)
+  return {
+    period: p.period, range: { from: p.from, to: p.to },
+    setPeriod: (period) => setIpoP({ period }),
+    setRange: (fn) => { const r = typeof fn === 'function' ? fn({ from: ipoP.from, to: ipoP.to }) : fn; setIpoP({ from: r.from, to: r.to }) },
+    label: p.period === 'custom' ? `${p.from || 'start'} to ${p.to || 'today'}` : IPO_PERIODS.find((x) => x[0] === p.period)?.[1] || '',
+    filter: (rows) => ipoInPeriod(rows, p.period, p.from, p.to),
+  }
 }
 export const ipoAge = (days) => (days == null ? '' : days < 60 ? `${days} days` : days < 730 ? `${Math.round(days / 30.4)} months` : `${(days / 365).toFixed(1)} years`)
 

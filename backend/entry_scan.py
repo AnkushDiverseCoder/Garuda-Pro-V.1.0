@@ -409,9 +409,14 @@ def analyse(pair: str, lo_rows: list, hi_rows: list, w_rows: list) -> dict | Non
 # ---------------------------------------------------------------- the build
 def _part1() -> list:
     """Every Part 1 row: the NIFTY 500 list first, then the IPO list (an IPO already in the 500 is not repeated)."""
-    rows = list((quality_list._read() or {}).get("rows") or [])
+    ipos = {r["symbol"]: r for r in (ipo_list._read() or {}).get("rows") or []}
+    # each list keeps its own grade, so Part 2 shows exactly Part 1's Strong lists (an IPO in the 500 can differ)
+    rows = [dict(r, n500=True, in_ipo=r["symbol"] in ipos, listed=(ipos.get(r["symbol"]) or {}).get("listed"),
+                 n500_strong=r.get("grade") == "investable",
+                 ipo_strong=(ipos.get(r["symbol"]) or {}).get("grade") == "investable")
+            for r in (quality_list._read() or {}).get("rows") or []]
     have = {r["symbol"] for r in rows}
-    rows += [dict(r, from_ipo=True) for r in (ipo_list._read() or {}).get("rows") or [] if r["symbol"] not in have]
+    rows += [dict(r, from_ipo=True, in_ipo=True, ipo_strong=r.get("grade") == "investable") for s, r in ipos.items() if s not in have]
     return rows
 
 
@@ -420,7 +425,7 @@ def _stocks(stars: list | None = None) -> list:
     whatever their grade (a star on a symbol no list knows is still scanned)."""
     rows = _part1()
     if stars is None:
-        return [r for r in rows if r.get("grade") == "investable"]
+        return [r for r in rows if r.get("n500_strong") or r.get("ipo_strong")]
     by = {r["symbol"]: r for r in rows}
     return [by.get(s) or {"symbol": s, "company": s} for s in dict.fromkeys(stars)]
 
@@ -451,8 +456,11 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 else:
                     res["d75"] = analyse("d75", _m75(tok), D, W)
                 out.append({"symbol": sym, "company": r.get("company"), "industry": r.get("industry"),
-                            "price_tag": r.get("price_tag"), "grade": r.get("grade"),
-                            "ipo": bool(r.get("from_ipo") or r.get("ipo")), "listed": r.get("listed"), **res})
+                            "price_tag": r.get("price_tag"),
+                            "grade": "investable" if r.get("n500_strong") or r.get("ipo_strong") else r.get("grade"),
+                            "ipo": bool(r.get("in_ipo") or r.get("from_ipo") or r.get("ipo")), "n500": bool(r.get("n500")),
+                            "n500_strong": bool(r.get("n500_strong")), "ipo_strong": bool(r.get("ipo_strong")),
+                            "listed": r.get("listed"), **res})
             except Exception as e:
                 failed.append(f"{sym}: {e}")
             s["done"] += 1

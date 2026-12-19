@@ -6,6 +6,7 @@
     GET  /api/analysis/tags                 -> Part 1 information tags (F&O, lot, ban, results, liquidity)
     GET  /api/analysis/stars                -> my starred stocks (each person their own)
     POST /api/analysis/stars                -> {symbol, on} star / un-star one
+    POST /api/analysis/stars/clear          -> {symbols} remove many stars at once
     GET  /api/analysis/mystocks             -> Part 3: my stocks + daily next step (Admin: ?member=<id>|all)
     POST /api/analysis/mystocks             -> add one {symbol, pair, kind, buy_date, price, qty, stop, note}
     GET  /api/analysis/mystocks/suggest     -> ?symbol=&pair= suggested stop (2nd swing low)
@@ -83,6 +84,12 @@ def stars_list(request: Request):
 @router.post("/api/analysis/stars")
 def stars_set(request: Request, payload: dict = Body(...)):
     return {"stars": quality_list.set_star(_uid(request), payload.get("symbol"), bool(payload.get("on")))}
+
+
+@router.post("/api/analysis/stars/clear")
+def stars_clear(request: Request, payload: dict = Body(...)):
+    syms = payload.get("symbols")
+    return {"stars": quality_list.clear_stars(_uid(request), syms if isinstance(syms, list) else [])}
 
 
 # ---------------------------------------------------------------- Part 3: my stocks
