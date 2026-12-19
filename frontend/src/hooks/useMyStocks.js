@@ -93,6 +93,31 @@ const GRADE = { watch: 'Watchlist', avoid: 'Avoid', investable: 'Strong company'
 export const strongLostText = (r) => r.strong_lost
   && `No longer a Strong company since ${dayText(r.strong_lost.date)} — Part 1 now says ${GRADE[r.strong_lost.grade] || 'it is not in the list'}. The chart rules still decide the exit (selling on a grade drop was never tested), but do not buy more, and look at why in Part 1.`
 
+/* Long-term (LTCG) date (owner, 19 Dec 2026). Listed shares held MORE than 12 months are long-term:
+   tax on the profit 12.5% instead of 20% short-term (rates from 23 Jul 2024; the ₹1.25 lakh yearly
+   long-term exemption is left out). Each row (an add-on, the MTF part) has its own buy date.
+   Returns { date, days, long, extra } — extra = about how much more tax a sale today costs. */
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export function ltcgInfo(r) {
+  if (!r.buy_date || r.closed) return null
+  const b = new Date(`${r.buy_date.slice(0, 10)}T00:00:00`)
+  const lt = new Date(b.getFullYear() + 1, b.getMonth(), b.getDate() + 1)
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const days = Math.round((lt - today) / 86400000)
+  const gain = r.price_now != null ? (r.price_now - r.price) * (r.left ?? r.qty) : 0
+  return { date: iso(lt), days, long: days <= 0, extra: days > 0 && gain > 0 ? gain * 0.075 : 0 }
+}
+
+export function ltcgNote(r) {
+  const t = ltcgInfo(r)
+  if (!t) return ''
+  if (t.long) return `Long-term for tax since ${dayText(t.date)} — profit taxed at 12.5% (not 20%).`
+  let s = `Short-term for tax: long-term from ${dayText(t.date)} (${t.days} day${t.days === 1 ? '' : 's'} away).`
+  if (t.extra > 0) s += ` Selling today costs about ${rs(Math.round(t.extra))} more tax on the profit (20% instead of 12.5%).`
+  if (STEPS[r.check?.step]?.action && t.extra > 0) s += ' The next step says exit — follow it; waiting for the tax date risks more than the tax saves.'
+  return s
+}
+
 /* Notes under the next step (information only). */
 export function stepNotes(r) {
   const c = r.check || {}
@@ -104,6 +129,7 @@ export function stepNotes(r) {
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
   if (r.strong_lost) n.push(strongLostText(r))
   else if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
+  if (ltcgNote(r)) n.push(ltcgNote(r))
   if (c.results_soon) n.push(`Results on ${dayText(c.results)} — prices can jump either way around results.`)
   if (c.slow) n.push('Slow trade — the target has not been reached for a long time. The test showed a forced time exit lowers profit, so the decision is yours.')
   if (c.hit1) n.push(`1:1 (${rs(r.t1)}) was reached on ${dayText(c.hit1)}. Information only — moving the stop to cost here lowered profit in the test.`)

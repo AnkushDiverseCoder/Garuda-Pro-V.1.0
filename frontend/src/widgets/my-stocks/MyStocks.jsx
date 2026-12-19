@@ -7,7 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Donut, Input, Label, Skeleton, toneBg,
 } from '@/components/ui'
 import { MyStockDialog, PersonPicker, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { STEPS, dayText, loadZerodhaHoldings, pairOf, strongLostText, useMyStocks } from '@/hooks/useMyStocks'
+import { STEPS, dayText, loadZerodhaHoldings, ltcgInfo, ltcgNote, pairOf, strongLostText, useMyStocks } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026): the stocks I bought, each with
    its next step after the close. Each person sees their own; the Admin can pick a person. */
@@ -175,6 +175,12 @@ function Row({ r, mine, member, onEdit, onSell, onDelete }) {
           {!r.closed && s && !r.fresh && <span className="text-[11px] text-muted-foreground">not updated today</span>}
           {r.strong_lost ? <Badge variant="butter" title={strongLostText(r)}>No longer Strong · since {dayText(r.strong_lost.date)}</Badge>
             : !r.strong && <Badge variant="sand" title="The rules were tested on Strong companies only">Not a Strong company</Badge>}
+          {(() => {
+            const t = ltcgInfo(r)
+            if (!t) return null
+            return t.long ? <Badge variant="muted" title={ltcgNote(r)}>Long-term</Badge>
+              : <Badge variant={t.days <= 60 ? 'ink' : 'muted'} title={ltcgNote(r)}>Long-term {t.days <= 60 ? `in ${t.days} day${t.days === 1 ? '' : 's'}` : `from ${dayText(t.date)}`}</Badge>
+          })()}
           {r.funding === 'mtf' && <Badge variant="butter" title="Bought with Zerodha margin funding — interest every day">MTF</Badge>}
           {r.old && <Badge variant="muted" title={`Rules started on ${dayText(r.track_from)}`}>Old holding</Badge>}
           {r.addon && <Badge variant="sand" title="Bought more on a fresh ENTRY, with its own stop">Add-on</Badge>}
