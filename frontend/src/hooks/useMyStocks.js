@@ -87,6 +87,12 @@ export const STEPS = {
 
 export const HTF_WORDS = { confirmed: 'CONFIRMED', started: 'STARTED', down: 'below 50', resting: 'resting above 50', mixed: 'not ready', none: 'no data' }
 
+/* Held stock that stopped being Strong in Part 1 (owner, 19 Dec 2026; server my_stocks._strong_watch).
+   Information, not a sell rule: the chart rules still decide the exit, but no add-on. */
+const GRADE = { watch: 'Watchlist', avoid: 'Avoid', investable: 'Strong company' }
+export const strongLostText = (r) => r.strong_lost
+  && `No longer a Strong company since ${dayText(r.strong_lost.date)} — Part 1 now says ${GRADE[r.strong_lost.grade] || 'it is not in the list'}. The chart rules still decide the exit (selling on a grade drop was never tested), but do not buy more, and look at why in Part 1.`
+
 /* Notes under the next step (information only). */
 export function stepNotes(r) {
   const c = r.check || {}
@@ -96,7 +102,8 @@ export function stepNotes(r) {
   if (c.htf === 'down' && !c.landed && !c.htf_short) n.push(`${pairOf(r.pair).hi} momentum is below 50 and not turning up — in Part 2 this is “stay away” (no new buying). The tested rules never bought in this state, so holding here is your call.`)
   if (c.htf_short && r.pair === 'mw') n.push('Short price history — think about guiding it with Weekly → Daily (Edit) until it has about 2 years of monthly candles.')
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
-  if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
+  if (r.strong_lost) n.push(strongLostText(r))
+  else if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
   if (c.results_soon) n.push(`Results on ${dayText(c.results)} — prices can jump either way around results.`)
   if (c.slow) n.push('Slow trade — the target has not been reached for a long time. The test showed a forced time exit lowers profit, so the decision is yours.')
   if (c.hit1) n.push(`1:1 (${rs(r.t1)}) was reached on ${dayText(c.hit1)}. Information only — moving the stop to cost here lowered profit in the test.`)

@@ -7,7 +7,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Donut, Input, Label, Skeleton, toneBg,
 } from '@/components/ui'
 import { MyStockDialog, PersonPicker, SignedNum, TvLink, fmtIn } from '@/components/common'
-import { STEPS, dayText, loadZerodhaHoldings, pairOf, useMyStocks } from '@/hooks/useMyStocks'
+import { STEPS, dayText, loadZerodhaHoldings, pairOf, strongLostText, useMyStocks } from '@/hooks/useMyStocks'
 
 /* My Analysis → Part 3 "My Stocks" (owner, 18 Dec 2026): the stocks I bought, each with
    its next step after the close. Each person sees their own; the Admin can pick a person. */
@@ -173,7 +173,8 @@ function Row({ r, mine, member, onEdit, onSell, onDelete }) {
               : <Badge variant="muted">Next step: after the next check</Badge>}
           {!r.closed && <span className="text-xs text-muted-foreground tabular-nums">Stop <b className="text-danger">{rs(r.stop)}</b></span>}
           {!r.closed && s && !r.fresh && <span className="text-[11px] text-muted-foreground">not updated today</span>}
-          {!r.strong && <Badge variant="sand" title="The rules were tested on Strong companies only">Not a Strong company</Badge>}
+          {r.strong_lost ? <Badge variant="butter" title={strongLostText(r)}>No longer Strong · since {dayText(r.strong_lost.date)}</Badge>
+            : !r.strong && <Badge variant="sand" title="The rules were tested on Strong companies only">Not a Strong company</Badge>}
           {r.funding === 'mtf' && <Badge variant="butter" title="Bought with Zerodha margin funding — interest every day">MTF</Badge>}
           {r.old && <Badge variant="muted" title={`Rules started on ${dayText(r.track_from)}`}>Old holding</Badge>}
           {r.addon && <Badge variant="sand" title="Bought more on a fresh ENTRY, with its own stop">Add-on</Badge>}
@@ -211,6 +212,7 @@ export function MyStocks({ className }) {
   const mine = !member
   const t = m.totals
   const rows = m.rows.filter((r) => showSold || !r.closed)
+  const lost = m.rows.filter((r) => !r.closed && r.strong_lost)
 
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
@@ -248,6 +250,13 @@ export function MyStocks({ className }) {
         </Button>
       </div>
       {m.note && <p className="mt-2 text-sm text-muted-foreground">{m.note}</p>}
+      {!!lost.length && (
+        <div className="mt-3 rounded-2xl bg-primary-soft px-3 py-2 text-sm">
+          <b>{lost.length === 1 ? '1 stock you hold is' : `${lost.length} stocks you hold are`} no longer Strong in Part 1:</b>{' '}
+          {lost.map((r, i) => <span key={`${r.owner}:${r.id}`}>{i ? ', ' : ''}<b>{r.symbol}</b> <span className="text-muted-foreground">(since {dayText(r.strong_lost.date)})</span></span>)}.
+          <span className="block text-muted-foreground">Keep following the next step — the chart rules still decide the exit (selling on a grade drop was never tested). Do not buy more of these, and see why in Part 1.</span>
+        </div>
+      )}
 
       <div className="mt-3 space-y-2">
         {m.state === 'loading' && !m.rows.length && <Skeleton className="h-32 w-full rounded-2xl" />}

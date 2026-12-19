@@ -42,6 +42,7 @@ import auth
 import config
 import ctx
 import entry_scan as es
+import ipo_list
 import kite_client as kite
 import market_hours as mh
 import quality_list
@@ -346,8 +347,45 @@ def delete(uid: str, sid: str) -> bool:
 
 
 # ---------------------------------------------------------------- figures for the screen
+def _grades() -> dict:
+    """Part 1 grade of every listed stock; Strong when either list (NIFTY 500 or IPOs) says Strong."""
+    g = {r["symbol"]: r.get("grade") for r in (ipo_list._read() or {}).get("rows") or []}
+    for r in (quality_list._read() or {}).get("rows") or []:
+        if g.get(r["symbol"]) != "investable":
+            g[r["symbol"]] = r.get("grade")
+    return g
+
+
 def _strong() -> set:
-    return {r["symbol"] for r in (quality_list._read() or {}).get("rows") or [] if r.get("grade") == "investable"}
+    return {s for s, g in _grades().items() if g == "investable"}
+
+
+def _moves() -> list:
+    """Part 1 grade moves of both lists, newest first."""
+    log = ((quality_list._read() or {}).get("changes") or []) + ((ipo_list._read() or {}).get("changes") or [])
+    return sorted(log, key=lambda c: c.get("date", ""), reverse=True)
+
+
+def _strong_watch(row: dict, grades: dict, moves: list) -> bool:
+    """Held stock that STOPS being Strong (owner, 19 Dec 2026): remember the day once and say so.
+    Information, not a sell rule — selling on a grade drop was never tested; the chart rules
+    still decide the exit, but no add-on is allowed (add-ons need a Strong company).
+    Returns True the first time it is seen lost (one bell)."""
+    sym, g = row["symbol"], grades.get(row["symbol"])
+    if g == "investable":
+        row["strong_seen"] = True
+        row.pop("strong_lost", None)
+        return False
+    if row.get("strong_lost"):
+        row["strong_lost"]["grade"] = g or ""
+        return False
+    move = next((c for c in moves if c.get("symbol") == sym and c.get("from") == "investable"
+                 and c.get("date", "") >= (row.get("buy_date") or "")), None)
+    gone = row.get("strong_seen") and sym not in grades       # left the NIFTY 500 and is not in the IPO list
+    if not move and not gone:
+        return False   # never Strong while held, or only a figure went missing (Part 1 does not count that as a move)
+    row["strong_lost"] = {"date": (move or {}).get("date") or mh.today_ist().isoformat(), "grade": g or ""}
+    return True
 
 
 _q = {"at": 0.0, "data": {}}
@@ -659,7 +697,9 @@ def _run(login: str, only: str | None):
         todo = [(u, r["id"]) for u, rows in d.items() if not only or u == only
                 for r in rows if r["qty"] > sum(s["qty"] for s in r.get("sales", []))]
         _state.update(total=len(todo), done=0)
-        results, strong, failed = (stock_tags._results() or {}), _strong(), []
+        results, failed = (stock_tags._results() or {}), []
+        grades, moves = _grades(), _moves()
+        strong = {s for s, g in grades.items() if g == "investable"}
         for uid, sid in todo:
             row = next((r for r in _read().get(uid, []) if r["id"] == sid), None)
             if not row:
@@ -670,13 +710,14 @@ def _run(login: str, only: str | None):
                 failed.append(str(e)[:120])
                 _state["done"] += 1
                 continue
-            prev = None
+            prev, lost = None, False
             with _lock:
                 d = _read()
                 cur = next((r for r in d.get(uid, []) if r["id"] == sid), None)
                 if cur:
                     prev = (cur.get("check") or {}).get("step")
                     cur["check"] = c
+                    lost = _strong_watch(cur, grades, moves)
                     if cur.get("old"):
                         cur["start_price"] = c.get("start_price")
                     if prev != c["step"]:
@@ -685,6 +726,12 @@ def _run(login: str, only: str | None):
                     _write(d)
             if cur and prev != c["step"]:
                 _bell(uid, cur, c, prev is None)
+            if cur and lost:
+                word = quality_list.grade_word(cur["strong_lost"]["grade"]) if cur["strong_lost"]["grade"] else "not in the list"
+                alerts.add(uid, "mystock", f"{cur['symbol']}: no longer a Strong company",
+                           f"Part 1 now says: {word} (since {cur['strong_lost']['date']}). The chart rules still decide the exit — "
+                           "but do not buy more. Open My Analysis → Part 3.",
+                           f"/app/analysis/mine/stock/{cur['id']}", key=f"mystock:{cur['id']}:strong_lost:{cur['strong_lost']['date']}")
             if cur and cur.get("legs"):
                 try:
                     _leg_bells(uid, cur)
