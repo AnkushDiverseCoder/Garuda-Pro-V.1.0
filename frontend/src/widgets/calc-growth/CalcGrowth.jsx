@@ -59,8 +59,8 @@ export function CalcGrowth({ mode = 'sip', className }) {
             columns={[
               { key: 'y', label: 'Year', align: 'left', fmt: yr },
               { key: 'opening', label: 'Opening', fmt: inr },
-              { key: 'withdrawn', label: 'Withdrawn', fmt: inr },
-              { key: 'interest', label: 'Interest', fmt: inr },
+              { key: 'withdrawn', label: 'Withdrawn', fmt: inr, money: 'out' },
+              { key: 'interest', label: 'Interest', fmt: inr, money: 'gain' },
               { key: 'closing', label: 'Closing', fmt: inr, cls: () => 'font-bold' },
             ]}
             rows={r.rows} footer={{ y: 'Total', withdrawn: inr(r.withdrawn), interest: inr(r.totalInt), closing: inr(r.final) }} />

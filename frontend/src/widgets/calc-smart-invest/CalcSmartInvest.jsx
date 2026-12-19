@@ -196,7 +196,7 @@ export function CalcSmartInvest({ className }) {
             columns={[
               { key: 'y', label: 'Year', align: 'left', fmt: (x) => 'Year ' + x }, { key: 'opening', label: 'Opening', fmt: inr },
               { key: 'sip', label: 'SIP each time', fmt: (x) => (x ? inr(x) : '—') }, { key: 'invested', label: 'Invested', fmt: inr },
-              { key: 'interest', label: 'Growth', fmt: inr }, { key: 'withdrawn', label: 'Withdrawn', fmt: (x) => (x ? inr(x) : '—') },
+              { key: 'interest', label: 'Growth', fmt: inr, money: 'gain' }, { key: 'withdrawn', label: 'Withdrawn', fmt: (x) => (x ? inr(x) : '—'), money: 'out' },
               { key: 'closing', label: 'Closing', fmt: inr, cls: () => 'font-bold' },
             ]}
             rows={r.rows} footer={{ y: 'Total', invested: inr(r.invested - r.p.lump), interest: inr(r.interest), withdrawn: inr(r.withdrawn), closing: inr(r.final) }} />
