@@ -3,7 +3,7 @@ import { ChevronDown, Crosshair, FlaskConical, Loader2, Plus, RefreshCw, Star } 
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, SearchInput, Select, Skeleton } from '@/components/ui'
 import { MyStockDialog, TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, qtyNow, testLine, tooNew, useEntryScan } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, qtyNow, sharesFor, testLine, tooNew, useCapital, useEntryScan, RISK_PCT } from '@/hooks/useEntryScan'
 import { PRICE_TAGS, tvName, useAnalysisStars, useIpoPeriod } from '@/hooks/useQualityList'
 
 /* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
@@ -21,6 +21,8 @@ const lines = (l) => (l ? `Fast ${fmtIn(l.R, 1)} · Signal ${fmtIn(l.G, 1)} · S
 const TREND = { BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }
 
 function Plan({ e, cfg, market }) {
+  const [cap] = useCapital()
+  const sh = sharesFor(e, cap, market)
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
       <span>Buy ≈ <b>{rs(e.price)}</b></span>
@@ -28,8 +30,27 @@ function Plan({ e, cfg, market }) {
       <span>1:3 <b className="text-success">{rs(e.t3)}</b></span>
       <span>1:5 <b className="text-success">{rs(e.t5)}</b></span>
       <span>Qty <b className={cn(market?.half && 'text-danger')}>{qtyNow(e.qty, market)}</b></span>
+      {sh && <span>Buy <b>{fmtIn(sh.shares, 0)} shares</b> <span className="text-muted-foreground">(≈ {rs(sh.money, 0)})</span> · <span className="whitespace-nowrap">loss if stop hits <b className="text-danger">{rs(sh.loss, 0)}</b></span></span>}
       <span className="text-muted-foreground">{day(e.date)} · {e.ago === 0 ? 'last closed ' + cfg.unit : `${e.ago} ${cfg.unit}${e.ago === 1 ? '' : 's'} ago`}</span>
     </div>
+  )
+}
+
+/* the person's trading capital, typed once — turns every plan into a number of shares */
+function CapitalBox() {
+  const [cap, setCap] = useCapital()
+  const [v, setV] = useState(cap ? String(cap) : '')
+  return (
+    <label className="flex basis-full flex-wrap items-center gap-2 text-sm">
+      <b>My trading capital ₹</b>
+      <input value={v} type="number" min="0" step="10000" placeholder="e.g. 1500000" aria-label="My trading capital"
+        onChange={(ev) => setV(ev.target.value)} onBlur={() => setCap(v)} onKeyDown={(ev) => ev.key === 'Enter' && setCap(v)}
+        className="h-9 w-40 rounded-xl border border-input bg-card px-3 text-sm font-semibold tabular-nums shadow-soft" />
+      <span className="text-muted-foreground">
+        {cap ? `Each plan risks ${RISK_PCT}% = ${rs(cap * RISK_PCT / 100, 0)} — the shares are worked out for you. Saved on this device only.`
+          : `Type it once — each plan will then show how many shares to buy so a stop loses only ${RISK_PCT}%.`}
+      </span>
+    </label>
   )
 }
 
@@ -186,6 +207,7 @@ export function EntryScan({ className }) {
             <span className="text-muted-foreground"> Tested 2014–2026: half quantity in a falling NIFTY month cut the worst losing stretch by 14–24% for about 5–6% less profit.</span>
           </p>
         )}
+        <CapitalBox />
         {scope === 'stars' && !!mineScan.rows.length && (
           <div role="tablist" aria-label="Stars from" className="flex basis-full flex-wrap gap-2 sm:basis-auto">
             {[['all', 'All'], ['n500', 'NIFTY 500'], ['ipo', 'IPOs']].map(([k, label]) => (

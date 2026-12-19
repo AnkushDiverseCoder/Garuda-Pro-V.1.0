@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { req } from '@/lib/api'
 import { useShared } from './useShared'
 
@@ -100,6 +100,30 @@ export function useEntryScan(group, scope = '') {
 export function qtyNow(qty, market) {
   if (!market?.half) return qty === 'Full' ? 'Full' : qty
   return qty === 'Full' ? 'Half (50%) — market down' : qty === '33%' ? '16% (half of 33%) — market down' : qty
+}
+
+/* Shares line (owner, 19 Dec 2026): each person types their trading capital once (saved in this
+   browser only); every plan risks 1% of it. Shares = capital × 1% × size ÷ (buy − stop),
+   size = Full 100% / STARTED 33%, halved while the market rule says half. */
+export const RISK_PCT = 1
+const CKEY = 'garuda:capital'
+let capital = (() => { try { return Number(localStorage.getItem(CKEY)) || 0 } catch { return 0 } })()
+const capSubs = new Set()
+export function useCapital() {
+  const c = useSyncExternalStore((cb) => { capSubs.add(cb); return () => capSubs.delete(cb) }, () => capital)
+  const setCapital = (v) => {
+    capital = Math.max(0, Math.round(Number(v) || 0))
+    try { localStorage.setItem(CKEY, String(capital)) } catch { /* private mode */ }
+    capSubs.forEach((f) => f())
+  }
+  return [c, setCapital]
+}
+export function sharesFor(e, cap, market) {
+  const gap = (e?.price ?? 0) - (e?.stop ?? 0)
+  if (!cap || !(gap > 0)) return null
+  const size = (e.qty === 'Full' ? 1 : (parseFloat(e.qty) || 100) / 100) * (market?.half ? 0.5 : 1)
+  const shares = Math.floor((cap * RISK_PCT / 100) * size / gap)
+  return { shares, money: shares * e.price, loss: shares * gap }
 }
 
 /* stocks with too little history for this pair (a new IPO) — the scan leaves the pair empty */
