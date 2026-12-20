@@ -46,6 +46,7 @@ import ipo_list
 import kite_client as kite
 import market_hours as mh
 import quality_list
+import reversal_scan
 import secure_store as ss
 import stock_tags
 
@@ -53,8 +54,8 @@ _FILE = Path(config.data_path("my_stocks.json"))
 _lock = threading.Lock()
 _run_lock = threading.Lock()
 _state = {"building": False, "done": 0, "total": 0, "error": "", "checked_day": "", "checked_at": "", "by": ""}
-PAIRS = ("mw", "wd", "d75")
-KINDS = ("pullback", "aggressive", "small", "")
+PAIRS = ("mw", "wd", "d75", "rev")   # rev = Part 2 Early Reversal (daily chart, reversal_scan.py)
+KINDS = ("pullback", "aggressive", "small", "reversal", "")
 STEPS = {   # key: (short words, is an action)
     "exit_stop": ("Exit — stop hit", True),
     "exit_htf": ("Exit — higher momentum below 50", True),
@@ -304,9 +305,9 @@ def chart(uid: str, sid: str, viewer: str) -> dict:
         return {"error": f"{sym}: not found on NSE."}
     D = es._closed_daily(es._daily(sym, tok))
     W, M = es._group(D, "W"), es._group(D, "M")
-    lo_rows, hi_rows = {"mw": (W, M), "wd": (D, W), "d75": (D, D)}[pair]
+    lo_rows, hi_rows = {"mw": (W, M), "wd": (D, W), "d75": (D, D), "rev": (D, D)}[pair]
     lo, hi = es._prep(lo_rows), es._prep(hi_rows)
-    keep = {"mw": 160, "wd": 400, "d75": 400}[pair]
+    keep = {"mw": 160, "wd": 400, "d75": 400, "rev": 400}[pair]
     r1 = lambda v: None if v is None else round(v, 2)
     out = {"symbol": sym, "pair": pair,
            "candles": [{"t": str(x["t"])[:10], "o": r1(x["o"]), "h": r1(x["h"]), "l": r1(x["l"]), "c": r1(x["c"])}
@@ -603,6 +604,38 @@ def _idx(lo: dict, buy: str) -> int:
     return lo["n"] - 1
 
 
+def _check_rev(row: dict, D: list, results: dict, strong: set) -> dict:
+    """Part 2 Early Reversal trade (owner, 20 Dec 2026): the tested exits only — stop (the panic low),
+    book at 1:5, 1:3 noted on the way; after 120 trading days the test closed at that day's price."""
+    sym = row["symbol"]
+    start = row.get("track_from") if row.get("old") else row["buy_date"]
+    t = [x["t"] for x in D]
+    i = next((j for j, d in enumerate(t) if d >= start), len(t) - 1)
+    if row.get("old"):
+        i = max([j for j, d in enumerate(t) if d[:10] <= start] or [len(t) - 1])
+        row["start_price"] = D[i]["c"]
+    ref = _ref(row)
+    if ref - row["stop"] <= 0:
+        raise RuntimeError(f"{sym}: the stop is at or above the price the plan starts from — please edit the stop")
+    f = reversal_scan.follow(D, t[i], ref, row["stop"])
+    n = len(D) - 1
+    risk = ref - row["stop"]
+    end = t.index(f["closed"]) if f["closed"] in t and f["status"] in ("stop_hit", "target5") else n
+    hit1 = next((t[j] for j in range(i + 1, end + 1) if D[j]["h"] >= ref + risk), None)
+    close = D[-1]["c"]
+    step = {"stop_hit": "exit_stop", "target5": "book5"}.get(f["status"]) or ("hold_below" if close < row["price"] else "hold")
+    lo = es._prep(D)
+    res = results.get(sym)
+    soon = bool(res and 0 <= (dt.date.fromisoformat(res) - mh.today_ist()).days <= 7)
+    return {"step": step, "step_date": f["closed"] if step in ("exit_stop", "book5") else t[n], "step_price": None,
+            "as_of": t[n], "close": close, "lo_as_of": t[n], "htf": None, "htf_lines": None, "ltf_lines": es._lines(lo, n),
+            "landed": True, "armed": True, "htf_candles": 0, "htf_short": False, "weekly": None,
+            "hit1": hit1, "hit3": f["hit3"], "held": n - i, "slow": n - i >= reversal_scan.HOLD_MAX,
+            "start_price": row.get("start_price"), "fresh_entry": None, "results": res, "results_soon": soon,
+            "fib": es._fib(lo, n), "strong": sym in strong,
+            "checked_day": mh.today_ist().isoformat(), "checked_at": mh.stamp("%d %b %Y %H:%M")}
+
+
 def check_row(row: dict, results: dict, strong: set) -> dict:
     sym, pair = row["symbol"], row["pair"]
     tok = kite.get_token(sym)
@@ -612,6 +645,8 @@ def check_row(row: dict, results: dict, strong: set) -> dict:
     if len(D) < 60:
         raise RuntimeError(f"{sym}: not enough price history yet")
     W, M = es._group(D, "W"), es._group(D, "M")
+    if pair == "rev":
+        return _check_rev(row, D, results, strong)
     lo_rows, hi_rows = {"mw": (W, M), "wd": (D, W), "d75": (None, D)}[pair]
     if pair == "d75":
         lo_rows = es._m75(tok)

@@ -85,7 +85,8 @@ export * from './quality-list/QualityList'
 export * from './quality-changes/QualityChanges'
 export * from './entry-scan/EntryScan' // My Analysis Part 2 — ON TRIAL
 export * from './entry-score/EntryScore' // My Analysis Part 2 live score
-export * from './early-reversal/EarlyReversal' // My Analysis Part 2 button — ON TRIAL (reversal_scan.py)
+export * from './early-reversal/EarlyReversal' // My Analysis Part 2 choice ② — ON TRIAL (reversal_scan.py)
+export * from './part2-choice/Part2Choice' // My Analysis Part 2: pick the scan
 export * from './my-stocks/MyStocks' // My Analysis Part 3
 export * from './my-stock-detail/MyStockDetail'
 export * from './settings-alerts/AlertSettings' // 14 Dec 2026 — phone alerts

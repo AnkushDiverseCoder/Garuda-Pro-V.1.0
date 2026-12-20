@@ -1,6 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { req } from '@/lib/api'
 import { useShared } from './useShared'
+import { useAnalysisStars, useIpoPeriod } from './useQualityList'
 
 /*
   My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026) —
@@ -24,8 +25,15 @@ export const ALL_PAIRS = [
   { key: 'd75', group: 'd75', label: 'Short swing', tf: 'Daily → 75 min', hi: 'Daily', lo: '75-minute', unit: 'candle', tvTf: '75',
     note: 'Daily momentum decides the quantity, the 75-minute chart gives the entry. Press “Scan now” during the day.',
     tested: 'NOT tested — taken off the Part 2 scan.', test: null, retired: true },
+  /* Part 2 choice ② Early Reversal (owner, 20 Dec 2026; backend/reversal_scan.py) — its own screen,
+     listed here so Part 3 knows its labels; not one of the Trend Pullback timeframe tabs. */
+  { key: 'rev', group: 'daily', label: 'Early Reversal', tf: 'Daily chart', hi: 'Daily', lo: 'Daily', unit: 'day', tvTf: 'daily', reversal: true,
+    note: 'Price still falling, the daily chart shows a possible turn up. Small quantity (33%), stop below the panic low.',
+    tested: 'Tested 2012–2026 on the Strong list (daily chart): 3,146 trades, 38% won, +0.41R a trade at the 1:3 target (+0.52R at 1:5), typical hold 15 days.',
+    score: { trades: 3146, won: 38, r: 0.41 } },
 ]
-export const ENTRY_PAIRS = ALL_PAIRS.filter((p) => !p.retired)
+export const ENTRY_PAIRS = ALL_PAIRS.filter((p) => !p.retired && !p.reversal)
+export const REV_PAIR = ALL_PAIRS.find((p) => p.key === 'rev')
 
 /* Test result for one entry type (backtests/myanalysis_bt/part2_refine_bt.py, Strong list,
    2014 → Oct 2026, the live exit rules). R = the money risked on the trade (buy − stop). */
@@ -95,6 +103,43 @@ export function useEntryScan(group, scope = '') {
     state: r.state, error: r.error || d.error || '', note, scan, building, reload: r.reload, market: d.market || null,
     done: d.done || 0, total: d.total || 0, rows: d.rows || [], builtAt: d.built_at || '', failed: d.failed || [],
   }
+}
+
+/* Which stocks Part 2 shows (owner, 19–20 Dec 2026): Strong NIFTY 500 · Strong IPOs · my stars, and inside
+   my stars All / NIFTY 500 / IPOs. ONE choice shared by every Part 2 scan (Trend Pullback, Early Reversal),
+   so it stays the same when the person switches between them. */
+let scopeNow = { scope: 'n500', from: 'all' }
+const scopeSubs = new Set()
+export function useScanScope() {
+  const s = useSyncExternalStore((cb) => { scopeSubs.add(cb); return () => scopeSubs.delete(cb) }, () => scopeNow)
+  const set = (k) => (v) => { scopeNow = { ...scopeNow, [k]: v }; scopeSubs.forEach((f) => f()) }
+  return { scope: s.scope, from: s.from, setScope: set('scope'), setFrom: set('from') }
+}
+
+/* a row belongs to the NIFTY 500 list (older scans have no n500 flag: then "not from the IPO list") */
+export const inN500 = (x) => (x.n500 ?? !x.ipo)
+
+/* The rows of the chosen stock list for one scan group — the shared logic of every Part 2 scan screen. */
+export function useScanBase(group = 'daily') {
+  const sc = useScanScope()
+  const { scope, from } = sc
+  const shared = useEntryScan(group, '')
+  const mineScan = useEntryScan(group, scope === 'stars' ? 'stars' : '')
+  const scan = scope === 'stars' ? mineScan : shared
+  const ipoP = useIpoPeriod()
+  const starsApi = useAnalysisStars()
+  const { stars } = starsApi
+  const n500Rows = useMemo(() => shared.rows.filter((x) => x.n500_strong ?? inN500(x)), [shared.rows])
+  const ipoRows = useMemo(() => ipoP.filter(shared.rows.filter((x) => x.ipo_strong ?? x.ipo)), [shared.rows, ipoP.period, ipoP.range.from, ipoP.range.to]) // eslint-disable-line react-hooks/exhaustive-deps
+  const starFrom = { all: mineScan.rows.length, n500: mineScan.rows.filter(inN500).length, ipo: mineScan.rows.filter((x) => x.ipo).length }
+  const base = useMemo(() => (scope === 'n500' ? n500Rows : scope === 'ipo' ? ipoRows
+    : mineScan.rows.filter((x) => from === 'all' || (from === 'ipo' ? x.ipo : inN500(x)))), [scope, from, n500Rows, ipoRows, mineScan.rows])
+  const starKey = stars.join(',')
+  // my stars changed → the server re-scans them on the next look
+  useEffect(() => { if (scope === 'stars') scan.reload({ quiet: true }) }, [starKey, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  const what = scope === 'stars' ? `of my starred stocks${from === 'all' ? '' : from === 'ipo' ? ' (IPOs)' : ' (NIFTY 500)'}`
+    : scope === 'ipo' ? `Strong IPOs (${ipoP.label.toLowerCase()})` : 'Strong NIFTY 500 companies'
+  return { ...sc, shared, mineScan, scan, base, n500Rows, ipoRows, starFrom, what, ipoLabel: ipoP.label, market: scan.market || shared.market, ...starsApi }
 }
 
 /* Market quantity rule (owner, 19 Dec 2026; backtests/myanalysis_bt/part2_market_bt.py):

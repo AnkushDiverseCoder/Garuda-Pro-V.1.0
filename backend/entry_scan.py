@@ -47,7 +47,7 @@ import kite_history
 import market_hours as mh
 import ipo_list
 import quality_list
-import reversal_scan  # Part 2 "Early reversal" button — ON TRIAL (see reversal_scan.py)
+import reversal_scan  # Part 2 choice "Early Reversal" — ON TRIAL (see reversal_scan.py)
 
 VERSION = 2
 _DIR = Path(config.data_path("entry_scan_daily"))
@@ -523,6 +523,7 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
         s.update(total=len(stocks), done=0)
         market = _market()
         live = _score_read() if key == "daily" else None   # the live score follows the shared scan only
+        rlive = reversal_scan.score_read() if key == "daily" else None   # Early Reversal live score
         out, failed = [], []
         for r in stocks:
             sym = r["symbol"]
@@ -536,10 +537,16 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 if group == "daily":
                     res["mw"] = analyse("mw", W, M, W)
                     res["wd"] = analyse("wd", D, W, W)
+                    res["rev_short"] = len(D) < reversal_scan.MIN_CANDLES   # too new for Early Reversal
                     try:
-                        res["rev"] = reversal_scan.check(D)   # Early reversal button (reversal_scan.py)
+                        res["rev"] = reversal_scan.check(D)   # Early Reversal (reversal_scan.py)
                     except Exception:
                         res["rev"] = None
+                    if rlive is not None:
+                        try:
+                            reversal_scan.score_update(rlive, sym, r.get("company"), D, res["rev"])
+                        except Exception:
+                            pass
                     if live is not None:
                         try:
                             _score_update(live, r, {"mw": (W, M, W), "wd": (D, W, W)}, res, market)
@@ -567,6 +574,12 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                     _score_update(live, {"symbol": sym}, {"mw": (W, M, W), "wd": (D, W, W)}, {}, market)
                 except Exception:
                     pass
+            for sym in sorted(reversal_scan.open_symbols(rlive) - {o["symbol"] for o in out}):
+                try:
+                    reversal_scan.score_update(rlive, sym, None, _closed_daily(_daily(sym, kite.get_token(sym))), None)
+                except Exception:
+                    pass
+            reversal_scan.score_write(rlive)
             live["updated"] = mh.stamp("%d %b %Y %H:%M")
             _SCORE.parent.mkdir(parents=True, exist_ok=True)
             tmp = _SCORE.with_suffix(".tmp")

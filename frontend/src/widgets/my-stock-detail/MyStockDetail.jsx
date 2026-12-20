@@ -412,10 +412,10 @@ export function MyStockDetail({ id, member = '' }) {
 
         {/* 3. momentum */}
         <Box title="Momentum">
-          {c.htf ? <>
-            <p><b>{p.hi}:</b> {c.htf_short ? 'not enough history' : HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>
+          {c.htf || (r.pair === 'rev' && c.ltf_lines) ? <>
+            {c.htf && <p><b>{p.hi}:</b> {c.htf_short ? 'not enough history' : HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>}
             <p><b>{p.lo}:</b> {lines(c.ltf_lines)} <span className="text-muted-foreground">({dayText(c.ltf_lines?.date)})</span></p>
-            <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>
+            {c.htf && <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>}
             <p className="text-muted-foreground">{holdFacts(r, c, p)}</p>
             <MomentumPart id={id} member={member} hi={p.hi} />
           </> : <p className="text-muted-foreground">Appears after the next check.</p>}

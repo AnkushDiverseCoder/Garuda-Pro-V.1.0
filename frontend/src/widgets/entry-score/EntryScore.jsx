@@ -3,10 +3,12 @@ import { ChevronDown, Eye, EyeOff, Gauge } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, Skeleton } from '@/components/ui'
 import { fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, TRACK, useEntryScore } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, REV_PAIR, TRACK, useEntryScore } from '@/hooks/useEntryScan'
+import { useReversalScore } from '@/hooks/useEarlyReversal'
 
 /* My Analysis → Part 2 live score (owner, 19 Dec 2026). Shows how the real signals since the start
-   day are doing next to the tested numbers. Remove = delete this folder and its line in the page. */
+   day are doing next to the tested numbers. Remove = delete this folder and its line in the page.
+   reversal = the Early Reversal scan's own score (owner, 20 Dec 2026), same card. */
 const rs = (v) => (v == null ? '—' : `₹${fmtIn(v, 2)}`)
 const R = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, 2)}R`)
 const day = (t) => (t ? new Date(`${t.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—')
@@ -14,7 +16,8 @@ const MIN = 30
 /* hidden by default (owner, 19 Dec 2026); "Show" is remembered on this device */
 const HKEY = 'garuda:live-score-shown'
 const shownAtStart = () => { try { return localStorage.getItem(HKEY) === '1' } catch { return false } }
-const TYPE = { pullback: 'Pullback', aggressive: 'Aggressive', small: 'Small (33%)' }
+const TYPE = { pullback: 'Pullback', aggressive: 'Aggressive', small: 'Small (33%)', reversal: 'Reversal (33%)' }
+const TRACKS = { ...TRACK, time: { label: '120 days — closed', tone: 'muted' } }
 
 function PairTile({ cfg, s }) {
   const t = cfg.score
@@ -35,8 +38,11 @@ function PairTile({ cfg, s }) {
   )
 }
 
-export function EntryScore() {
-  const sc = useEntryScore()
+export function EntryScore({ reversal = false }) {
+  const trend = useEntryScore()
+  const rev = useReversalScore()
+  const sc = reversal ? { ...rev, signals: rev.signals.map((s) => ({ ...s, pair: 'rev', kind: 'reversal' })), sum: { rev: rev.sum } } : trend
+  const pairs = reversal ? [REV_PAIR] : ENTRY_PAIRS
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState(shownAtStart)
   const toggle = () => {
@@ -44,14 +50,14 @@ export function EntryScore() {
     setShown(v)
     try { localStorage.setItem(HKEY, v ? '1' : '0') } catch { /* private mode */ }
   }
-  const label = Object.fromEntries(ENTRY_PAIRS.map((p) => [p.key, p.label]))
+  const label = Object.fromEntries(pairs.map((p) => [p.key, p.label]))
   return (
     <Card className={cn('p-4', shown && 'space-y-3')}>
       <div className="flex flex-wrap items-center gap-2">
         <Gauge className="size-4 text-info" />
         <h3 className="text-base font-semibold">Live score</h3>
         <span className="text-xs text-muted-foreground">
-          every Entry signal of the Strong-list scan since {day(sc.since)}, followed to its exit{sc.updated && ` · updated ${sc.updated} IST`}
+          every {reversal ? 'Early Reversal' : 'Entry'} signal of the Strong-list scan since {day(sc.since)}, followed to its exit{sc.updated && ` · updated ${sc.updated} IST`}
         </span>
         <Button size="sm" variant="outline" className="ml-auto" onClick={toggle} aria-expanded={shown}>
           {shown ? <><EyeOff />Hide</> : <><Eye />Show</>}
@@ -60,11 +66,11 @@ export function EntryScore() {
       {!shown ? null : sc.state === 'loading' ? <Skeleton className="h-28 w-full" /> : (
         <>
           <div className="grid gap-3 md:grid-cols-2">
-            {ENTRY_PAIRS.map((p) => <PairTile key={p.key} cfg={p} s={sc.sum[p.key] || {}} />)}
+            {pairs.map((p) => <PairTile key={p.key} cfg={p} s={sc.sum[p.key] || {}} />)}
           </div>
           <p className="text-xs text-muted-foreground">
             Written down automatically by the daily scan — nobody picks or drops a signal. R = the money at risk (buy − stop):
-            stop hit −1R, 1:5 target +5R, an exit signal at that day’s closing price. Same rules as the test; the quantity does not change R.
+            stop hit −1R, 1:5 target +5R, {reversal ? 'after 120 trading days' : 'an exit signal'} at that day’s closing price. Same rules as the test; the quantity does not change R.
           </p>
           {sc.signals.length ? (
             <div>
@@ -79,7 +85,7 @@ export function EntryScore() {
                     </thead>
                     <tbody>
                       {sc.signals.map((s) => {
-                        const t = TRACK[s.status] || TRACK.open
+                        const t = TRACKS[s.status] || TRACKS.open
                         return (
                           <tr key={`${s.pair}|${s.symbol}|${s.date}`} className="border-t border-border">
                             <td className="px-2 py-1.5 whitespace-nowrap">{day(s.date)}</td>
@@ -100,7 +106,7 @@ export function EntryScore() {
               )}
             </div>
           ) : (
-            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm">No new Entry signal yet. The first one will appear here after a daily scan finds it.</p>
+            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm">No new {reversal ? 'Early Reversal' : 'Entry'} signal yet. The first one will appear here after a daily scan finds it.</p>
           )}
         </>
       )}

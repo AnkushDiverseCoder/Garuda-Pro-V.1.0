@@ -23,6 +23,7 @@ export const dayText = (t) => {
 /* Plain words on where the higher momentum and the weekly trend stand, and which exit applies —
    so "Hold" always says the real reason (owner, 18 Dec 2026: ITC monthly STARTED + weekly trend down). */
 export function holdFacts(r, c, p) {
+  if (p.key === 'rev') return 'Early Reversal trade (daily chart): the exits are the stop (the panic low) and the 1:5 target; 1:3 is noted on the way. In the test, a trade still open after 120 trading days was closed at that day\'s price.'
   const hi = p.hi.toLowerCase()
   const out = []
   if (c.htf_short) {
@@ -127,6 +128,7 @@ export function stepNotes(r) {
   if (c.htf === 'down' && !c.landed && !c.htf_short) n.push(`${pairOf(r.pair).hi} momentum is below 50 and not turning up — in Part 2 this is “stay away” (no new buying). The tested rules never bought in this state, so holding here is your call.`)
   if (c.htf_short && r.pair === 'mw') n.push('Short price history — think about guiding it with Weekly → Daily (Edit) until it has about 2 years of monthly candles.')
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
+  if (r.pair === 'rev') n.push('Early Reversal: the main trend was still down when it was bought — keep it small (33%) and respect the stop.')
   if (r.strong_lost) n.push(strongLostText(r))
   else if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')
   if (ltcgNote(r)) n.push(ltcgNote(r))

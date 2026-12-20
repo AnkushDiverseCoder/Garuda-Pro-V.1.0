@@ -1,4 +1,4 @@
-"""reversal_scan.py — My Analysis Part 2 button "Early reversal" (owner, 20 Dec 2026; ON TRIAL).
+"""reversal_scan.py — My Analysis Part 2 choice ② "Early Reversal" (owner, 20 Dec 2026; ON TRIAL).
 
 The owner's reversal setup — "start of a new impulse wave" while the price is still falling —
 checked on the DAILY chart of every stock the Part 2 scan reads (same candles, no extra download).
@@ -14,12 +14,15 @@ Test: backtests/myanalysis_bt/reversal_bt.py -> reversal_result.txt (Strong list
 3,146 trades, +0.41R a trade at 1:3 (38% won, typical hold 15 days), +0.52R at 1:5; both halves alike.
 Weekly chart tested weak, so it is not used.
 
-TO REMOVE: delete this file, the two "reversal_scan" lines in entry_scan.py, and in the frontend
-hooks/useEarlyReversal.js, widgets/early-reversal/ (+ its line in widgets/index.js) and the
-<EarlyReversal /> in pages/MyAnalysis.jsx.
+Shown as Part 2 choice ② "Early Reversal" (owner, 20 Dec 2026), with its own live score (below) and
+Part 3 tracking (my_stocks.py pair "rev").
+TO REMOVE: delete this file, the "reversal_scan" lines in entry_scan.py, entry_scan_api.py and
+my_stocks.py, and in the frontend hooks/useEarlyReversal.js, widgets/early-reversal/ (+ its line in
+widgets/index.js), the "rev" row in hooks/useEntryScan.js and its choice card in widgets/part2-choice/.
 """
 import hm_calc as hc
 
+MIN_CANDLES = 260  # about a year of daily candles (the KISS line is a 200-day average)
 SHOW = 20          # a signal stays on the list for 20 trading days (to show stop / target)
 FRESH = 5          # "New" = signal in the last 5 trading days
 WIN = (5, 40)      # candles between the two Red lows
@@ -59,7 +62,7 @@ def _track(h, l, i, stop, t3, t5) -> dict:
 
 def check(rows: list) -> dict | None:
     """rows = closed daily candles {t,o,h,l,c}. The latest signal of the last SHOW candles, or None."""
-    if len(rows) < 260:
+    if len(rows) < MIN_CANDLES:
         return None
     t = [r["t"] for r in rows]; h = [r["h"] for r in rows]; l = [r["l"] for r in rows]; c = [r["c"] for r in rows]
     E, _, _ = hc.f_trend(h, l, c)
@@ -94,3 +97,80 @@ def check(rows: list) -> dict | None:
             "low1_date": t[a], "low1_red": round(R[a], 1), "low2_date": t[b], "low2_red": round(R[b], 1),
             "kiss_line": round(E[i], 2), "status": tr["status"], "closed_on": t[tr["on"]] if tr["on"] is not None else None,
             "last": round(c[-1], 2), "move_pct": round((c[-1] / e - 1) * 100, 2), "as_of": t[-1]}
+
+
+# ---------------------------------------------------------------- live score (owner, 20 Dec 2026)
+# From SCORE_SINCE on, every Early Reversal signal of the SHARED scan is written down once and followed
+# on every later scan until it closes: stop −1R, 1:5 +5R, or after HOLD_MAX trading days at that close
+# (the test's time exit). 1:3 reached is noted on the way. Stars scans are personal and not counted.
+import json as _json
+from pathlib import Path as _Path
+
+import config as _config
+import market_hours as _mh
+
+SCORE_SINCE = "2026-12-21"
+HOLD_MAX = 120
+_SCORE = _Path(_config.data_path("reversal_score.json"))
+
+
+def score_read() -> dict:
+    try:
+        d = _json.loads(_SCORE.read_text(encoding="utf-8"))
+        if d.get("since"):
+            return d
+    except Exception:
+        pass
+    return {"since": SCORE_SINCE, "signals": {}}
+
+
+def score_write(d: dict) -> None:
+    d["updated"] = _mh.stamp("%d %b %Y %H:%M")
+    _SCORE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _SCORE.with_suffix(".tmp")
+    tmp.write_text(_json.dumps(d, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(_SCORE)
+
+
+def follow(rows: list, date: str, price: float, stop: float) -> dict:
+    """Where a trade bought on `date` stands now: status open / target5 / stop_hit / time, R, hit3."""
+    t = [r["t"] for r in rows]
+    if date not in t:
+        return {"status": "open", "r": None, "hit3": None, "closed": None, "held": 0}
+    i = t.index(date); risk = price - stop
+    t3, t5, hit3 = price + 3 * risk, price + 5 * risk, None
+    last = min(len(rows) - 1, i + HOLD_MAX)
+    for j in range(i + 1, last + 1):
+        if rows[j]["l"] <= stop:
+            return {"status": "stop_hit", "r": -1.0, "hit3": hit3, "closed": t[j], "held": j - i}
+        if hit3 is None and rows[j]["h"] >= t3:
+            hit3 = t[j]
+        if rows[j]["h"] >= t5:
+            return {"status": "target5", "r": 5.0, "hit3": hit3, "closed": t[j], "held": j - i}
+    r = round((rows[last]["c"] - price) / risk, 2) if risk > 0 else None
+    if last == i + HOLD_MAX:
+        return {"status": "time", "r": r, "hit3": hit3, "closed": t[last], "held": HOLD_MAX}
+    return {"status": "open", "r": r, "hit3": hit3, "closed": None, "held": last - i}
+
+
+def score_update(score: dict, sym: str, company, rows: list, rev: dict | None) -> None:
+    sigs = score.setdefault("signals", {})
+    if rev and rev["date"] >= score["since"]:
+        k = f"{sym}|{rev['date']}"
+        if k not in sigs:
+            sigs[k] = {"symbol": sym, "company": company, "date": rev["date"], "price": rev["price"], "stop": rev["stop"],
+                       "t3": rev["t3"], "t5": rev["t5"], "seen": _mh.today_ist().isoformat(), "status": "open"}
+    for x in sigs.values():
+        if x["symbol"] == sym and x["status"] == "open":
+            f = follow(rows, x["date"], x["price"], x["stop"])
+            x.update(status=f["status"], r=f["r"], hit3=f["hit3"], closed=f["closed"], held=f["held"], last=rows[-1]["c"])
+
+
+def open_symbols(score: dict) -> set:
+    return {x["symbol"] for x in score.get("signals", {}).values() if x["status"] == "open"}
+
+
+def score() -> dict:
+    d = score_read()
+    rows = sorted(d["signals"].values(), key=lambda x: (x["date"], x["symbol"]), reverse=True)
+    return {"since": d["since"], "updated": d.get("updated", ""), "signals": rows}

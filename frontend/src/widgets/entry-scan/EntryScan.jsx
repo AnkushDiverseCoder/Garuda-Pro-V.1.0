@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, Crosshair, FlaskConical, Loader2, Plus, RefreshCw, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, SearchInput, Select, Skeleton } from '@/components/ui'
-import { MyStockDialog, TvLink, TvWatchlist, fmtIn } from '@/components/common'
-import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, qtyNow, sharesFor, testLine, tooNew, useCapital, useEntryScan, RISK_PCT } from '@/hooks/useEntryScan'
-import { PRICE_TAGS, tvName, useAnalysisStars, useIpoPeriod } from '@/hooks/useQualityList'
+import { CapitalBox, MyStockDialog, ScanScopeBar, TvLink, TvWatchlist, fmtIn } from '@/components/common'
+import { ENTRY_PAIRS, HTF, KINDS, STATUS, TRACK, entryCounts, filterEntry, inN500, qtyNow, sharesFor, testLine, tooNew, useCapital, useScanBase } from '@/hooks/useEntryScan'
+import { PRICE_TAGS, tvName } from '@/hooks/useQualityList'
 
 /* My Analysis → Part 2 entry scan (momentum method, ON TRIAL from 13 Dec 2026).
    One widget for all three timeframe pairs; each pair is a config row in useEntryScan.
@@ -36,24 +36,6 @@ function Plan({ e, cfg, market }) {
   )
 }
 
-/* the person's trading capital, typed once — turns every plan into a number of shares */
-function CapitalBox() {
-  const [cap, setCap] = useCapital()
-  const [v, setV] = useState(cap ? String(cap) : '')
-  return (
-    <label className="flex basis-full flex-wrap items-center gap-2 text-sm">
-      <b>My trading capital ₹</b>
-      <input value={v} type="number" min="0" step="10000" placeholder="e.g. 1500000" aria-label="My trading capital"
-        onChange={(ev) => setV(ev.target.value)} onBlur={() => setCap(v)} onKeyDown={(ev) => ev.key === 'Enter' && setCap(v)}
-        className="h-9 w-40 rounded-xl border border-input bg-card px-3 text-sm font-semibold tabular-nums shadow-soft" />
-      <span className="text-muted-foreground">
-        {cap ? `Each plan risks ${RISK_PCT}% = ${rs(cap * RISK_PCT / 100, 0)} — the shares are worked out for you. Saved on this device only.`
-          : `Type it once — each plan will then show how many shares to buy so a stop loses only ${RISK_PCT}%.`}
-      </span>
-    </label>
-  )
-}
-
 /* Fibonacci information line (owner, 18 Dec 2026) — information only, never a rule. */
 function FibLine({ f, cfg }) {
   if (f === undefined) return <p className="text-muted-foreground"><b>Fibonacci:</b> appears after the next scan.</p>
@@ -72,8 +54,6 @@ function FibLine({ f, cfg }) {
   )
 }
 
-/* a row belongs to the NIFTY 500 list (older scans have no n500 flag: then "not from the IPO list") */
-const inN500 = (x) => (x.n500 ?? !x.ipo)
 
 function Row({ x, cfg, market, open, onToggle, star, onStar, onBought }) {
   const a = x[cfg.key]
@@ -151,27 +131,12 @@ function Row({ x, cfg, market, open, onToggle, star, onStar, onBought }) {
 export function EntryScan({ className }) {
   const [pk, setPk] = useState('mw')
   const cfg = ENTRY_PAIRS.find((p) => p.key === pk)
-  // which stocks (owner, 19 Dec 2026): Strong NIFTY 500 · Strong IPOs (Part 1's IPO period) · my stars
-  const [scope, setScope] = useState('n500')
-  const [from, setFrom] = useState('all')
-  const shared = useEntryScan(cfg.group, '')
-  const mineScan = useEntryScan(cfg.group, scope === 'stars' ? 'stars' : '')
-  const scan = scope === 'stars' ? mineScan : shared
-  const ipoP = useIpoPeriod()
-  const { stars, isStar, toggle } = useAnalysisStars()
-  const n500Rows = useMemo(() => shared.rows.filter((x) => x.n500_strong ?? inN500(x)), [shared.rows])
-  const ipoRows = useMemo(() => ipoP.filter(shared.rows.filter((x) => x.ipo_strong ?? x.ipo)), [shared.rows, ipoP.period, ipoP.range.from, ipoP.range.to]) // eslint-disable-line react-hooks/exhaustive-deps
-  const starFrom = { all: mineScan.rows.length, n500: mineScan.rows.filter(inN500).length, ipo: mineScan.rows.filter((x) => x.ipo).length }
-  const base = useMemo(() => (scope === 'n500' ? n500Rows : scope === 'ipo' ? ipoRows
-    : mineScan.rows.filter((x) => from === 'all' || (from === 'ipo' ? x.ipo : inN500(x)))), [scope, from, n500Rows, ipoRows, mineScan.rows])
+  // which stocks (owner, 19 Dec 2026): Strong NIFTY 500 · Strong IPOs (Part 1's IPO period) · my stars —
+  // one choice shared with every Part 2 scan (useScanBase)
+  const b = useScanBase(cfg.group)
+  const { scope, scan, base, stars, isStar, toggle, market, what } = b
   const [f, setF] = useState({ status: 'entry', q: '', price: '' })
-  const starKey = stars.join(',')
-  // my stars changed → the server re-scans them on the next look
-  useEffect(() => { if (scope === 'stars') scan.reload({ quiet: true }) }, [starKey, scope]) // eslint-disable-line react-hooks/exhaustive-deps
   const young = useMemo(() => tooNew(base, pk), [base, pk])
-  const market = scan.market || shared.market
-  const what = scope === 'stars' ? `of my starred stocks${from === 'all' ? '' : from === 'ipo' ? ' (IPOs)' : ' (NIFTY 500)'}`
-    : scope === 'ipo' ? `Strong IPOs (${ipoP.label.toLowerCase()})` : 'Strong NIFTY 500 companies'
   const [open, setOpen] = useState(null)
   const [bought, setBought] = useState(null)
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }))
@@ -181,24 +146,13 @@ export function EntryScan({ className }) {
   return (
     <Card className={cn('p-4 sm:p-6', className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Entry scan</h3>
+        <h3 className="flex items-center gap-2 text-lg font-semibold"><Crosshair className="size-5" />Trend Pullback scan</h3>
         <Badge variant="sand" className="gap-1"><FlaskConical className="size-3" />On trial</Badge>
-        <span className="text-xs text-muted-foreground">momentum method · may change after the trial</span>
+        <span className="text-xs text-muted-foreground">buy a strong stock that is already going up, after a dip · may change after the trial</span>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold">Scan</span>
-        <div role="tablist" aria-label="Which stocks" className="flex rounded-full bg-muted p-0.5">
-          {[['n500', `Strong NIFTY 500 (${n500Rows.length})`], ['ipo', `Strong IPOs (${ipoRows.length})`], ['stars', `★ My stars (${stars.length})`]].map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={scope === k} type="button" onClick={() => { setScope(k); setOpen(null) }}
-              className={cn('rounded-full px-3.5 py-1 text-sm font-semibold', scope === k ? 'bg-card shadow-sm' : 'text-muted-foreground')}>{label}</button>
-          ))}
-        </div>
-        <span className="text-xs text-muted-foreground">
-          {scope === 'stars' ? 'Only the stocks you starred in Part 1 (any grade, NIFTY 500 or IPO) — scanned with your Zerodha, seen only by you.'
-            : scope === 'ipo' ? `Strong IPOs listed in the period chosen in Part 1: ${ipoP.label}. Change it in Part 1 → IPOs.`
-            : 'Every Strong company of the NIFTY 500 — one scan shared by the team.'}
-        </span>
+        <ScanScopeBar b={b} onChange={() => setOpen(null)} className="basis-full" />
         {market && (
           <p className={cn('basis-full rounded-xl px-3 py-2 text-sm', market.half ? 'bg-danger-soft' : 'bg-success-soft')}>
             <b>Market: NIFTY 50 monthly trend {market.monthly === 'up' ? 'UP' : market.monthly === 'down' ? 'DOWN' : 'MIXED'}</b>
@@ -208,16 +162,6 @@ export function EntryScan({ className }) {
           </p>
         )}
         <CapitalBox />
-        {scope === 'stars' && !!mineScan.rows.length && (
-          <div role="tablist" aria-label="Stars from" className="flex basis-full flex-wrap gap-2 sm:basis-auto">
-            {[['all', 'All'], ['n500', 'NIFTY 500'], ['ipo', 'IPOs']].map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={from === k} type="button" onClick={() => { setFrom(k); setOpen(null) }}
-                className={cn('rounded-full border px-3 py-1 text-xs font-semibold', from === k ? 'border-info bg-info-soft text-info' : 'border-border bg-card text-muted-foreground hover:bg-muted/60')}>
-                {label} <span className="tabular-nums opacity-70">{starFrom[k]}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div role="tablist" aria-label="Timeframe" className="mt-3 flex flex-wrap gap-2">

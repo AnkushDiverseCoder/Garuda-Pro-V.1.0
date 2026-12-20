@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, Switch, Textarea } from '@/components/ui'
-import { ENTRY_PAIRS } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, REV_PAIR } from '@/hooks/useEntryScan'
 import { saveMyStock, suggestStop } from '@/hooks/useMyStocks'
 
 /* Add a bought stock to My Analysis → Part 3, or edit one.
@@ -73,7 +73,7 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
           <div className="col-span-2 space-y-1 sm:col-span-1">
             <Label htmlFor="ms-pair">Which timeframe pair guides it</Label>
             <Select id="ms-pair" value={f.pair || 'wd'} onChange={set('pair')} className="w-full">
-              {ENTRY_PAIRS.map((p) => <option key={p.key} value={p.key}>{p.label} · {p.tf}</option>)}
+              {[...ENTRY_PAIRS, REV_PAIR].map((p) => <option key={p.key} value={p.key}>{p.label} · {p.tf}</option>)}
             </Select>
           </div>
           <div className="col-span-2 space-y-2 rounded-xl bg-muted/60 p-3">
