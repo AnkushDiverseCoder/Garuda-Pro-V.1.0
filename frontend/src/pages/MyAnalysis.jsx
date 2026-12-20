@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { PartSection } from '@/components/common'
 import { useQualityList } from '@/hooks/useQualityList'
-import { AnalysisSteps, EntryScan, EntryScore, MyStocks, QualityChanges, QualityList } from '@/widgets'
+import { AnalysisSteps, EarlyReversal, EntryScan, EntryScore, MyStocks, QualityChanges, QualityList } from '@/widgets'
 
 /* Analysis → My Analysis (owner, 13 Dec 2026). Layout only.
    Part 1: NIFTY 500 → 6 company checks → Strong company / Watchlist / Avoid,
@@ -64,7 +64,8 @@ export default function MyAnalysis() {
         <QualityList grade={grade} onGrade={(g) => setParams({ g }, { replace: true })} />
       </div>
       </PartSection>
-      <PartSection n={2} id="part2" tone="violet" title="When to buy" sub="the chart says Entry, Get ready, Wait or Exit — on the Strong list or your stars">
+      <PartSection n={2} id="part2" tone="violet" title="When to buy" sub="the chart says Entry, Get ready, Wait or Exit — on the Strong list or your stars"
+        actions={<EarlyReversal />}>
         <EntryScan />
         <EntryScore />
       </PartSection>

@@ -47,6 +47,7 @@ import kite_history
 import market_hours as mh
 import ipo_list
 import quality_list
+import reversal_scan  # Part 2 "Early reversal" button — ON TRIAL (see reversal_scan.py)
 
 VERSION = 2
 _DIR = Path(config.data_path("entry_scan_daily"))
@@ -535,6 +536,10 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 if group == "daily":
                     res["mw"] = analyse("mw", W, M, W)
                     res["wd"] = analyse("wd", D, W, W)
+                    try:
+                        res["rev"] = reversal_scan.check(D)   # Early reversal button (reversal_scan.py)
+                    except Exception:
+                        res["rev"] = None
                     if live is not None:
                         try:
                             _score_update(live, r, {"mw": (W, M, W), "wd": (D, W, W)}, res, market)

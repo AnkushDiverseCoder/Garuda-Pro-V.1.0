@@ -9,7 +9,8 @@ const TONES = {
   amber: { band: 'bg-chart-4/[0.09] border-chart-4/30', dot: 'bg-chart-4' },
 }
 
-export function PartSection({ n, title, sub, tone = 'blue', id, className, children }) {
+/* actions: small buttons shown beside the title (owner, 20 Dec 2026: "Early reversal" in Part 2). */
+export function PartSection({ n, title, sub, tone = 'blue', id, actions, className, children }) {
   const t = TONES[tone] || TONES.blue
   return (
     <section id={id} aria-label={`Part ${n} — ${title}`}
@@ -18,6 +19,7 @@ export function PartSection({ n, title, sub, tone = 'blue', id, className, child
         <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-base font-bold text-white', t.dot)}>{n}</span>
         <h2 className="text-lg font-semibold sm:text-xl">Part {n} · {title}</h2>
         {sub && <span className="text-sm text-muted-foreground">{sub}</span>}
+        {actions && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{actions}</div>}
       </div>
       {children}
     </section>
