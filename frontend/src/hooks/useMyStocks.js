@@ -23,6 +23,10 @@ export const dayText = (t) => {
 /* Plain words on where the higher momentum and the weekly trend stand, and which exit applies —
    so "Hold" always says the real reason (owner, 18 Dec 2026: ITC monthly STARTED + weekly trend down). */
 export function holdFacts(r, c, p) {
+  if (p.key === 'gfs') {
+    const f = c.family || {}
+    return `Family Agrees trade (RSI ${r.rsi || 9}): Grandfather ${f.gf ?? '—'}, Father ${f.f ?? '—'}, Son ${f.son ?? '—'}. Exit if the stop is hit or the closed week's RSI falls below 60; 1:3 and 1:5 are information only.`
+  }
   if (p.key === 'rev') return 'Early Reversal trade (daily chart): the exits are the stop (the panic low) and the 1:5 target; 1:3 is noted on the way. In the test, a trade still open after 120 trading days was closed at that day\'s price.'
   const hi = p.hi.toLowerCase()
   const out = []
@@ -63,6 +67,11 @@ export const STEPS = {
     label: 'Exit — weekly trend turned down', tone: 'danger', action: true,
     why: (r, c) => `On ${dayText(c.step_date)} the weekly trend turned down: the price closed below the weekly 200 EMA and the weekly trend line turned down.`,
     learn: 'When the weekly trend turns down, the tide is going out for this stock. In the test, leaving here protected profit more often than it cut it.',
+  },
+  exit_father: {
+    label: 'Exit — weekly RSI (the Father) below 60', tone: 'danger', action: true,
+    why: (r, c) => `On ${dayText(c.step_date)} the closed week's RSI ${r.rsi || 9} fell below 60. The Father no longer agrees, so the plan says exit.`,
+    learn: 'Family Agrees holds while the weekly trend stays strong. In the test, leaving when the weekly RSI fell below 60 kept more profit than selling at a fixed target.',
   },
   book5: {
     label: 'Book the profit — 1:5 reached', tone: 'success', action: true,
@@ -128,6 +137,7 @@ export function stepNotes(r) {
   if (c.htf === 'down' && !c.landed && !c.htf_short) n.push(`${pairOf(r.pair).hi} momentum is below 50 and not turning up — in Part 2 this is “stay away” (no new buying). The tested rules never bought in this state, so holding here is your call.`)
   if (c.htf_short && r.pair === 'mw') n.push('Short price history — think about guiding it with Weekly → Daily (Edit) until it has about 2 years of monthly candles.')
   if (r.pair === 'd75') n.push('Daily → 75 min was NOT tested — use extra care.')
+  if (r.pair === 'gfs') n.push(`Family Agrees on RSI ${r.rsi || 9} — the exit follows the weekly RSI, not a fixed target. Most trades end at the stop; the profit comes from the few that run.`)
   if (r.pair === 'rev') n.push('Early Reversal: the main trend was still down when it was bought — keep it small (33%) and respect the stop.')
   if (r.strong_lost) n.push(strongLostText(r))
   else if (!r.strong) n.push('Not a Strong company — the rules were tested on Strong companies only.')

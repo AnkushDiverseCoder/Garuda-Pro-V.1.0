@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ChevronDown, FlaskConical, Loader2, Plus, RefreshCw, RotateCcw, Star } from 'lucide-react'
+import { ChevronDown, FlaskConical, Plus, RotateCcw, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge, Button, Card, SearchInput, Select, Skeleton } from '@/components/ui'
-import { CapitalBox, MyStockDialog, ScanScopeBar, TvLink, TvWatchlist, fmtIn } from '@/components/common'
+import { CapitalBox, FilterChips, MyStockDialog, ScanNowBar, ScanScopeBar, TvLink, TvWatchlist, fmtIn } from '@/components/common'
 import { inN500, sharesFor, useCapital } from '@/hooks/useEntryScan'
 import { REV_FILTERS, REV_TEST, revStatus, useEarlyReversal } from '@/hooks/useEarlyReversal'
 import { PRICE_TAGS, tvName } from '@/hooks/useQualityList'
@@ -43,6 +43,7 @@ function Row({ x, open, onToggle, star, onStar, onBought }) {
             <span className="flex flex-wrap items-center gap-1.5">
               <Badge variant={s.tone}>{s.label}{a.closed_on && !live ? ` · ${day(a.closed_on)}` : ''}</Badge>
               <span className="text-xs text-muted-foreground">Signal {day(a.date)} · {ago(a.ago)}</span>
+              {a.gf_rsi != null && a.gf_rsi < 40 && <Badge variant="ink" title={`Monthly RSI 9 on the signal day: ${fmtIn(a.gf_rsi, 1)}. In the test, reversals with the Grandfather below 40 did best (+0.44R a trade vs +0.12R when it was 60 or above).`}>Grandfather weak — strongest reversals</Badge>}
               {x.price_tag && PRICE_TAGS[x.price_tag] && <Badge variant={PRICE_TAGS[x.price_tag].tone}>{PRICE_TAGS[x.price_tag].label}</Badge>}
             </span>
             <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
@@ -65,6 +66,7 @@ function Row({ x, open, onToggle, star, onStar, onBought }) {
         <div className="space-y-2 border-t border-border/60 p-3 text-sm sm:pl-12">
           <p><b>1st low (oversold):</b> {day(a.low1_date)} — Fast {fmtIn(a.low1_red, 1)} (25 or below).</p>
           <p><b>2nd low (divergence):</b> {day(a.low2_date)} — the price went lower, but Fast held higher at {fmtIn(a.low2_red, 1)}.</p>
+          {a.gf_rsi != null && <p><b>Grandfather</b> (monthly RSI 9, closed month, on the signal day): {fmtIn(a.gf_rsi, 1)}. <span className="text-muted-foreground">In the test: below 40 = +0.44R a trade (best), 40–60 = +0.30R, 60 or above = +0.12R (weakest).</span></p>}
           <p><b>Signal:</b> {day(a.date)} — Fast came out of the zone and Fast &gt; Signal &gt; Slow, while the close {rs(a.price)} was still below the 200 EMA {rs(a.kiss_line)}.</p>
           <div className="rounded-xl bg-muted/60 p-2.5">
             <p className="text-muted-foreground">Stop = the panic low {rs(a.stop)} (lowest low from the 1st low to the signal). Targets 1:3 {rs(a.t3)} · 1:5 {rs(a.t5)}. Small quantity (33%) — the main trend is still down.</p>
@@ -100,27 +102,10 @@ export function EarlyReversal({ className }) {
       </div>
       <p className="mt-2 text-sm text-muted-foreground">Daily chart, scanned once a day after the close together with the Trend Pullback scan. Stop = the panic low, targets 1:3 and 1:5, quantity 33%. <b>{REV_TEST}</b></p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm">
-        <span className="mr-auto">
-          {scan.building ? `Scanning ${scan.done} of ${scan.total || '…'}…`
-            : !r.ready && scan.builtAt ? `Last scan ${scan.builtAt} IST ran before Early Reversal was added — press Scan now.`
-            : scan.builtAt ? `Last scan ${scan.builtAt} IST · ${base.length} ${r.what}` : 'Not scanned yet.'}
-        </span>
-        <Button variant="outline" size="sm" onClick={scan.scan} disabled={scan.building}>
-          {scan.building ? <Loader2 className="animate-spin" /> : <RefreshCw />}Scan now
-        </Button>
-      </div>
-      {(scan.note || scan.error) && <p className="mt-2 text-sm text-warning">{scan.note || scan.error}</p>}
+      <ScanNowBar scan={scan} text={!r.ready && scan.builtAt ? `Last scan ${scan.builtAt} IST ran before Early Reversal was added — press Scan now.`
+        : scan.builtAt ? `Last scan ${scan.builtAt} IST · ${base.length} ${r.what}` : 'Not scanned yet.'} />
 
-      <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Status">
-        {REV_FILTERS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={f.status === k} type="button" onClick={() => set('status')(k)}
-            className={cn('rounded-full border px-3 py-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              f.status === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
-            {label} <span className="tabular-nums opacity-70">{r.counts[k] ?? 0}</span>
-          </button>
-        ))}
-      </div>
+      <FilterChips items={REV_FILTERS} value={f.status} onChange={set('status')} counts={r.counts} />
       <p className="mt-2 text-xs text-muted-foreground">“New” = signal in the last 5 trading days and still running. A signal stays on the list for 20 trading days to show whether the target or the stop was hit.</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">

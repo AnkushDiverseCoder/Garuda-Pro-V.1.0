@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { Alert } from '@/components/ui'
 import { PartSection } from '@/components/common'
 import { useQualityList } from '@/hooks/useQualityList'
-import { AnalysisSteps, EarlyReversal, EntryScan, EntryScore, MyStocks, Part2Choice, QualityChanges, QualityList } from '@/widgets'
+import { AnalysisSteps, EarlyReversal, EntryScan, EntryScore, FamilyAgrees, MyStocks, Part2Choice, QualityChanges, QualityList } from '@/widgets'
 
 /* Analysis → My Analysis (owner, 13 Dec 2026). Layout only.
    Part 1: NIFTY 500 → 6 company checks → Strong company / Watchlist / Avoid,
@@ -11,7 +11,7 @@ import { AnalysisSteps, EarlyReversal, EntryScan, EntryScore, MyStocks, Part2Cho
    Part 2: the owner's H_M entry scan on the Strong list — ON TRIAL (13 Dec 2026);
    remove = delete the <EntryScan /> line (see backend/entry_scan.py).
    Part 2 offers a choice of scan (owner, 20 Dec 2026): ① Trend Pullback (the entry scan above),
-   ② Early Reversal (backend/reversal_scan.py), ③ Family Agrees (coming soon). ?p2=trend|reversal;
+   ② Early Reversal (backend/reversal_scan.py), ③ Family Agrees (backend/family_scan.py). ?p2=trend|reversal|family;
    the last choice is remembered on this device.
    Part 3: My Stocks — what I bought, with the next step after each close (18 Dec 2026).
    ?g=investable|watch|avoid|stars|all opens that group. */
@@ -25,7 +25,7 @@ const CHECKS = [
 ]
 
 const P2KEY = 'garuda:part2-choice'
-const P2 = ['trend', 'reversal']
+const P2 = ['trend', 'reversal', 'family']
 
 export default function MyAnalysis() {
   const [params, setParams] = useSearchParams()
@@ -77,7 +77,9 @@ export default function MyAnalysis() {
       </PartSection>
       <PartSection n={2} id="part2" tone="violet" title="When to buy" sub="pick a scan — it runs on the Strong list or your stars">
         <Part2Choice value={p2} onChange={pickP2} />
-        {p2 === 'reversal' ? <><EarlyReversal /><EntryScore reversal /></> : <><EntryScan /><EntryScore /></>}
+        {p2 === 'reversal' ? <><EarlyReversal /><EntryScore kind="reversal" /></>
+          : p2 === 'family' ? <><FamilyAgrees /><EntryScore kind="family" /></>
+          : <><EntryScan /><EntryScore /></>}
       </PartSection>
       <PartSection n={3} id="part3" tone="amber" title="My stocks" sub="one clear next step for every stock you bought">
         <MyStocks />

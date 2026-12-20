@@ -48,6 +48,7 @@ import market_hours as mh
 import ipo_list
 import quality_list
 import reversal_scan  # Part 2 choice "Early Reversal" — ON TRIAL (see reversal_scan.py)
+import family_scan  # Part 2 choice "Family Agrees" — ON TRIAL (see family_scan.py)
 
 VERSION = 2
 _DIR = Path(config.data_path("entry_scan_daily"))
@@ -524,6 +525,7 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
         market = _market()
         live = _score_read() if key == "daily" else None   # the live score follows the shared scan only
         rlive = reversal_scan.score_read() if key == "daily" else None   # Early Reversal live score
+        flive = family_scan.score_read() if key == "daily" else None     # Family Agrees live score
         out, failed = [], []
         for r in stocks:
             sym = r["symbol"]
@@ -542,6 +544,20 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                         res["rev"] = reversal_scan.check(D)   # Early Reversal (reversal_scan.py)
                     except Exception:
                         res["rev"] = None
+                    if res["rev"]:
+                        try:   # the Grandfather (closed monthly RSI 9) on the signal day — information badge
+                            res["rev"]["gf_rsi"] = family_scan.gf_at(D, M, res["rev"]["date"])
+                        except Exception:
+                            pass
+                    try:
+                        res["gfs"] = family_scan.check(D, W, M)   # Family Agrees, RSI 9 and 14 (family_scan.py)
+                    except Exception:
+                        res["gfs"] = None
+                    if flive is not None:
+                        try:
+                            family_scan.score_update(flive, sym, r.get("company"), D, W, res["gfs"])
+                        except Exception:
+                            pass
                     if rlive is not None:
                         try:
                             reversal_scan.score_update(rlive, sym, r.get("company"), D, res["rev"])
@@ -580,6 +596,13 @@ def _build(group: str, uid: str, key: str = "", stars: list | None = None):
                 except Exception:
                     pass
             reversal_scan.score_write(rlive)
+            for sym in sorted(family_scan.open_symbols(flive) - {o["symbol"] for o in out}):
+                try:
+                    D = _closed_daily(_daily(sym, kite.get_token(sym)))
+                    family_scan.score_update(flive, sym, None, D, _group(D, "W"), None)
+                except Exception:
+                    pass
+            family_scan.score_write(flive)
             live["updated"] = mh.stamp("%d %b %Y %H:%M")
             _SCORE.parent.mkdir(parents=True, exist_ok=True)
             tmp = _SCORE.with_suffix(".tmp")

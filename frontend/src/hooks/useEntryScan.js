@@ -27,13 +27,19 @@ export const ALL_PAIRS = [
     tested: 'NOT tested — taken off the Part 2 scan.', test: null, retired: true },
   /* Part 2 choice ② Early Reversal (owner, 20 Dec 2026; backend/reversal_scan.py) — its own screen,
      listed here so Part 3 knows its labels; not one of the Trend Pullback timeframe tabs. */
-  { key: 'rev', group: 'daily', label: 'Early Reversal', tf: 'Daily chart', hi: 'Daily', lo: 'Daily', unit: 'day', tvTf: 'daily', reversal: true,
+  { key: 'rev', group: 'daily', label: 'Early Reversal', tf: 'Daily chart', hi: 'Daily', lo: 'Daily', unit: 'day', tvTf: 'daily', own: true,
     note: 'Price still falling, the daily chart shows a possible turn up. Small quantity (33%), stop below the panic low.',
     tested: 'Tested 2012–2026 on the Strong list (daily chart): 3,146 trades, 38% won, +0.41R a trade at the 1:3 target (+0.52R at 1:5), typical hold 15 days.',
     score: { trades: 3146, won: 38, r: 0.41 } },
+  /* Part 2 choice ③ Family Agrees (owner, 20 Dec 2026; backend/family_scan.py): Grandfather = monthly RSI,
+     Father = weekly RSI, Son = daily RSI; exit when the Father falls below 60. */
+  { key: 'gfs', group: 'daily', label: 'Family Agrees', tf: 'Monthly · Weekly · Daily RSI', hi: 'Weekly', lo: 'Daily', unit: 'day', tvTf: 'daily', own: true,
+    note: 'Grandfather (monthly) and Father (weekly) RSI at 60 or above; the Son (daily) gives the entry.',
+    tested: 'Tested 2017–2026 on the Strong list (RSI 9): dip buy +1.05R a trade (1,278 trades, 30% won), momentum buy +0.89R (2,662, 35%).' },
 ]
-export const ENTRY_PAIRS = ALL_PAIRS.filter((p) => !p.retired && !p.reversal)
+export const ENTRY_PAIRS = ALL_PAIRS.filter((p) => !p.retired && !p.own)
 export const REV_PAIR = ALL_PAIRS.find((p) => p.key === 'rev')
+export const GFS_PAIR = ALL_PAIRS.find((p) => p.key === 'gfs')
 
 /* Test result for one entry type (backtests/myanalysis_bt/part2_refine_bt.py, Strong list,
    2014 → Oct 2026, the live exit rules). R = the money risked on the trade (buy − stop). */

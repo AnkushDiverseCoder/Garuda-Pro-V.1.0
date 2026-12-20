@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, Switch, Textarea } from '@/components/ui'
-import { ENTRY_PAIRS, REV_PAIR } from '@/hooks/useEntryScan'
+import { ENTRY_PAIRS, GFS_PAIR, REV_PAIR } from '@/hooks/useEntryScan'
 import { saveMyStock, suggestStop } from '@/hooks/useMyStocks'
 
 /* Add a bought stock to My Analysis → Part 3, or edit one.
@@ -26,7 +26,7 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
       symbol: s.symbol || '', pair: s.pair || (s.old ? 'mw' : 'wd'), kind: s.kind || '', buy_date: (s.buy_date || today()).slice(0, 10),
       price: s.price != null ? String(Math.round(s.price * 100) / 100) : '', qty: s.qty != null ? String(s.qty) : '',
       stop: s.stop != null ? String(Math.round(s.stop * 100) / 100) : '', note: s.note || '',
-      old: !!s.old, funding: s.funding || 'cash', addon: !!s.addon,
+      old: !!s.old, funding: s.funding || 'cash', addon: !!s.addon, rsi: s.rsi || 9,
     })
     setErr(''); setHint(null)
   }, [open, edit, start])
@@ -46,7 +46,7 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
     if (!f.old && stop >= price) return setErr('The stop must be below your buy price.')
     if (f.old && hint?.found && stop >= hint.close) return setErr(`The stop must be below today's price ${rs(hint.close)}.`)
     setBusy(true); setErr('')
-    const body = { ...f, symbol: f.symbol.trim().toUpperCase(), price, qty, stop }
+    const body = { ...f, symbol: f.symbol.trim().toUpperCase(), price, qty, stop, rsi: Number(f.rsi) === 14 ? 14 : 9 }
     if (start?.buy_date && start.buy_date.length > 10 && body.buy_date === start.buy_date.slice(0, 10)) body.buy_date = start.buy_date
     const res = await saveMyStock(body, edit?.id)
     setBusy(false)
@@ -73,8 +73,14 @@ export function MyStockDialog({ open, onOpenChange, start, edit, onSaved }) {
           <div className="col-span-2 space-y-1 sm:col-span-1">
             <Label htmlFor="ms-pair">Which timeframe pair guides it</Label>
             <Select id="ms-pair" value={f.pair || 'wd'} onChange={set('pair')} className="w-full">
-              {[...ENTRY_PAIRS, REV_PAIR].map((p) => <option key={p.key} value={p.key}>{p.label} · {p.tf}</option>)}
+              {[...ENTRY_PAIRS, REV_PAIR, GFS_PAIR].map((p) => <option key={p.key} value={p.key}>{p.label} · {p.tf}</option>)}
             </Select>
+            {f.pair === 'gfs' && (
+              <Select aria-label="RSI setting" value={String(f.rsi || 9)} onChange={set('rsi')} className="mt-1 w-full">
+                <option value="9">RSI 9 (default)</option>
+                <option value="14">RSI 14</option>
+              </Select>
+            )}
           </div>
           <div className="col-span-2 space-y-2 rounded-xl bg-muted/60 p-3">
             <Label className="flex items-center gap-2"><Switch checked={!!f.old} onCheckedChange={(v) => setF((o) => ({ ...o, old: v }))} />Old holding (bought earlier)</Label>

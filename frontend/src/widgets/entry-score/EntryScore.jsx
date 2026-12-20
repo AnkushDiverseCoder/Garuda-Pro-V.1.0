@@ -5,10 +5,11 @@ import { Badge, Button, Card, Skeleton } from '@/components/ui'
 import { fmtIn } from '@/components/common'
 import { ENTRY_PAIRS, REV_PAIR, TRACK, useEntryScore } from '@/hooks/useEntryScan'
 import { useReversalScore } from '@/hooks/useEarlyReversal'
+import { GFS_TEST, GFS_TRACK, useFamilyScore } from '@/hooks/useFamily'
 
 /* My Analysis → Part 2 live score (owner, 19 Dec 2026). Shows how the real signals since the start
    day are doing next to the tested numbers. Remove = delete this folder and its line in the page.
-   reversal = the Early Reversal scan's own score (owner, 20 Dec 2026), same card. */
+   kind = 'trend' (Trend Pullback) | 'reversal' (Early Reversal) | 'family' (Family Agrees, RSI 9 and 14) — same card. */
 const rs = (v) => (v == null ? '—' : `₹${fmtIn(v, 2)}`)
 const R = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtIn(v, 2)}R`)
 const day = (t) => (t ? new Date(`${t.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }) : '—')
@@ -16,8 +17,10 @@ const MIN = 30
 /* hidden by default (owner, 19 Dec 2026); "Show" is remembered on this device */
 const HKEY = 'garuda:live-score-shown'
 const shownAtStart = () => { try { return localStorage.getItem(HKEY) === '1' } catch { return false } }
-const TYPE = { pullback: 'Pullback', aggressive: 'Aggressive', small: 'Small (33%)', reversal: 'Reversal (33%)' }
-const TRACKS = { ...TRACK, time: { label: '120 days — closed', tone: 'muted' } }
+const TYPE = { pullback: 'Pullback', aggressive: 'Aggressive', small: 'Small (33%)', reversal: 'Reversal (33%)', dip: 'Dip buy', mom: 'Momentum buy' }
+const TRACKS = { ...TRACK, ...GFS_TRACK, time: { label: '120 days — closed', tone: 'muted' } }
+const FAMILY_PAIRS = [9, 14].map((n) => ({ key: `gfs${n}`, label: `Family Agrees RSI ${n}`, tf: n === 9 ? '(default)' : '', score: GFS_TEST[n].score }))
+const NAME = { trend: 'Entry', reversal: 'Early Reversal', family: 'Family Agrees' }
 
 function PairTile({ cfg, s }) {
   const t = cfg.score
@@ -38,11 +41,13 @@ function PairTile({ cfg, s }) {
   )
 }
 
-export function EntryScore({ reversal = false }) {
+export function EntryScore({ kind = 'trend' }) {
   const trend = useEntryScore()
   const rev = useReversalScore()
-  const sc = reversal ? { ...rev, signals: rev.signals.map((s) => ({ ...s, pair: 'rev', kind: 'reversal' })), sum: { rev: rev.sum } } : trend
-  const pairs = reversal ? [REV_PAIR] : ENTRY_PAIRS
+  const fam = useFamilyScore()
+  const sc = kind === 'reversal' ? { ...rev, signals: rev.signals.map((s) => ({ ...s, pair: 'rev', kind: 'reversal' })), sum: { rev: rev.sum } }
+    : kind === 'family' ? fam : trend
+  const pairs = kind === 'reversal' ? [REV_PAIR] : kind === 'family' ? FAMILY_PAIRS : ENTRY_PAIRS
   const [open, setOpen] = useState(false)
   const [shown, setShown] = useState(shownAtStart)
   const toggle = () => {
@@ -57,7 +62,7 @@ export function EntryScore({ reversal = false }) {
         <Gauge className="size-4 text-info" />
         <h3 className="text-base font-semibold">Live score</h3>
         <span className="text-xs text-muted-foreground">
-          every {reversal ? 'Early Reversal' : 'Entry'} signal of the Strong-list scan since {day(sc.since)}, followed to its exit{sc.updated && ` · updated ${sc.updated} IST`}
+          every {NAME[kind]} signal of the Strong-list scan since {day(sc.since)}, followed to its exit{sc.updated && ` · updated ${sc.updated} IST`}
         </span>
         <Button size="sm" variant="outline" className="ml-auto" onClick={toggle} aria-expanded={shown}>
           {shown ? <><EyeOff />Hide</> : <><Eye />Show</>}
@@ -70,7 +75,7 @@ export function EntryScore({ reversal = false }) {
           </div>
           <p className="text-xs text-muted-foreground">
             Written down automatically by the daily scan — nobody picks or drops a signal. R = the money at risk (buy − stop):
-            stop hit −1R, 1:5 target +5R, {reversal ? 'after 120 trading days' : 'an exit signal'} at that day’s closing price. Same rules as the test; the quantity does not change R.
+            stop hit −1R, 1:5 target +5R, {kind === 'reversal' ? 'after 120 trading days' : 'an exit signal'} at that day’s closing price. Same rules as the test; the quantity does not change R.
           </p>
           {sc.signals.length ? (
             <div>
@@ -106,7 +111,7 @@ export function EntryScore({ reversal = false }) {
               )}
             </div>
           ) : (
-            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm">No new {reversal ? 'Early Reversal' : 'Entry'} signal yet. The first one will appear here after a daily scan finds it.</p>
+            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm">No new {NAME[kind]} signal yet. The first one will appear here after a daily scan finds it.</p>
           )}
         </>
       )}

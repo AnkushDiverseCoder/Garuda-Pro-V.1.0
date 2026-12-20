@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui'
 import { useEntryScan } from '@/hooks/useEntryScan'
 import { useReversalCount } from '@/hooks/useEarlyReversal'
+import { useFamilyCount } from '@/hooks/useFamily'
 
 /* My Analysis → Part 2: pick one of the scans (owner, 20 Dec 2026). The scan below changes, the
    screen system stays the same. value / onChange come from the page. Each card shows its count of
@@ -12,17 +13,19 @@ export const PART2_CHOICES = [
     text: 'Buy a strong stock that is already going up, after a small dip.' },
   { key: 'reversal', n: 2, title: 'Early Reversal', icon: RotateCcw,
     text: 'Buy a strong stock that is still falling, when the daily chart shows a turn up. Small quantity.' },
-  { key: 'family', n: 3, title: 'Family Agrees', icon: Users, soon: true,
-    text: 'Coming soon.' },
+  { key: 'family', n: 3, title: 'Family Agrees', icon: Users,
+    text: 'Buy when the monthly and weekly RSI are strong and the daily RSI gives the entry. Full quantity.' },
 ]
 
 export function Part2Choice({ value, onChange, className }) {
   const s = useEntryScan('daily')
   const rev = useReversalCount()
+  const fam = useFamilyCount()
   const entries = s.rows.filter((x) => x.mw?.status === 'entry' || x.wd?.status === 'entry').length
   const count = {
     trend: s.rows.length ? `${entries} ENTRY now` : null,
     reversal: rev.ready ? `${rev.n} new` : s.rows.length ? 'after the next scan' : null,
+    family: fam.ready ? `${fam.n} buy` : s.rows.length ? 'after the next scan' : null,
   }
   return (
     <div role="tablist" aria-label="Part 2 scan" className={cn('grid grid-cols-1 gap-2 sm:grid-cols-3 lg:gap-3', className)}>

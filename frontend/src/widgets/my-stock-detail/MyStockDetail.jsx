@@ -412,7 +412,7 @@ export function MyStockDetail({ id, member = '' }) {
 
         {/* 3. momentum */}
         <Box title="Momentum">
-          {c.htf || (r.pair === 'rev' && c.ltf_lines) ? <>
+          {c.htf || ((r.pair === 'rev' || r.pair === 'gfs') && c.ltf_lines) ? <>
             {c.htf && <p><b>{p.hi}:</b> {c.htf_short ? 'not enough history' : HTF_WORDS[c.htf] || c.htf} — {lines(c.htf_lines)} <span className="text-muted-foreground">({dayText(c.htf_lines?.date)})</span></p>}
             <p><b>{p.lo}:</b> {lines(c.ltf_lines)} <span className="text-muted-foreground">({dayText(c.ltf_lines?.date)})</span></p>
             {c.htf && <p><b>Weekly trend:</b> {{ BULLISH: 'up', BEARISH: 'down', MIXED: 'mixed' }[c.weekly] || '—'}</p>}

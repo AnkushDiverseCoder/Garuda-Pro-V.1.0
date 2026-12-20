@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui'
 import { RISK_PCT, useCapital } from '@/hooks/useEntryScan'
 import { fmtIn } from './FlowBits'
 
-/* Pieces shared by every Part 2 scan screen (Trend Pullback, Early Reversal, later Family Agrees):
+/* Pieces shared by every Part 2 scan screen (Trend Pullback, Early Reversal, Family Agrees):
    the stock-list choice and the trading-capital box. Same look and same saved choice everywhere. */
 
 /* b = useScanBase() — Strong NIFTY 500 · Strong IPOs · ★ My stars (+ All / NIFTY 500 / IPOs inside stars) */
@@ -52,5 +54,35 @@ export function CapitalBox({ className }) {
           : `Type it once — each plan will then show how many shares to buy so a stop loses only ${RISK_PCT}%.`}
       </span>
     </label>
+  )
+}
+
+/* last scan line + "Scan now" (scan = useEntryScan / useScanBase().scan); text = what to show when not scanning */
+export function ScanNowBar({ scan, text, className }) {
+  return (
+    <>
+      <div className={cn('mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-muted/60 px-3 py-2 text-sm', className)}>
+        <span className="mr-auto">{scan.building ? `Scanning ${scan.done} of ${scan.total || '…'}…` : text}</span>
+        <Button variant="outline" size="sm" onClick={scan.scan} disabled={scan.building}>
+          {scan.building ? <Loader2 className="animate-spin" /> : <RefreshCw />}Scan now
+        </Button>
+      </div>
+      {(scan.note || scan.error) && <p className="mt-2 text-sm text-warning">{scan.note || scan.error}</p>}
+    </>
+  )
+}
+
+/* status filter chips: items = [[key, label]], counts = { key: n } */
+export function FilterChips({ items, value, onChange, counts = {}, label = 'Status', className }) {
+  return (
+    <div className={cn('mt-3 flex flex-wrap gap-2', className)} role="tablist" aria-label={label}>
+      {items.map(([k, text]) => (
+        <button key={k} role="tab" aria-selected={value === k} type="button" onClick={() => onChange(k)}
+          className={cn('rounded-full border px-3 py-1 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            value === k ? 'border-foreground bg-foreground text-background' : 'border-border bg-card hover:bg-muted/60')}>
+          {text} <span className="tabular-nums opacity-70">{counts[k] ?? 0}</span>
+        </button>
+      ))}
+    </div>
   )
 }

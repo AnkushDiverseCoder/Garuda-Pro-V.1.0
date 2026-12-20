@@ -5,6 +5,7 @@ how to remove it).
     POST /api/analysis/entry/scan?group=...    -> scan now with this user's Kite connection
     GET  /api/analysis/entry/score              -> live score of the signals since 19 Dec 2026
     GET  /api/analysis/entry/reversal-score     -> Early Reversal live score (reversal_scan.py)
+    GET  /api/analysis/entry/family-score       -> Family Agrees live score (family_scan.py)
     &scope=stars on both                        -> only my starred Part 1 stocks, kept for me alone
 """
 from fastapi import APIRouter, Request
@@ -42,6 +43,13 @@ def reversal_score():
     """Early Reversal live score: every signal of the shared scan since its start, followed to its exit."""
     import reversal_scan
     return reversal_scan.score()
+
+
+@router.get("/api/analysis/entry/family-score")
+def family_score():
+    """Family Agrees live score (RSI 9 and 14): every signal of the shared scan since its start."""
+    import family_scan
+    return family_scan.score()
 
 
 @router.post("/api/analysis/entry/scan")
