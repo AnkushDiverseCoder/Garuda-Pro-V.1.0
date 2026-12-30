@@ -25,6 +25,14 @@ export function useSectorRotation() {
   }
 }
 
+/* The strongest money-in and money-out sectors (dashboard card). Only sectors the
+   ladder itself marks MONEY IN / MONEY OUT, ordered by the 5-day move against NIFTY. */
+export function useSectorMoney(limit = 3) {
+  const { sectors, state, error, asOf } = useSectorRotation()
+  const pick = (flow, dir) => sectors.filter((s) => s.flow === flow).sort((a, b) => dir * (b.rs_5d - a.rs_5d)).slice(0, limit)
+  return { moneyIn: pick('in', 1), moneyOut: pick('out', -1), ready: sectors.length > 0, state, error, asOf }
+}
+
 /* One sector's stocks by today's change (refreshed every 15 s while open). */
 export function useSectorHeatmap(sectorKey) {
   const { connected } = useKiteStatus()

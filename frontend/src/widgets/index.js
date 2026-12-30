@@ -18,6 +18,7 @@ export * from './settings-account/PasswordCard'
 export * from './settings-account/AccountCard'
 export * from './settings-team/TeamTable'
 export * from './settings-security/StorageCard'
+export * from './sector-money/SectorMoney' // dashboard: top money-in / money-out sectors
 export * from './sector-podium/ActiveSectors'
 export * from './rotation-alerts/RotationAlerts'
 export * from './sector-ladder/SectorLadder'

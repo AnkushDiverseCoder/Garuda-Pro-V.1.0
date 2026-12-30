@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom'
 import { KiteLock, LiveBadge } from '@/components/common'
 import { useAuth } from '@/auth/AuthContext.jsx'
 import { useLiveState } from '@/hooks/useMarket'
-import { IndexStrip, IntradayFive, MarketPulse, MarketSession, MarketTrend, Motivation, PanchangStrip, PcrCard, ScanMonth, TodayScans, TopMovers } from '@/widgets'
+import { IndexStrip, IntradayFive, MarketPulse, MarketSession, MarketTrend, PanchangStrip, PcrCard, ScanMonth, SectorMoney, TodayScans, TopMovers } from '@/widgets'
 
 /* Overview — layout only. Every block is an independent widget (src/widgets).
    Live Zerodha data; until this user connects Zerodha the live area is
@@ -28,7 +28,7 @@ export default function Dashboard() {
         <TopMovers key={params.get('movers') || ''} className="lg:col-span-7 min-[1800px]:col-span-8"
           extraTabs={[{ value: 'intraday', label: 'Intraday 5', content: <IntradayFive /> }]}
           defaultTab={params.get('movers') === 'intraday' ? 'intraday' : 'gainers'} />
-        <Motivation className="lg:col-span-12 min-[1800px]:col-span-4" stackedClassName="min-[1800px]:flex-col" />
+        <SectorMoney className="lg:col-span-12 min-[1800px]:col-span-4" gridClassName="sm:grid-cols-2 min-[1800px]:grid-cols-1" />
       </div>
       </KiteLock>
       {/* the team's scans — read from saved reports, so shown even before Zerodha is connected */}

@@ -104,6 +104,7 @@ import session_info
 import notifications
 import sector_leaders
 import sector_rotation
+import threading
 import fii_flows
 import results_cal
 from sectors import SECTORS
@@ -730,6 +731,9 @@ def dashboard_summary():
 _NOT_CONNECTED = "Not connected to Zerodha Kite — open Settings and connect first."
 
 
+_sector_lock = threading.Lock()
+
+
 @app.get("/api/markets/sector-rotation")
 def markets_sector_rotation():
     """Every Nifty sector ranked vs NIFTY 50: returns, strength line, run age,
@@ -737,7 +741,8 @@ def markets_sector_rotation():
     if not kite.is_connected().get("connected"):
         return {"error": _NOT_CONNECTED}
     try:
-        return sector_rotation.snapshot()
+        with _sector_lock:   # shown on every dashboard: many people at once = one Zerodha fetch
+            return sector_rotation.snapshot()
     except Exception as e:
         return {"error": f"Could not build the sector rotation view: {e}"}
 
