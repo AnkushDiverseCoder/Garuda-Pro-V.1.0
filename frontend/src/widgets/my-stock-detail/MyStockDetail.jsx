@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, BookOpen, Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Alert, Badge, Button, Card, ColumnBars, MomentumLines, ShareStack, PayoffChart, PriceChart, RangeBar, Skeleton, TradeLadder } from '@/components/ui'
-import { MyStockDialog, OptionLegDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
+import { ActionBoard, MyStockDialog, OptionLegDialog, SignedNum, TvLink, fmtIn } from '@/components/common'
 import { HTF_WORDS, STEPS, dayText, deleteLeg, holdFacts, pairOf, stepNotes, useCompanyInfo, useCompanyMore, useMyStock, useStockChart, useStockOptions } from '@/hooks/useMyStocks'
+import { actionBoard } from '@/hooks/useActionBoard'
 
 /* My Analysis → Part 3: one bought stock — next step with Why and Learn, the trade plan,
    momentum, Fibonacci (information), Part 1 facts and the step history (owner, 18 Dec 2026). */
@@ -354,6 +355,8 @@ export function MyStockDetail({ id, member = '' }) {
   const { state, data, error } = useMyStock(id, member)
   const { info: company } = useCompanyInfo(data?.row?.symbol)
   const { state: moreState, more } = useCompanyMore(data?.row?.symbol)
+  const hasOptions = !!data?.row && !data.row.closed && !!(data.tags?.fno || data.row.legs?.length)
+  const { state: optState, data: opt } = useStockOptions(id, member, hasOptions)
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
@@ -363,6 +366,7 @@ export function MyStockDetail({ id, member = '' }) {
   const notes = stepNotes(r)
   const from = (v) => (c.close != null && v ? `${v >= c.close ? '+' : '−'}${fmtIn(Math.abs((v - c.close) / c.close * 100), 1)}% from close` : '')
   const f = c.fib
+  const board = actionBoard(data, opt, optState)
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -372,6 +376,10 @@ export function MyStockDetail({ id, member = '' }) {
         {data.mine && <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil />Edit</Button>}
       </div>
       <p className="-mt-2 text-sm text-muted-foreground">{q?.company || company?.name || r.company} · {p.label} {p.tf} · bought {fmtIn(r.qty)} on {dayText(r.buy_date)} at {rs(r.price)}{r.left !== r.qty && ` · ${fmtIn(r.left)} still held`}</p>
+
+      {board && <ActionBoard rows={board.rows} watch={board.watch}
+        note={board.asOf ? `rules after the close of ${dayText(board.asOf)}${board.fresh ? '' : ' — not updated today'}${r.ltp ? ` · price ${r.ltp_at}` : ''}` : ''}
+        footer="The same tested rules as the next step below, in one place. Options are optional and never needed to follow the plan." />}
 
       <ChartCard id={id} member={member} r={r} c={c} p={p} />
 
@@ -392,7 +400,7 @@ export function MyStockDetail({ id, member = '' }) {
         {!!notes.length && !r.closed && <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       </Card>
 
-      {(tg.fno || r.legs?.length > 0) && !r.closed && <OptionsBox id={id} member={member} r={r} mine={data.mine} />}
+      {hasOptions && <OptionsBox id={id} member={member} r={r} mine={data.mine} />}
 
       {!r.closed && r.addon_box && <AddOnBox a={r.addon_box} mine={data.mine} onBuy={() => setAdding(true)} />}
 

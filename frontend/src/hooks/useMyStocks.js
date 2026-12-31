@@ -184,8 +184,8 @@ export function useStockChart(id, member = '') {
 }
 
 /* Part 3B: option idea + my recorded option legs for one stock (live prices from Kite). */
-export function useStockOptions(id, member = '') {
-  const r = useShared(`analysis:mystock-opt:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}/options${member ? `?member=${encodeURIComponent(member)}` : ''}`))
+export function useStockOptions(id, member = '', enabled = true) {
+  const r = useShared(`analysis:mystock-opt:${id}:${member}`, () => req(`/api/analysis/mystocks/${id}/options${member ? `?member=${encodeURIComponent(member)}` : ''}`), { enabled })
   const d = r.data && !r.data._error && !r.data._offline ? r.data : null
   return { state: r.state, data: d, reload: r.reload }
 }

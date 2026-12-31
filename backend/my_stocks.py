@@ -519,11 +519,18 @@ def one(uid: str, sid: str) -> dict | None:
         note = tags.get("results_note", "")
     except Exception:
         tag, note = {}, ""
-    live = _quotes([row["symbol"]], uid)
-    held = sum(r["qty"] - sum(x["qty"] for x in r.get("sales", [])) for r in _read().get(uid, []) if r["symbol"] == row["symbol"])
+    mine = [r for r in _read().get(uid, []) if _open(r)]
+    live = _quotes(list(dict.fromkeys([row["symbol"]] + [r["symbol"] for r in mine])), uid)
+    held = sum(r["qty"] - sum(x["qty"] for x in r.get("sales", [])) for r in mine if r["symbol"] == row["symbol"])
     strong = _strong()
     ad = addons(_read().get(uid, []), strong)
-    return {"row": view(row, strong, live=live, addon=ad.get(row["id"])), "held_total": held, "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
+    # this stock's share of all bought stocks (the "What to do now" table: part profit)
+    val = {}
+    for r in mine:
+        val[r["symbol"]] = val.get(r["symbol"], 0) + view(r, strong, live=live)["value"]
+    tot, own = sum(val.values()), val.get(row["symbol"], 0)
+    share = {"stocks": len(val), "value": round(tot, 2), "stock_value": round(own, 2), "share": round(own / tot * 100, 1) if tot else None}
+    return {"row": view(row, strong, live=live, addon=ad.get(row["id"])), "held_total": held, "portfolio": share, "quality": q and {k: q.get(k) for k in ("grade", "score", "price_tag", "industry", "company")},
             "tags": tag, "results_note": note}
 
 

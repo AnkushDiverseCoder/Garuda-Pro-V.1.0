@@ -125,6 +125,9 @@ def idea(login: str, row: dict, held: int, results: str | None) -> dict:
     leg = lambda s, t, side: {"type": t, "side": side, "strike": s["strike"],
                               "price": s[t]["bid"] if side == "sell" else s[t]["ask"], "oi": s[t]["oi"]}
     qty = out["qty"]
+    # always priced for the "What to do now" table, even when no idea is suggested today
+    out["protect"] = leg(put_at_stop, "PE", "buy") if put_at_stop else None
+    out["income"] = leg(call, "CE", "sell") if call else None
     ideas = []
     if kind == "call" and call:
         L = leg(call, "CE", "sell")
