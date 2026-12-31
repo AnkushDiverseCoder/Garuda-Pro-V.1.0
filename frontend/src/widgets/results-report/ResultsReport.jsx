@@ -80,6 +80,17 @@ export function ResultsReport({ query, summary: s, items = [], people = [], clas
         <h2 className="mb-1 text-base font-bold">The answer in one paragraph</h2>
         <p className="leading-relaxed">{para}</p>
       </section>
+      {s.safety && (
+        <section className="avoid-break">
+          <h2 className="mb-1 text-base font-bold">Does the safety exit help?</h2>
+          <p className="leading-relaxed">
+            The safety exit (the spot invalidation level) closed {s.safety.fired} trade{s.safety.fired === 1 ? '' : 's'}: it saved money {s.safety.saved} time{s.safety.saved === 1 ? '' : 's'} and cost money {s.safety.cost} time{s.safety.cost === 1 ? '' : 's'}.
+            {' '}Over the same {s.safety.trades} trades, the net is <b className={tone(s.safety.with)}>{rs(s.safety.with)}</b> with it and <b className={tone(s.safety.without)}>{rs(s.safety.without)}</b> without it.
+            {s.safety.missing > 0 && ` ${s.safety.missing} older safety-exit trade${s.safety.missing === 1 ? ' is' : 's are'} left out because the prices are no longer available.`}
+            {s.safety.trades < 50 && ' Wait for about 50 trades before changing any rule.'}
+          </p>
+        </section>
+      )}
       <section className="avoid-break space-y-1 text-xs text-muted-foreground">
         <h2 className="text-base font-bold text-foreground">How each result is checked</h2>
         <p><b className="text-foreground">Entry:</b> the report's own entry price, from the first full 5-minute candle after the scan time.</p>
@@ -110,7 +121,8 @@ export function ResultsReport({ query, summary: s, items = [], people = [], clas
                   <td className="tabular-nums">{x?.entry ?? t.entry_premium ?? t.net_credit ?? '—'}</td>
                   <td className="tabular-nums">{t.stop_loss ?? '—'} / {t.target ?? '—'}</td>
                   <td><b className={x?.status === 'win' ? 'text-success' : x?.status === 'loss' ? 'text-danger' : ''}>{x ? (x.status === 'win' || x.status === 'loss' || x.status === 'flat' ? `${x.label} — ${x.how}` : x.label) : 'Not checked yet'}</b>
-                    {x && !['win', 'loss', 'flat'].includes(x.status) && <span className="block text-muted-foreground">{x.how}</span>}</td>
+                    {x && !['win', 'loss', 'flat'].includes(x.status) && <span className="block text-muted-foreground">{x.how}</span>}
+                    {x?.plain && <span className="block text-muted-foreground">Without the safety exit: {x.plain.how} at {x.plain.exit_time}, <b className={tone(x.plain.pnl_inr)}>{rs(x.plain.pnl_inr)}</b></span>}</td>
                   <td className="whitespace-nowrap tabular-nums">{x?.exit_time ? `${x.exit_time} @ ${x.exit}` : '—'}</td>
                   <td className={cn('text-right font-bold tabular-nums', tone(x?.pnl_inr))}>{x?.pnl_inr != null ? rs(x.pnl_inr) : '—'}</td>
                 </tr>

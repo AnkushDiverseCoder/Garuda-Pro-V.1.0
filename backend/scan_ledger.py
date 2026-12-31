@@ -80,8 +80,25 @@ def row(r: dict, names: dict) -> dict:
         "Exit price": _f((m.get("result") or {}).get("exit")),
         "P&L points": _f((m.get("result") or {}).get("points")),
         "P&L ₹": _f((m.get("result") or {}).get("pnl_inr")),
+        "Without safety exit": ((m.get("result") or {}).get("plain") or {}).get("how") or "",
+        "Without safety exit ₹": _f(((m.get("result") or {}).get("plain") or {}).get("pnl_inr")),
         "Report id": r.get("id"),
     }
+
+
+def _safety(rows: list[dict]) -> dict | None:
+    """Does the safety exit (spot invalidation) save money? Every checked trade counted both ways."""
+    done = [x for x in rows if x["Result"] in ("Won", "Lost", "Flat")]
+    fired = [x for x in done if x["How it ended"] == "Invalidation exit"]
+    both = [x for x in fired if x["Without safety exit ₹"] is not None]
+    if not both:
+        return None
+    used = [x for x in done if x not in fired] + both
+    alt = lambda x: x["Without safety exit ₹"] if x in both else (x["P&L ₹"] or 0)
+    diff = [(x["P&L ₹"] or 0) - x["Without safety exit ₹"] for x in both]
+    return {"trades": len(used), "fired": len(both), "missing": len(fired) - len(both),
+            "with": round(sum(x["P&L ₹"] or 0 for x in used)), "without": round(sum(alt(x) for x in used)),
+            "saved": sum(1 for d in diff if d > 0), "cost": sum(1 for d in diff if d < 0)}
 
 
 def summary(rows: list[dict]) -> dict:
@@ -121,6 +138,7 @@ def summary(rows: list[dict]) -> dict:
             "avg_win": round(gain / len(won)) if won else None, "avg_loss": round(pain / len(lost)) if lost else None,
             "win_loss_size": round((gain / len(won)) / (pain / len(lost)), 2) if won and lost and pain else None,
             "profit_factor": round(gain / pain, 2) if pain else None,
+            "safety": _safety(rows),
             "by": {"instrument": group("Instrument"), "scan": group("Scan"), "decision": group("Decision"), "member": group("Run by")}}
 
 
@@ -144,7 +162,7 @@ def workbook(rows: list[dict], title: str) -> bytes:
         cell = ws.cell(row=3, column=c)
         cell.font, cell.fill = Font(bold=True, color="FFFFFF"), ink
         cell.alignment = Alignment(vertical="center", wrap_text=True)
-    money = {"Risk ₹", "Reward ₹", "P&L ₹"}
+    money = {"Risk ₹", "Reward ₹", "P&L ₹", "Without safety exit ₹"}
     for x in rows:
         ws.append([x[k] for k in cols])
         i = ws.max_row
@@ -159,7 +177,7 @@ def workbook(rows: list[dict], title: str) -> bytes:
                 cell.font = Font(bold=True, color="1A7F37" if x[k] == "Won" else "C62828")
             if k == "Decision" and x[k] and "NO TRADE" not in x[k]:
                 cell.fill, cell.font = butter, Font(bold=True)
-    widths = {"Why": 60, "How it ended": 34, "Result": 14, "Legs": 26, "Invalidation": 26, "Instrument": 14, "Run by": 14, "Decision": 16, "Report id": 14}
+    widths = {"Why": 60, "How it ended": 34, "Without safety exit": 20, "Without safety exit ₹": 16, "Result": 14, "Legs": 26, "Invalidation": 26, "Instrument": 14, "Run by": 14, "Decision": 16, "Report id": 14}
     for c, k in enumerate(cols, 1):
         ws.column_dimensions[get_column_letter(c)].width = widths.get(k, max(10, len(k) + 2))
     ws.freeze_panes = "C4"
@@ -176,6 +194,11 @@ def workbook(rows: list[dict], title: str) -> bytes:
                  ("Average loss ₹", s["avg_loss"]), ("Profit factor", s["profit_factor"]),
                  ("Trades not checked", s["unchecked"])):
         sm.append([k, v])
+    if s["safety"]:
+        for k, v in (("Safety exit closed the trade", s["safety"]["fired"]), ("Net P&L ₹ with the safety exit", s["safety"]["with"]),
+                     ("Net P&L ₹ without it", s["safety"]["without"]), ("Times it saved money", s["safety"]["saved"]),
+                     ("Times it cost money", s["safety"]["cost"])):
+            sm.append([k, v])
     sm.append([])
     for head, d in (("By instrument", s["by_instrument"]), ("By decision", s["by_decision"])):
         sm.append([head, "Scans"])

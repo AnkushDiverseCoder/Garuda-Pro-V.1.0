@@ -133,7 +133,7 @@ export function ScanAnalysis({ people = [], onSearch, items = [], summary, state
                       <TD className={cn('font-bold', d.includes('NO TRADE') && 'text-muted-foreground')}>{d}</TD>
                       <TD className="tabular-nums">{m.spot != null ? Number(m.spot).toLocaleString('en-IN') : '—'}</TD>
                       <TD>{r.user_name}</TD>
-                      <TD>{(() => { const x = m.result; const [l, c] = RES[x?.status] || ['Not checked', 'text-muted-foreground']; return <span title={x?.how || ''}><b className={c}>{l}</b>{x?.how && ['win', 'loss', 'flat'].includes(x.status) && <span className="block text-xs text-muted-foreground">{x.how} · {x.exit_time}</span>}</span> })()}</TD>
+                      <TD>{(() => { const x = m.result; const [l, c] = RES[x?.status] || ['Not checked', 'text-muted-foreground']; return <span title={x?.how || ''}><b className={c}>{l}</b>{x?.how && ['win', 'loss', 'flat'].includes(x.status) && <span className="block text-xs text-muted-foreground">{x.how} · {x.exit_time}</span>}{x?.plain && <span className="block text-xs text-muted-foreground">Without safety exit: {x.plain.how}, <b className={x.plain.pnl_inr > 0 ? 'text-success' : x.plain.pnl_inr < 0 ? 'text-danger' : ''}>{rs(x.plain.pnl_inr)}</b></span>}</span> })()}</TD>
                       <TD className={cn('text-right font-bold tabular-nums', m.result?.pnl_inr > 0 ? 'text-success' : m.result?.pnl_inr < 0 ? 'text-danger' : '')}>{m.result?.pnl_inr != null ? rs(m.result.pnl_inr) : '—'}</TD>
                     </TR>
                   )

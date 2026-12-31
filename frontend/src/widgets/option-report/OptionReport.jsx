@@ -122,6 +122,17 @@ export function OptionReport({ result, className, actions, autoPrint = false, sh
                 <span className={cn('text-lg font-bold tabular-nums', won && 'text-success', lost && 'text-danger')}>{x.pnl_inr > 0 ? '+' : x.pnl_inr < 0 ? '−' : ''}₹{Math.abs(x.pnl_inr || 0).toLocaleString('en-IN')}</span>
               </div>
             )}
+            {x.plain && (
+              <div className="w-full space-y-1.5 border-t border-border pt-3 text-sm">
+                <p>The line above follows the report's safety exit: leave when the spot goes {x.safety?.way || 'past'} <b className="tabular-nums">{x.safety?.level != null ? Number(x.safety.level).toLocaleString('en-IN') : 'the invalidation level'}</b>.</p>
+                <p className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+                  <span>Without the safety exit: <b className={cn(x.plain.status === 'win' && 'text-success', x.plain.status === 'loss' && 'text-danger')}>{x.plain.status === 'win' ? 'WON' : x.plain.status === 'loss' ? 'LOST' : 'Flat'} · {x.plain.how}</b></span>
+                  <span>Exit <b className="tabular-nums">{x.plain.exit}</b> at <b>{x.plain.exit_time}</b></span>
+                  <b className={cn('tabular-nums', x.plain.pnl_inr > 0 && 'text-success', x.plain.pnl_inr < 0 && 'text-danger')}>{x.plain.pnl_inr > 0 ? '+' : x.plain.pnl_inr < 0 ? '−' : ''}₹{Math.abs(x.plain.pnl_inr || 0).toLocaleString('en-IN')}</b>
+                </p>
+                <p className="text-xs text-muted-foreground">Only stop loss, target and time exit are used here. It is for learning; the main result and the hit ratio always follow the full plan.</p>
+              </div>
+            )}
           </section>
         )
       })()}

@@ -8,6 +8,8 @@ the REAL 5-minute option prices from Zerodha for that day:
   exits  = stop loss, target, spot invalidation level or time exit — whichever
            comes first. If a stop and a target fall inside the same candle we
            count the STOP (the careful answer).
+           When the spot level (the "safety exit") closes the trade, the result
+           without it — stop loss, target and time exit only — is kept too.
   P&L    = (exit − entry) × quantity, before brokerage and taxes.
 One option leg uses each candle's high and low. Spreads, straddles and iron
 flies are judged on the whole position's value at each candle's close.
@@ -210,69 +212,63 @@ def check(rec: dict) -> dict:
         return e if e is not None else s["first"]["open"]
 
     single = len(series) == 1 and series[0]["sign"] == 1
+    sells = not single and any(s["sign"] < 0 for s in series)
+
+    def broke(ts):
+        """The spot touched the report's invalidation level (the "safety exit") inside this candle."""
+        sp = spot_at.get(ts)
+        return bool(inval and sp and ((inval[0] == "above" and sp["high"] >= inval[1])
+                                      or (inval[0] == "below" and sp["low"] <= inval[1])))
+
     if single:
-        s = series[0]
-        entry = entry_of(s)
-        sl_ok = sl is not None and sl < entry
-        tg_ok = tg is not None and tg > entry
-        how, exit_px, exit_t = "Time exit", None, None
-        for ts in times:
-            c = s["by"][ts]
-            sp = spot_at.get(ts)
-            if sl_ok and c["low"] <= sl:
-                how, exit_px, exit_t = "Stop-loss hit", sl, ts
-                break
-            if inval and sp and ((inval[0] == "above" and sp["high"] >= inval[1]) or (inval[0] == "below" and sp["low"] <= inval[1])):
-                how, exit_px, exit_t = "Invalidation exit", c["close"], ts
-                break
-            if tg_ok and c["high"] >= tg:
-                how, exit_px, exit_t = "Target hit", tg, ts
-                break
-        if exit_px is None:
-            exit_t = times[-1]
-            exit_px = s["by"][exit_t]["close"]
-        pts = exit_px - entry
-        entry_show, exit_show = entry, exit_px
+        by = series[0]["by"]
+        start = entry_of(series[0])
+        val = lambda ts: by[ts]["close"]
     else:
         entry_net = sum(s["sign"] * entry_of(s) for s in series)
-        sells = any(s["sign"] < 0 for s in series)
         # long straddle: combined premium; hedged sale: cost to close
         val = (lambda ts: -sum(s["sign"] * s["by"][ts]["close"] for s in series)) if sells else \
               (lambda ts: sum(s["sign"] * s["by"][ts]["close"] for s in series))
         start = -entry_net if sells else entry_net
-        if sells:
-            sl_ok = sl is not None and sl > start
-            tg_ok = tg is not None and tg < start
-        else:
-            sl_ok = sl is not None and sl < start
-            tg_ok = tg is not None and tg > start
-        how, exit_v, exit_t = "Time exit", None, None
+    sl_ok = sl is not None and (sl > start if sells else sl < start)
+    tg_ok = tg is not None and (tg < start if sells else tg > start)
+
+    def play(safety: bool) -> dict:
+        """Replay the plan, with or without the safety exit."""
+        how, px, ts_ = "Time exit", None, None
         for ts in times:
-            v = val(ts)
-            sp = spot_at.get(ts)
-            hit_sl = sl_ok and (v >= sl if sells else v <= sl)
-            hit_tg = tg_ok and (v <= tg if sells else v >= tg)
+            if single:
+                hit_sl, hit_tg, at_sl, at_tg = sl_ok and by[ts]["low"] <= sl, tg_ok and by[ts]["high"] >= tg, sl, tg
+            else:
+                v = val(ts)
+                hit_sl = sl_ok and (v >= sl if sells else v <= sl)
+                hit_tg = tg_ok and (v <= tg if sells else v >= tg)
+                at_sl = at_tg = v
             if hit_sl:
-                how, exit_v, exit_t = "Stop-loss hit", v, ts
+                how, px, ts_ = "Stop-loss hit", at_sl, ts
+            elif safety and broke(ts):
+                how, px, ts_ = "Invalidation exit", val(ts), ts
+            elif hit_tg:
+                how, px, ts_ = "Target hit", at_tg, ts
+            if ts_:
                 break
-            if inval and sp and ((inval[0] == "above" and sp["high"] >= inval[1]) or (inval[0] == "below" and sp["low"] <= inval[1])):
-                how, exit_v, exit_t = "Invalidation exit", v, ts
-                break
-            if hit_tg:
-                how, exit_v, exit_t = "Target hit", v, ts
-                break
-        if exit_v is None:
-            exit_t = times[-1]
-            exit_v = val(exit_t)
-        pts = (start - exit_v) if sells else (exit_v - start)
-        entry_show, exit_show = start, exit_v
-    pnl = round(pts * qty)
-    shown = exit_t + datetime.timedelta(minutes=5) if how == "Time exit" else exit_t   # a time exit is at the candle's close
-    return {**base, "status": "win" if pnl > 0 else "loss" if pnl < 0 else "flat", "how": how,
-            "entry": round(entry_show, 2), "exit": round(exit_show, 2), "exit_time": _when(shown),
-            "points": round(pts, 2), "quantity": qty, "pnl_inr": pnl,
-            "basis": "candle high/low" if single else "whole position at each 5-minute close",
-            "symbols": [s["sym"] for s in series]}
+        if ts_ is None:
+            ts_ = times[-1]
+            px = val(ts_)
+        pts = (start - px) if sells else (px - start)
+        pnl = round(pts * qty)
+        shown = ts_ + datetime.timedelta(minutes=5) if how == "Time exit" else ts_   # a time exit is at the candle's close
+        return {"status": "win" if pnl > 0 else "loss" if pnl < 0 else "flat", "how": how, "exit": round(px, 2),
+                "exit_time": _when(shown), "points": round(pts, 2), "pnl_inr": pnl}
+
+    res = {**base, **play(True), "entry": round(start, 2), "quantity": qty,
+           "basis": "candle high/low" if single else "whole position at each 5-minute close",
+           "symbols": [s["sym"] for s in series]}
+    if res["how"] == "Invalidation exit":
+        # owner, 31 Dec 2026: show both — the result above follows the safety exit, "plain" ignores it
+        res["safety"] = {"way": inval[0], "level": inval[1]}
+        res["plain"] = play(False)
+    return res
 
 
 # ---------------------------------------------------------------- many scans
@@ -283,8 +279,12 @@ def _due(rec, force):
     m = rec.get("meta") or {}
     if not m.get("side"):
         return False
-    st = (m.get("result") or {}).get("status")
-    return force or st not in _FINAL
+    res = m.get("result") or {}
+    if force or res.get("status") not in _FINAL:
+        return True
+    # an older safety-exit result without its second answer: fill it while the contract is still live
+    exp = str((m.get("chart") or {}).get("expiry") or m.get("expiry") or "")[:10]
+    return res.get("how") == "Invalidation exit" and "plain" not in res and exp >= mh.now_ist().date().isoformat()
 
 
 def run(start: str, end: str, force: bool = False, by: str = "auto") -> dict:
@@ -301,7 +301,11 @@ def run(start: str, end: str, force: bool = False, by: str = "auto") -> dict:
                 res = check(r)
             except Exception as e:
                 res = {"status": "pending", "how": f"Check failed: {str(e)[:120]}", "checked_at": mh.stamp()}
-            history.update_meta(r["id"], {"result": res})
+            old = ((r.get("meta") or {}).get("result") or {}).get("status")
+            if old in ("win", "loss", "flat") and res.get("status") not in ("win", "loss", "flat"):
+                res = None                       # prices are gone now: keep the result we already have
+            if res:
+                history.update_meta(r["id"], {"result": res})
             _job["done"] += 1
     finally:
         _job.update(running=False, finished=mh.stamp())
