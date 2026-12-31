@@ -61,7 +61,7 @@ export const STEPS = {
   exit_htf: {
     label: 'Exit — higher momentum below 50', tone: 'danger', action: true,
     why: (r, c, p) => `On ${dayText(c.step_date)} the ${p.hi.toLowerCase()} momentum Fast and Signal lines both fell below 50. The bigger trend has lost its strength. Exit, and use the money for a new Strong stock with an ENTRY in Part 2.`,
-    learn: 'Momentum below 50 means sellers now control the bigger timeframe. In the test this was the exit that kept the most profit. It is also the moment when a wave count is usually complete, so it is a good time to move to a fresh stock.',
+    learn: 'Momentum below 50 means sellers now control the bigger timeframe. In the test this was the exit that kept the most profit. It is a good time to move to a fresh stock.',
   },
   exit_trend: {
     label: 'Exit — weekly trend turned down', tone: 'danger', action: true,

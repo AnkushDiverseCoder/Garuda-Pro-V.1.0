@@ -357,6 +357,7 @@ export function MyStockDetail({ id, member = '' }) {
   const { state: moreState, more } = useCompanyMore(data?.row?.symbol)
   const hasOptions = !!data?.row && !data.row.closed && !!(data.tags?.fno || data.row.legs?.length)
   const { state: optState, data: opt } = useStockOptions(id, member, hasOptions)
+  const { data: chart } = useStockChart(id, member)
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   if (state === 'loading' && !data) return <Skeleton className="h-96 w-full rounded-2xl" />
@@ -366,7 +367,7 @@ export function MyStockDetail({ id, member = '' }) {
   const notes = stepNotes(r)
   const from = (v) => (c.close != null && v ? `${v >= c.close ? '+' : '−'}${fmtIn(Math.abs((v - c.close) / c.close * 100), 1)}% from close` : '')
   const f = c.fib
-  const board = actionBoard(data, opt, optState)
+  const board = actionBoard(data, opt, optState, { facts: chart?.facts, company, more, quality: q })
 
   return (
     <div className="space-y-4 lg:space-y-5">
@@ -379,7 +380,7 @@ export function MyStockDetail({ id, member = '' }) {
 
       {board && <ActionBoard rows={board.rows} watch={board.watch}
         note={board.asOf ? `rules after the close of ${dayText(board.asOf)}${board.fresh ? '' : ' — not updated today'}${r.ltp ? ` · price ${r.ltp_at}` : ''}` : ''}
-        footer="The same tested rules as the next step below, in one place. Options are optional and never needed to follow the plan." />}
+        footer="The action always comes from the tested rules (shield). EMA, RSI, Fibonacci, Elliott waves, company numbers and events explain it; they never change it. Elliott waves showed no steady edge in our test. Options are optional." />}
 
       <ChartCard id={id} member={member} r={r} c={c} p={p} />
 

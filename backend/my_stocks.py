@@ -46,6 +46,7 @@ import ipo_list
 import kite_client as kite
 import market_hours as mh
 import quality_list
+import stock_facts
 import reversal_scan
 import family_scan
 import secure_store as ss
@@ -296,7 +297,7 @@ def chart(uid: str, sid: str, viewer: str) -> dict:
     if not row:
         raise KeyError("not found")
     sym, pair = row["symbol"], row["pair"]
-    key = (sym, pair)
+    key = (sym, pair, row.get("rsi", 9) if pair == "gfs" else 14)
     hit = _charts.get(key)
     if hit and time.time() - hit[0] < 600:
         return hit[1]
@@ -318,6 +319,10 @@ def chart(uid: str, sid: str, viewer: str) -> dict:
                        for x in lo_rows[-keep:]],
            "momentum": [{"t": hi["t"][j][:10], "R": r1(hi["R"][j]), "G": r1(hi["G"][j]), "B": r1(hi["B"][j])}
                         for j in range(max(0, hi["n"] - 48), hi["n"])]}
+    try:
+        out["facts"] = stock_facts.facts(D, W, M, pair, key[2])   # reasons in the "What to do now" table
+    except Exception:
+        out["facts"] = None
     _charts[key] = (time.time(), out)
     return out
 
