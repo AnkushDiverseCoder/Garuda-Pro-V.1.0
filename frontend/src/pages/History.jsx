@@ -47,7 +47,7 @@ export default function History() {
       <div className="flex flex-wrap items-end justify-between gap-3">
        <div>
         <h1 className="text-2xl font-semibold tracking-tight">Scan History</h1>
-        <p className="text-sm text-muted-foreground">Every scan the team has run — open any report, or download its PDF.{user?.role === 'admin' ? ' As Admin you can also delete reports.' : ''}</p>
+        <p className="text-sm text-muted-foreground">Every scan the team has run — open any report, or download its PDF. Download PDF saves the whole list you see.{user?.role === 'admin' ? ' As Admin you can also delete reports.' : ''}</p>
        </div>
         {user?.role === 'admin' && <Button asChild variant="ink" size="sm"><Link to="/app/history/analysis"><BarChart3 />Scan Analysis — month / date range</Link></Button>}
       </div>

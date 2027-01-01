@@ -1,38 +1,21 @@
-import { Fragment, useMemo, useState } from 'react'
-import { CalendarDays, CheckCircle2, Clock3, ExternalLink, FileDown, Hourglass, Loader2, Target, Trash2, XCircle } from 'lucide-react'
+import { Fragment, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { CalendarDays, ExternalLink, FileDown, Loader2, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { pdfFileName, printElement } from '@/lib/pdf'
 import { Alert, Button, Card, Checkbox, SearchInput, Select, Skeleton, Table, TBody, TD, TH, THead, TR } from '@/components/ui'
+import { HistoryPrint } from './HistoryPrint'
+import { isTrade, monthName, outcome, rupees, SummaryTiles } from './parts'
 
 const INSTR = [['', 'All instruments'], ['NIFTY', 'Nifty50'], ['BANKNIFTY', 'BankNifty'], ['SENSEX', 'Sensex'], ['STOCK', 'Stocks (F&O)']]
-const monthName = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
-const rupees = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`
-const isTrade = (d) => !!d && !d.includes('NO TRADE')
-
-/* what happened to a scan: won / lost / waiting / none */
-function outcome(r) {
-  const m = r.meta || {}
-  const x = m.result
-  if (x?.status === 'win' || x?.status === 'loss') return { k: x.status, pnl: x.pnl_inr, how: x.how }
-  if (x) return { k: 'none', label: x.status === 'no-trade' ? 'No trade' : x.status === 'flat' ? 'Flat' : 'Not checked', how: x.how }
-  return isTrade(String(m.decision || '')) ? { k: 'wait' } : { k: 'none', label: '—' }
-}
 const EDGE = { win: 'border-l-success', loss: 'border-l-danger', wait: 'border-l-primary', none: 'border-l-border' }
-
-function Tile({ icon, label, value, note, tone }) {
-  return (
-    <div className={cn('min-w-0 rounded-2xl px-4 py-3', tone)}>
-      <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold uppercase tracking-wide text-foreground/70 [&_svg]:size-3.5">{icon}{label}</p>
-      <p className="mt-0.5 truncate text-2xl font-bold tabular-nums">{value}</p>
-      {note && <p className="truncate text-xs text-foreground/70">{note}</p>}
-    </div>
-  )
-}
 
 /* The team's saved scans with filters. Props:
    items, months, members, month, onMonth, onOpen(item), onPdf(item),
    canDelete (Admin), onDelete(ids) → Promise, state, error.
    Light Pro look (owner, 12 Dec 2026): summary tiles, rows grouped by day,
-   a coloured edge per result (won green / lost red / waiting butter). */
+   a coloured edge per result (won green / lost red / waiting butter).
+   Download PDF (owner, 1 Jan 2027): the scans shown now, with the same filters. */
 export function HistoryList({ items = [], months = [], members = [], month, onMonth, onOpen, onPdf, canDelete = false, onDelete, state, error, className }) {
   const [side, setSide] = useState('')
   const [instr, setInstr] = useState('')
@@ -42,6 +25,9 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
   const [picked, setPicked] = useState([])
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [printing, setPrinting] = useState(false)
+  const [blocked, setBlocked] = useState(false)
+  const paper = useRef(null)
 
   const rows = useMemo(() => items.filter((r) => {
     const m = r.meta || {}
@@ -88,16 +74,24 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
   const del = async () => { setBusy(true); await onDelete?.(sel); setBusy(false); setPicked([]); setConfirm(false) }
   const cols = canDelete ? 9 : 8
 
+  const filters = [
+    side === 'buying' ? 'Buying' : side === 'selling' ? 'Selling' : 'Buying + Selling',
+    month ? monthName(month) : 'Every month',
+    INSTR.find(([v]) => v === instr)?.[1],
+    member || 'Every member',
+    dec === 'trade' ? 'Trades only' : dec === 'none' ? 'No trade only' : 'Any decision',
+    q && `Search: ${q}`,
+  ].filter(Boolean)
+  const downloadList = () => {
+    flushSync(() => setPrinting(true))             // draw the paper version now, so the print window opens on this click
+    const name = pdfFileName('Scan History', side && filters[0], month ? monthName(month).replace(' ', '') : 'All', instr && filters[2].replace(/\s+/g, ''), member)
+    setBlocked(!printElement(`Scan History · ${filters[1]}`, paper.current, name))
+    setPrinting(false)
+  }
+
   return (
     <div className={cn('space-y-4 lg:space-y-5', className)}>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Tile icon={<CalendarDays />} label="Reports" value={rows.length} note={month ? monthName(month) : 'every month'} tone="bg-sand-soft" />
-        <Tile icon={<Target />} label="Trade calls" value={sum.trades} note={`${sum.none} said no trade`} tone="bg-primary-soft" />
-        <Tile icon={<CheckCircle2 />} label="Won" value={sum.win} note="target or exit in profit" tone="bg-success-soft" />
-        <Tile icon={<XCircle />} label="Lost" value={sum.loss} note="stop loss or exit in loss" tone="bg-danger-soft" />
-        <Tile icon={<Hourglass />} label="Hit ratio" value={sum.hit != null ? `${sum.hit}%` : '—'} note={sum.wait ? `${sum.wait} waiting for 15:45 check` : 'of checked trade calls'} tone="bg-coral-soft" />
-        <Tile icon={<Clock3 />} label="Net result" value={sum.win + sum.loss ? rupees(sum.pnl) : '—'} note="per the evening check" tone={sum.pnl > 0 ? 'bg-success-soft' : sum.pnl < 0 ? 'bg-danger-soft' : 'bg-muted'} />
-      </div>
+      <SummaryTiles count={rows.length} month={month} sum={sum} className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6" />
 
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-sand-soft/70 p-2.5">
@@ -129,17 +123,19 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
           <span className="flex items-center gap-1.5"><i className="h-3 w-1 rounded bg-success" />won</span>
           <span className="flex items-center gap-1.5"><i className="h-3 w-1 rounded bg-danger" />lost</span>
           <span className="flex items-center gap-1.5"><i className="h-3 w-1 rounded bg-primary" />waiting for the evening check</span>
+          <Button size="sm" variant="outline" className="ml-auto" onClick={downloadList} disabled={!rows.length || state === 'loading'}><FileDown />Download PDF</Button>
           {canDelete && sel.length > 0 && (confirm ? (
-            <span className="ml-auto flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-foreground">Delete {sel.length} report{sel.length > 1 ? 's' : ''} for everyone? This cannot be undone.</span>
               <Button size="sm" variant="danger" onClick={del} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Trash2 />}Yes, delete</Button>
               <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>Cancel</Button>
             </span>
           ) : (
-            <Button size="sm" variant="outline" className="ml-auto" onClick={() => setConfirm(true)}><Trash2 />Delete {sel.length} selected</Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirm(true)}><Trash2 />Delete {sel.length} selected</Button>
           ))}
         </div>
 
+        {blocked && <Alert tone="danger" className="mt-3" title="Your browser blocked the PDF window. Allow pop-ups for this site, then press Download PDF again." />}
         {state === 'loading' && <Skeleton className="mt-3 h-64 w-full rounded-xl" />}
         {(state === 'error' || state === 'offline') && <Alert tone="danger" className="mt-3" title={error} />}
         {state === 'ok' && rows.length === 0 && <p className="mt-6 rounded-2xl bg-muted/50 py-10 text-center text-sm text-muted-foreground">No saved scans match these filters.</p>}
@@ -215,6 +211,12 @@ export function HistoryList({ items = [], months = [], members = [], month, onMo
           </Table>
         )}
       </Card>
+
+      {printing && (
+        <div aria-hidden className="pointer-events-none fixed left-[-10000px] top-0 w-[1100px]">
+          <div ref={paper}><HistoryPrint days={days} count={rows.length} sum={sum} month={month} filters={filters} /></div>
+        </div>
+      )}
     </div>
   )
 }

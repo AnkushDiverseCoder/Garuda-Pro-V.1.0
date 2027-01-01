@@ -1137,6 +1137,8 @@ def history_list(month: str = ""):
         res = m.get("result")      # the evening check (was dropped here, so the list never showed it)
         if isinstance(res, dict):
             r["meta"]["result"] = {k: res.get(k) for k in ("status", "pnl_inr", "how")}
+            if isinstance(res.get("plain"), dict):      # the result without the safety exit
+                r["meta"]["result"]["plain"] = {k: res["plain"].get(k) for k in ("status", "pnl_inr", "how")}
         out.append(r)
     months = sorted({(r.get("created_at") or "")[:7] for r in history.list_items(None) if r.get("created_at")}, reverse=True)
     return {"items": out, "months": months, "members": sorted(set(names.values())),
